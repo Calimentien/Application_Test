@@ -10,22 +10,29 @@ export const STATIC = {
 };
 
 // Même barre et même menu que l'application.
-const SHELL = readFileSync(new URL('../src/shell.css', import.meta.url), 'utf8');
+const css = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
+const SHELL = css('shell.css');
+const APP = css('style.css').replace("@import './shell.css';", SHELL);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const FORMS = 'input,select,button{font:inherit;box-sizing:border-box;padding:7px;margin:4px 0 10px;max-width:100%}label{display:block}label>input:not([type=checkbox]),label>select{display:block;width:100%}fieldset{border:1px solid GrayText;border-radius:8px;margin:0 0 14px;padding:12px}.ok{border-left:4px solid #008a17;padding-left:8px}.erreur{border-left:4px solid #c22f30;padding-left:8px}';
 
-const document = (title, css, body) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>
-<style>${css}${FORMS}</style></head>
+const document = (title, style, body) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>
+<style>${style}</style></head>
 <body>${body}</body></html>`;
 
-/** Pages d'un utilisateur connecté. */
-const shell = (title, content, current, isAdmin) => {
-  const item = (href, text) => `<a href="${href}" ${href === current ? 'aria-current="page"' : ''}>${text}</a>`;
-  return document(`${title} — Mes placements`, `:root{color-scheme:light dark;--surface:#fff;--ink:#191919;--ink-2:#666;--grid:#e7e7e7;--border:rgba(11,11,11,.12)}@media(prefers-color-scheme:dark){:root{--surface:#191919;--ink:#efefef;--ink-2:#9c9c9c;--grid:#303030;--border:rgba(255,255,255,.12)}}
-body{margin:0;font:15px system-ui,sans-serif;background:var(--surface);color:var(--ink)}main{flex:1;min-width:0;max-width:520px;padding:16px 20px}${SHELL}
-@media(max-width:800px){.layout{display:block}.sidebar{display:block;position:static;width:auto;height:auto;box-shadow:none}}`, `<header class="topbar"><a class="brand" href="/">📈 Mes placements</a></header><div class="layout">
+/** Pages d'un utilisateur connecté : mêmes style et menu que l'application. */
+const shell = (title, content, current, { isAdmin, organismes, csrf }) => {
+  const item = (href, text) => `<a href="${href}" ${href === current ? 'aria-current="page"' : ''}>${esc(text)}</a>`;
+  const group = (text) => `<div class="group">${text}</div>`;
+  return document(`${title} — Mes placements`, `${APP}
+main{max-width:560px}h2{margin-top:20px}label{display:block;margin:8px 0}label>input:not([type=checkbox]),label>select{display:block;width:100%;margin-top:4px}fieldset{border:1px solid var(--border);border-radius:10px;margin:14px 0;padding:12px;background:var(--surface)}.ok{border-left:4px solid var(--good);padding-left:8px}.erreur{border-left:4px solid var(--bad);padding-left:8px}
+.sidebar form{margin:8px 10px}
+@media(max-width:800px){.layout{flex-direction:column;align-items:stretch}.sidebar{display:block;position:static;order:2;width:auto;height:auto;box-shadow:none;border-top:1px solid var(--border)}}`,
+  `<header class="topbar"><a class="brand" href="/">📈 Mes placements</a></header><div class="layout">
 <nav class="sidebar" aria-label="Menu principal">${item('/#/accueil', 'Accueil')}${item('/#/comparaison', 'Comparaison')}${item('/#/placements', 'Placements')}
-<div class="group">Compte</div>${isAdmin ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}</nav>
+${group('Organismes')}${organismes.map((o) => item(`/#/organisme/${encodeURIComponent(o)}`, o)).join('')}
+${group('Compte')}${isAdmin ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}
+${form('/deconnexion', csrf, {}, '<button>Se déconnecter</button>')}</nav>
 <main><h1>${title}</h1>${content}</main></div>`);
 };
 
@@ -34,7 +41,7 @@ const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke=
 /** Écran de connexion : le formulaire posé sur un paysage. */
 const layout = (title, content) => document(title, `:root{color-scheme:light dark;--card:rgba(255,255,255,.9);--ink:#191919}@media(prefers-color-scheme:dark){:root{--card:rgba(20,24,30,.86);--ink:#efefef}}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font:16px system-ui,sans-serif;background:#2b5f94 url(/fond.svg) center/cover no-repeat fixed;color:var(--ink)}
-main{width:100%;max-width:340px;padding:8px 26px 18px;border-radius:14px;background:var(--card);box-shadow:0 12px 40px rgba(0,0,0,.35)}button{width:100%;margin-top:6px}label>input{margin-bottom:10px}.mdp{position:relative;margin:4px 0 10px}.mdp input{width:100%;margin:0;padding-right:44px}.mdp .oeil{position:absolute;right:0;top:0;bottom:0;width:42px;margin:0;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:0;color:inherit;cursor:pointer}.mdp .oeil[hidden]{display:none}.oeil[aria-pressed=false] .barre{display:none}`, `<main><h1>${title}</h1>${content}</main>`);
+main{width:100%;max-width:340px;padding:8px 26px 18px;border-radius:14px;background:var(--card);box-shadow:0 12px 40px rgba(0,0,0,.35)}button{width:100%;margin-top:6px}label>input{margin-bottom:10px}.mdp{position:relative;margin:4px 0 10px}.mdp input{width:100%;margin:0;padding-right:44px}.mdp .oeil{position:absolute;right:0;top:0;bottom:0;width:42px;margin:0;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:0;color:inherit;cursor:pointer}.mdp .oeil[hidden]{display:none}.oeil[aria-pressed=false] .barre{display:none}${FORMS}`, `<main><h1>${title}</h1>${content}</main>`);
 
 const notice = ({ error, done }) => (error ? `<p class="erreur" role="alert">${esc(error)}</p>` : done ? `<p class="ok" role="status">${esc(done)}</p>` : '');
 const hidden = (name, value) => `<input type="hidden" name="${name}" value="${esc(value)}">`;
@@ -49,7 +56,7 @@ export const loginPage = (message) => layout('Mes placements', `${notice({ error
 <label for="mdp">Mot de passe</label><div class="mdp"><input id="mdp" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
 <button type="button" class="oeil" title="Afficher le mot de passe" aria-label="Afficher le mot de passe" aria-pressed="false" hidden>${EYE}</button></div><button>Se connecter</button></form><script src="/oeil.js" defer></script>`);
 
-export function adminPage({ users, me, csrf, ...messages }) {
+export function adminPage({ users, me, csrf, organismes, ...messages }) {
   const cards = users.map(({ user, role }) => {
     const self = user === me;
     return `<fieldset><legend><strong>${esc(user)}</strong>${self ? ' (vous)' : ''} — ${ROLES[role]}</legend>
@@ -65,9 +72,9 @@ export function adminPage({ users, me, csrf, ...messages }) {
       ${roleSelect('lecteur')}
       <p>« Lecture seule » : voit tous les placements, sans pouvoir les modifier.</p>
       <button>Créer</button>`)}
-    <h2>Utilisateurs</h2>${cards}`, '/admin', true);
+    <h2>Utilisateurs</h2>${cards}`, '/admin', { isAdmin: true, organismes, csrf });
 }
 
-export const accountPage = ({ csrf, isAdmin, ...messages }) => shell('Mon mot de passe', `${notice(messages)}
+export const accountPage = ({ csrf, isAdmin, organismes, ...messages }) => shell('Mon mot de passe', `${notice(messages)}
 ${form('/compte', csrf, {}, `${password('current', 'Mot de passe actuel', 'required')}${password('password', 'Nouveau (12 caractères minimum)', 'required')}${password('again', 'Confirmation', 'required')}
-<button>Changer</button>`)}`, '/compte', isAdmin);
+<button>Changer</button>`)}`, '/compte', { isAdmin, organismes, csrf });

@@ -30,7 +30,7 @@ function save(next) {
 function notify(message, undo) {
   const card = document.createElement('div');
   card.className = 'card';
-  card.innerHTML = `${esc(message)} ${undo ? '<button>Annuler cet import</button>' : ''}`;
+  card.innerHTML = `${esc(message)} ${undo ? '<button>Annuler</button>' : ''}`;
   if (undo) card.querySelector('button').onclick = () => { card.remove(); undo(); };
   $('notice').replaceChildren(card);
 }
@@ -55,7 +55,8 @@ function sidebar(route) {
   $('sidebar').innerHTML = `${['accueil', 'comparaison', 'placements'].map(page).join('')}
     ${group('Organismes')}${organismes || '<span class="muted">&nbsp;&nbsp;Aucun</span>'}
     ${readOnly ? '' : `${group('Gestion')}${page('import')}${page('donnees')}`}
-    ${store.remote ? `${group('Compte')}${role === 'admin' ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}<button class="narrow" data-logout>Se déconnecter</button>` : ''}`;
+    ${store.remote ? `${group('Compte')}${role === 'admin' ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}<button class="narrow" data-logout>Se déconnecter</button>` : ''}
+    <form class="narrow" role="search"><input type="search" placeholder="Rechercher un placement" aria-label="Rechercher un placement"></form>`;
 }
 
 function render() {
@@ -149,12 +150,15 @@ $('reset').onclick = () => {
 
 /* ---------- Navigation ---------- */
 
-$('search').onsubmit = (e) => {
+// Recherche de la barre du haut, ou du menu sur téléphone.
+function search(e) {
   e.preventDefault();
   setSearch(e.target.querySelector('input').value);
   if (routeOf(location.hash).page === 'placements') render();
   else location.hash = '#/placements';
-};
+}
+$('search').onsubmit = search;
+$('sidebar').addEventListener('submit', search);
 $('menu').onclick = () => $('sidebar').classList.toggle('open');
 window.addEventListener('hashchange', () => {
   $('sidebar').classList.remove('open');

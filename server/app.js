@@ -104,6 +104,11 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
     const me = await auth.session(token);
     const isApi = pathname.startsWith('/api/');
     if (!me) return isApi ? json(401, { error: 'Session expirée' }) : send(303, '', { Location: '/login' });
+    if (pathname === '/deconnexion' && req.method === 'POST') {
+      if ((await formOf(req)).get('csrf') !== me.csrf) return send(403, 'Formulaire périmé : rechargez la page.', TEXT);
+      auth.logout(token);
+      return send(303, '', { Location: '/login', 'Set-Cookie': cookie('', 0) });
+    }
     if (pathname === '/admin' || pathname === '/compte') return accountRoutes(req, send, pathname, me, token);
     if (!isApi) return siteFile(pathname, send);
 
@@ -132,9 +137,12 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
         status = 400;
       }
     }
+    const { state } = await exclusive(() => storage.load());
+    const organismes = [...new Set(Object.values(state.placements).map((p) => p.organisme))].sort((a, b) => a.localeCompare(b, 'fr'));
+    const common = { csrf: me.csrf, organismes, ...messages };
     const page = path === '/admin'
-      ? adminPage({ users: await auth.list(), me: me.user, csrf: me.csrf, ...messages })
-      : accountPage({ csrf: me.csrf, isAdmin: me.role === 'admin', ...messages });
+      ? adminPage({ users: await auth.list(), me: me.user, ...common })
+      : accountPage({ isAdmin: me.role === 'admin', ...common });
     return send(status, page, HTML);
   }
 

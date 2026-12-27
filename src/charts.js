@@ -40,7 +40,7 @@ export function barChart(rows) {
       <text x="${end + dir * 6}" y="${y + 13}" text-anchor="${dir > 0 ? 'start' : 'end'}">${esc(r.text)}</text></g>`;
   }).join('');
   const h = rows.length * rowH + 4;
-  return `<svg viewBox="0 0 ${W} ${h}" role="img">${body}<line x1="${zero}" x2="${zero}" y1="0" y2="${h}" stroke="var(--axis)"/></svg>`;
+  return `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(rows.map((r) => `${r.label} : ${r.text}`).join(', '))}">${body}<line x1="${zero}" x2="${zero}" y1="0" y2="${h}" stroke="var(--axis)"/></svg>`;
 }
 
 function ticks(min, max) {
@@ -76,11 +76,23 @@ export function lineChart(container, series, format) {
     return `<polyline fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${s.points.map((p) => `${x(p.date)},${y(p.y)}`).join(' ')}"/>
       <circle cx="${x(last.date)}" cy="${y(last.y)}" r="4" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/>`;
   }).join('');
-  container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img">${grid}${xLabels}${lines}<line class="cross" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)" visibility="hidden"/></svg>`;
+  const dates = [...new Set(all.map((p) => p.date))].sort();
+  const at = (s, date) => s.points.filter((q) => q.date <= date).pop();
+  const summary = series.map((s) => `${s.name} : ${format(s.points[s.points.length - 1].y)}`).join(', ');
+  container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`Courbes. Dernières valeurs : ${summary}`)}">${grid}${xLabels}${lines}<line class="cross" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)" visibility="hidden"/></svg><details class="figures"><summary>Voir les chiffres</summary><div class="table-wrap"></div></details>`;
+
+  // Le tableau n'est construit qu'à l'ouverture : il peut compter des centaines de dates.
+  const figures = container.querySelector('details');
+  figures.ontoggle = () => {
+    figures.lastElementChild.innerHTML = `<table><thead><tr><th>Date</th>${series.map((s) => `<th>${esc(s.name)}</th>`).join('')}</tr></thead>
+      <tbody>${[...dates].reverse().map((date) => `<tr><td>${day(date)}</td>${series.map((s) => {
+        const p = at(s, date);
+        return `<td>${p ? esc(format(p.y)) : '—'}</td>`;
+      }).join('')}</tr>`).join('')}</tbody></table>`;
+  };
 
   const svg = container.querySelector('svg');
   const cross = svg.querySelector('.cross');
-  const dates = [...new Set(all.map((p) => p.date))].sort();
   svg.addEventListener('pointermove', (e) => {
     const box = svg.getBoundingClientRect();
     const px = ((e.clientX - box.left) / box.width) * W;
@@ -89,7 +101,7 @@ export function lineChart(container, series, format) {
     cross.setAttribute('x2', x(date));
     cross.setAttribute('visibility', 'visible');
     const lines2 = series.flatMap((s) => {
-      const p = s.points.filter((q) => q.date <= date).pop();
+      const p = at(s, date);
       return p ? [`${s.name} : ${format(p.y)}`] : [];
     });
     showTip(e, [day(date), ...lines2].join('\n'));

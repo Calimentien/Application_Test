@@ -128,6 +128,15 @@ describe('utilisateurs', () => {
   it('on ne peut pas se supprimer soi-même', async () => {
     expect((await form(admin, '/admin', { csrf, action: 'remove', user: 'MOI', confirm: 'on' })).status).toBe(400);
   });
+  it('les pages du compte listent les organismes et permettent de se déconnecter', async () => {
+    const session = await signIn('moi', password, '5.5.5.5');
+    const page = await (await as(session, '/compte')).text();
+    expect(page).toContain('#/organisme/A');
+    const token = /name="csrf" value="([a-f0-9]+)"/.exec(page)[1];
+    expect((await form(session, '/deconnexion', {})).status).toBe(403);
+    expect((await form(session, '/deconnexion', { csrf: token })).status).toBe(303);
+    expect((await as(session, '/api/me')).status).toBe(401);
+  });
   it('le lecteur change son mot de passe et reste connecté', async () => {
     const token = /name="csrf" value="([a-f0-9]+)"/.exec(await (await as(reader, '/compte')).text())[1];
     const next = 'nouveau-secret-long';

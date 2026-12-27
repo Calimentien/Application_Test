@@ -19,4 +19,5 @@
   .sidebar.open { display: block; }
   .topbar .optional { display: none; }
   .sidebar .narrow { display: block; margin: 8px 10px; }
+  .sidebar .narrow input { width: 100%; border: 1px solid var(--ink-2); }
 }
