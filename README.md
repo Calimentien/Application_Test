@@ -31,6 +31,16 @@ Pour essayer : « Voir avec des données d'exemple », ou importez `exemples/exe
     npm test
     npm run build    # site statique dans dist/
 
-## Mise en ligne
+## Mise en ligne (GitHub Pages)
 
-Copiez le contenu de `dist/` chez n'importe quel hébergeur de fichiers statiques, en HTTPS.
+Le flux `.github/workflows/pages.yml` teste, construit et publie le site à chaque mise à jour de `main`.
+
+1. Une seule fois : sur GitHub, **Settings → Pages → Build and deployment → Source : GitHub Actions**.
+2. Fusionnez le code dans `main`.
+3. Le site est publié sur <https://calimentien.github.io/Application_Test/>.
+
+Le site et le code sont publics, mais aucune donnée de placement n'y figure. Les données sont
+enregistrées dans votre navigateur, dans un espace commun à tous les sites `calimentien.github.io` :
+n'y publiez que des pages de confiance.
+
+Ne déposez jamais vos exports réels dans ce dépôt.
