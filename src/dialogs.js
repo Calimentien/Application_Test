@@ -1,0 +1,140 @@
+import { CATEGORIES, KINDS, extractRecords, findHeaderRow, guessKind, guessMapping, headersOf, signatureOf, typeValues } from './import.js';
+import { parseDate, parseNumber } from './parse.js';
+import { day, esc, eur } from './format.js';
+
+const dialog = () => document.getElementById('dialog');
+const options = (list, selected) => list.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(selected) ? 'selected' : ''}>${esc(t)}</option>`).join('');
+const field = (text, control) => `<label class="field"><span>${text}</span>${control}</label>`;
+const today = () => new Date().toLocaleDateString('sv-SE');
+
+function open(html, onSubmit) {
+  const d = dialog();
+  d.innerHTML = `<form method="dialog">${html}<p class="neg" id="error"></p>
+    <div class="buttons"><button type="button" id="cancel">Annuler</button><button class="primary" id="ok">Valider</button></div></form>`;
+  return new Promise((resolve) => {
+    let result = null;
+    d.querySelector('#cancel').onclick = () => d.close();
+    d.querySelector('form').onsubmit = (e) => {
+      e.preventDefault();
+      const out = onSubmit();
+      if (typeof out === 'string') d.querySelector('#error').textContent = out;
+      else { result = out; d.close(); }
+    };
+    d.onclose = () => resolve(result);
+    d.showModal();
+  });
+}
+
+/** Demande comment lire un nouveau format de fichier. Renvoie { profile, date } ou null. */
+export function askProfile(fileName, rows, previous) {
+  let headerRow = previous?.headerRow ?? findHeaderRow(rows);
+  let headers = headersOf(rows, headerRow);
+  let mapping = previous?.mapping ?? guessMapping(headers);
+  const d = dialog();
+
+  const columns = (selected) => options([[-1, '— aucune —'], ...headers.map((h, i) => [i, h])], selected);
+  const typeFields = () => typeValues(rows, headerRow, mapping.type).map(({ key, label }) =>
+    field(`« ${esc(label)} »`, `<select data-type="${esc(key)}">${options(Object.entries(KINDS), previous?.typeMap?.[key] ?? defaultKind(label))}</select>`)).join('');
+  // Si le fichier donne le solde, les intérêts y sont déjà : les compter en plus doublerait le gain.
+  const defaultKind = (label) => (mapping.value >= 0 && guessKind(label) === 'revenu' ? 'ignorer' : guessKind(label));
+  const preview = () => `<div class="table-wrap"><table><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>
+    ${rows.slice(headerRow + 1, headerRow + 4).map((r) => `<tr>${headers.map((_, i) => `<td>${esc(r[i] instanceof Date ? day(parseDate(r[i])) : r[i] ?? '')}</td>`).join('')}</tr>`).join('')}</table></div>`;
+
+  const body = () => `<h2>Nouveau format : ${esc(fileName)}</h2>
+    <p class="muted">À renseigner une seule fois : les prochains fichiers de ce format seront importés automatiquement.</p>
+    ${field('Organisme', `<input type="text" id="organisme" required value="${esc(previous?.organisme ?? '')}">`)}
+    ${field('Type de placement', `<select id="category">${options(CATEGORIES.map((c) => [c, c]), previous?.category ?? CATEGORIES[0])}</select>`)}
+    ${field('Ligne des en-têtes', `<input type="number" id="headerRow" min="1" max="${rows.length}" value="${headerRow + 1}">`)}
+    ${preview()}
+    ${field('Colonne date', `<select data-map="date">${columns(mapping.date)}</select>`)}
+    ${mapping.date < 0 ? field('Date des valeurs du fichier', `<input type="date" id="date" value="${today()}">`) : ''}
+    ${field('Colonne nom du placement', `<select data-map="name">${columns(mapping.name)}</select>`)}
+    ${mapping.name < 0 ? field('Nom du placement', `<input type="text" id="fixedName" value="${esc(previous?.fixedName ?? '')}" placeholder="ex. PEA, Livret A">`) : ''}
+    ${field('Colonne valeur / solde', `<select data-map="value">${columns(mapping.value)}</select>`)}
+    ${field('Colonne montant d’opération', `<select data-map="amount">${columns(mapping.amount)}</select>`)}
+    ${field('Colonne type d’opération', `<select data-map="type">${columns(mapping.type)}</select>`)}
+    ${mapping.type < 0 && mapping.amount >= 0 ? field('Les montants sont des', `<select id="amountKind">${options(Object.entries(KINDS), previous?.amountKind ?? 'versement')}</select>`) : ''}
+    ${mapping.type >= 0 ? `<p class="muted">Signification de chaque type d’opération (les intérêts restés sur le compte sont déjà dans sa valeur : « Ignorer ») :</p>${typeFields()}` : ''}`;
+
+  const read = () => {
+    const get = (id) => d.querySelector(`#${id}`)?.value.trim();
+    const typeMap = { ...previous?.typeMap };
+    for (const el of d.querySelectorAll('[data-type]')) typeMap[el.dataset.type] = el.value;
+    return {
+      date: get('date'),
+      profile: {
+        organisme: get('organisme'), category: get('category'), headerRow, mapping, typeMap,
+        fixedName: get('fixedName'), amountKind: get('amountKind'), signature: signatureOf(headers),
+      },
+    };
+  };
+
+  const promise = open(`<div id="body">${body()}</div>`, () => {
+    const out = read();
+    if (!out.profile.organisme) return 'Indiquez le nom de l’organisme.';
+    const { values, flows } = extractRecords(rows, out.profile, out.date);
+    if (!values.length && !flows.length) return 'Aucune donnée lisible avec ces réglages : vérifiez les colonnes date, valeur et montant.';
+    return out;
+  });
+
+  // Toute modification de structure redessine le formulaire en conservant les saisies.
+  const onChange = (e) => {
+    if (!e.target.dataset.map && e.target.id !== 'headerRow') return;
+    previous = { ...previous, ...read().profile };
+    if (e.target.id === 'headerRow') {
+      headerRow = Math.max(0, Math.min(rows.length - 1, e.target.value - 1));
+      headers = headersOf(rows, headerRow);
+      mapping = guessMapping(headers);
+    } else {
+      mapping = { ...mapping, [e.target.dataset.map]: +e.target.value };
+    }
+    d.querySelector('#body').innerHTML = body();
+  };
+  d.addEventListener('change', onChange);
+  promise.then(() => { d.removeEventListener('change', onChange); d.innerHTML = ''; });
+  return promise;
+}
+
+/** Renvoie l'index du compte choisi, profiles.length pour un nouveau, ou null si annulé. */
+export function askKnown(fileName, profiles) {
+  const list = profiles.map((p, i) => [i, p.fixedName ? `${p.organisme} · ${p.fixedName}` : p.organisme]);
+  return open(`<h2>${esc(fileName)}</h2>
+    ${field('Ce fichier concerne', `<select id="known">${options([...list, [profiles.length, 'Un autre organisme ou compte…']], 0)}</select>`)}`,
+  () => +dialog().querySelector('#known').value);
+}
+
+export function askSheet(fileName, names) {
+  return open(`<h2>${esc(fileName)}</h2>${field('Feuille à importer', `<select id="sheet">${options(names.map((n, i) => [i, n]), 0)}</select>`)}`,
+    () => +dialog().querySelector('#sheet').value);
+}
+
+export function askValue(placements) {
+  const list = placements.map((p) => [p.id, `${p.organisme} · ${p.name}`]);
+  return open(`<h2>Saisir une valeur</h2>
+    ${field('Placement', `<select id="id">${options([...list, ['', 'Nouveau placement…']], list[0]?.[0] ?? '')}</select>`)}
+    <p class="muted">Pour un nouveau placement, renseignez les trois champs suivants.</p>
+    ${field('Organisme', '<input type="text" id="organisme">')}
+    ${field('Nom', '<input type="text" id="name">')}
+    ${field('Type', `<select id="category">${options(CATEGORIES.map((c) => [c, c]), CATEGORIES[0])}</select>`)}
+    ${field('Date', `<input type="date" id="date" value="${today()}">`)}
+    ${field('Valeur (€)', '<input type="text" id="value" inputmode="decimal">')}
+    ${field('Versé à cette date (€, facultatif)', '<input type="text" id="paid" inputmode="decimal">')}`, () => {
+    const get = (id) => dialog().querySelector(`#${id}`).value.trim();
+    const existing = placements.find((p) => p.id === get('id'));
+    const organisme = existing?.organisme ?? get('organisme');
+    const name = existing?.name ?? (get('name') || organisme);
+    const date = get('date');
+    const value = parseNumber(get('value'));
+    const paid = parseNumber(get('paid'));
+    if (!organisme) return 'Indiquez l’organisme.';
+    if (!date) return 'Indiquez la date.';
+    if (value === null && paid === null) return 'Indiquez une valeur ou un versement.';
+    const base = { id: `${organisme}|${name}`, organisme, name, date };
+    return {
+      category: existing?.category ?? get('category'),
+      values: value === null ? [] : [{ ...base, value }],
+      flows: paid === null ? [] : [{ ...base, kind: paid < 0 ? 'retrait' : 'versement', amount: Math.abs(paid) }],
+      summary: `${name} : ${value === null ? eur(paid) : eur(value)}`,
+    };
+  });
+}

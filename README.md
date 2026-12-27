@@ -1,1 +1,36 @@
-# Application_Test
+# Suivi de mes placements
+
+Application web pour comparer la performance de placements (crowdlending, assurance-vie / PER,
+PEA / compte-titres, livrets, SCPI, crypto) à partir des exports CSV ou Excel de chaque organisme.
+
+**Les données restent dans le navigateur** (stockage local). La version construite interdit à la page
+tout envoi réseau. Conséquence : un autre appareil ou navigateur ne voit pas vos données — utilisez
+« Sauvegarder mes données » puis « Restaurer une sauvegarde ».
+
+## Utilisation
+
+1. Déposez un export. La première fois, indiquez l'organisme et le rôle des colonnes.
+2. Les fichiers suivants de même format sont importés automatiquement, sans doublons.
+3. Si un export ne contient pas la valeur du placement, ajoutez-la avec « Saisir une valeur ».
+
+Pour essayer : « Voir avec des données d'exemple », ou importez `exemples/exemple-crowdlending.csv`.
+
+## Ce qui est calculé
+
+- **Gain** = valeur actuelle + retraits + revenus perçus − versements.
+- **Rendement annualisé** : taux de rendement interne (TRI), à partir de 90 jours d'historique.
+- **Base 100** : évolution hors effet des versements et retraits (méthode de Dietz modifiée).
+  Plus les relevés de valeur sont rapprochés, plus la courbe est précise.
+- **Historique complet** : à cocher si les versements importés remontent à l'ouverture ;
+  sinon la première valeur connue sert de point de départ.
+
+## Développement
+
+    npm install
+    npm run dev      # serveur local
+    npm test
+    npm run build    # site statique dans dist/
+
+## Mise en ligne
+
+Copiez le contenu de `dist/` chez n'importe quel hébergeur de fichiers statiques, en HTTPS.
