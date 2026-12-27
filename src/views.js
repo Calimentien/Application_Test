@@ -164,15 +164,15 @@ function allocation(results) {
 /* ---------- Tableau des placements ---------- */
 
 // Sur écran étroit, chaque ligne devient une carte : « data-label » sert alors d'en-tête.
-const COLUMNS = ['Valeur', 'Gain', 'Rendement / an', 'Investi net', 'Revenus'];
+const COLUMNS = ['Valeur', 'Gain', 'Rendement / an', 'Investi net'];
 const table = (results) => `<div class="table-wrap"><table class="cards">
   <thead><tr>${['Placement', ...COLUMNS].map((c) => `<th>${c}</th>`).join('')}</tr></thead>
   <tbody>${results.map((r) => {
-    const cells = [[eur(r.value)], [eur(r.gain), sign(r.gain)], [pct(r.rate), sign(r.rate)], [eur(r.gain == null ? null : r.invested)], [eur(r.revenue)]];
+    const cells = [[eur(r.value)], [eur(r.gain), sign(r.gain)], [pct(r.rate), sign(r.rate)], [eur(r.gain == null ? null : r.invested)]];
     return `<tr><td><a href="${orgLink(r.placement.organisme)}">${esc(label(r.placement))}</a>${r.pending ? ' <span class="badge" title="Opérations postérieures à la dernière valeur">à actualiser</span>' : ''}
         <div class="muted">${esc(r.placement.category)}${r.date ? ` · au ${day(r.date)}` : ''}</div></td>
       ${cells.map(([text, tone = ''], i) => `<td data-label="${COLUMNS[i]}" class="${tone}">${text}</td>`).join('')}</tr>`;
-  }).join('') || '<tr><td colspan="6">Aucun placement ne correspond.</td></tr>'}</tbody></table></div>`;
+  }).join('') || '<tr><td colspan="5">Aucun placement ne correspond.</td></tr>'}</tbody></table></div>`;
 
 const settings = (results) => `<section class="card"><h2>Réglages des placements</h2>
   ${results.map((r) => {
