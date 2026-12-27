@@ -57,7 +57,8 @@ function sidebar(route) {
     <details data-fold="menu-organismes" ${isOpen('menu-organismes', true) ? 'open' : ''}><summary class="group">Organismes</summary>
     ${organismes || '<span class="muted">&nbsp;&nbsp;Aucun</span>'}</details>
     ${readOnly ? '' : `${group('Gestion')}${page('import')}${page('donnees')}`}
-    ${store.remote ? `${group('Compte')}${role === 'admin' ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}<button class="narrow" data-logout>Se déconnecter</button>` : ''}
+    ${store.remote ? `<details data-fold="menu-compte" ${isOpen('menu-compte', true) ? 'open' : ''}><summary class="group">Compte</summary>
+    ${role === 'admin' ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}<button class="narrow" data-logout>Se déconnecter</button></details>` : ''}
     <form class="narrow" role="search"><input type="search" placeholder="Rechercher un placement" aria-label="Rechercher un placement"></form>`;
   bindFolds($('sidebar'));
 }

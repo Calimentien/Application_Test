@@ -1,4 +1,4 @@
-// Pages rendues par le serveur : connexion, administration, mot de passe. Seul script : l’œil du mot de passe.
+// Pages rendues par le serveur : connexion, administration, mot de passe. Scripts : œil du mot de passe et menu repliable.
 import { readFileSync } from 'node:fs';
 import { ROLES } from './auth.js';
 
@@ -7,6 +7,7 @@ const asset = (name, type, cache) => [readFileSync(new URL(name, import.meta.url
 export const STATIC = {
   '/fond.svg': asset('./fond.svg', 'image/svg+xml', 'public, max-age=86400'),
   '/oeil.js': asset('./oeil.js', 'text/javascript; charset=utf-8'),
+  '/plis.js': asset('./plis.js', 'text/javascript; charset=utf-8'),
 };
 
 // Même barre et même menu que l'application.
@@ -23,17 +24,16 @@ const document = (title, style, body) => `<!doctype html><html lang="fr"><head><
 /** Pages d'un utilisateur connecté : mêmes style et menu que l'application. */
 const shell = (title, content, current, { isAdmin, organismes, csrf, version }) => {
   const item = (href, text) => `<a href="${href}" ${href === current ? 'aria-current="page"' : ''}>${esc(text)}</a>`;
-  const group = (text) => `<div class="group">${text}</div>`;
   return document(`${title} — Mes placements`, `${APP}
 main{max-width:560px}h2{margin-top:20px}label{display:block;margin:8px 0}label>input:not([type=checkbox]),label>select{display:block;width:100%;margin-top:4px}fieldset{border:1px solid var(--border);border-radius:10px;margin:14px 0;padding:12px;background:var(--surface)}.ok{border-left:4px solid var(--good);padding-left:8px}.erreur{border-left:4px solid var(--bad);padding-left:8px}
 .sidebar form{margin:8px 10px}
 @media(max-width:800px){.layout{flex-direction:column;align-items:stretch}.sidebar{display:block;position:static;order:2;width:auto;height:auto;box-shadow:none;border-top:1px solid var(--border)}}`,
   `<header class="topbar"><a class="brand" href="/">📈 Mes placements${version ? `<small class="version" title="Version de l’application">${esc(version)}</small>` : ''}</a></header><div class="layout">
 <nav class="sidebar" aria-label="Menu principal">${item('/#/accueil', 'Accueil')}${item('/#/synthese', 'Synthèse')}${item('/#/comparaison', 'Comparaison')}${item('/#/placements', 'Placements')}
-<details open><summary class="group">Organismes</summary>${organismes.map((o) => item(`/#/organisme/${encodeURIComponent(o)}`, o)).join('')}</details>
-${group('Compte')}${isAdmin ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}
-${form('/deconnexion', csrf, {}, '<button>Se déconnecter</button>')}</nav>
-<main><h1>${title}</h1>${content}</main></div>`);
+<details data-fold="menu-organismes" open><summary class="group">Organismes</summary>${organismes.map((o) => item(`/#/organisme/${encodeURIComponent(o)}`, o)).join('')}</details>
+<details data-fold="menu-compte" open><summary class="group">Compte</summary>${isAdmin ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}
+${form('/deconnexion', csrf, {}, '<button>Se déconnecter</button>')}</details></nav>
+<main><h1>${title}</h1>${content}</main></div><script src="/plis.js" defer></script>`);
 };
 
 const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="barre" d="M4 3l16 18"/></svg>';
