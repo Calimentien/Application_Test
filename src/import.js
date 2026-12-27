@@ -1,6 +1,6 @@
 import { parseDate, parseNumber } from './parse.js';
 
-export const CATEGORIES = ['Crowdlending', 'Assurance-vie / PER', 'PEA / compte-titres', 'Livrets', 'SCPI', 'Crypto', 'Autre'];
+export const CATEGORIES = ['Crowdlending', 'Crowdfunding', 'Assurance-vie / PER', 'PEA / compte-titres', 'Livrets', 'SCPI', 'Crypto', 'Autre'];
 
 export const KINDS = {
   valorisation: 'Valeur du placement à la date',
