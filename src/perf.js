@@ -73,7 +73,7 @@ export function indexSeries(complete, values, flows) {
   if (complete && flows.length && flows[0].date < previous.date) {
     previous = { date: flows[0].date, value: 0, opening: true };
   }
-  points.push({ date: previous.date, level });
+  points.push({ date: previous.date, level, value: previous.value });
   for (const current of values) {
     if (current.date <= previous.date) continue;
     const span = days(previous.date, current.date);
@@ -88,7 +88,7 @@ export function indexSeries(complete, values, flows) {
       base += capital(f) * (days(f.date, current.date) / span);
     }
     if (base > 0) level *= 1 + (current.value + gained - previous.value - net) / base;
-    points.push({ date: current.date, level });
+    points.push({ date: current.date, level, value: current.value });
     previous = current;
   }
   return points;
@@ -147,4 +147,52 @@ export function totals(results) {
     rate: xirr(measured.flatMap((r) => r.cash)),
     unmeasured: known.length - measured.length,
   };
+}
+
+const monthEnd = (month) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10);
+const nextMonth = (month) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 1)).toISOString().slice(0, 7);
+
+/** Niveau de l'indice à une date ; entre deux relevés, la progression est répartie régulièrement. */
+function levelAt(points, date) {
+  const after = points.findIndex((p) => p.date > date);
+  if (after < 0) return points.at(-1).level;
+  if (after === 0) return points[0].level;
+  const [a, b] = [points[after - 1], points[after]];
+  const part = days(a.date, date) / days(a.date, b.date);
+  return b.level > 0 ? a.level * (b.level / a.level) ** part : a.level + (b.level - a.level) * part;
+}
+
+/**
+ * Rendement de chaque mois pour un ensemble de placements, pondéré par leur valeur en début de mois.
+ * Renvoie [{month, rate, partial}] ; « partial » : le mois n'est pas couvert en entier.
+ */
+export function monthlyReturns(results) {
+  const measured = results.filter((r) => r.index?.length > 1);
+  if (!measured.length) return [];
+  const start = measured.map((r) => r.index[0].date).sort()[0];
+  const end = measured.map((r) => r.index.at(-1).date).sort().at(-1);
+  const months = [];
+  for (let month = start.slice(0, 7); month <= end.slice(0, 7); month = nextMonth(month)) {
+    const before = new Date(Date.parse(`${month}-01`) - DAY).toISOString().slice(0, 10);
+    const last = monthEnd(month);
+    let sum = 0;
+    let weight = 0;
+    for (const { index } of measured) {
+      const from = before > index[0].date ? before : index[0].date;
+      const to = last < index.at(-1).date ? last : index.at(-1).date;
+      if (to <= from) continue;
+      const opening = index.findLast((p) => p.date <= from)?.value || index.find((p) => p.value > 0)?.value || 0;
+      sum += (levelAt(index, to) / levelAt(index, from) - 1) * opening;
+      weight += opening;
+    }
+    if (weight > 0) months.push({ month, rate: sum / weight, partial: start > `${month}-01` || end < last });
+  }
+  return months;
+}
+
+/** Moyenne géométrique des mois complets, sur les `count` derniers s'il est donné. null sans mois complet. */
+export function averageReturn(months, count) {
+  const full = months.filter((m) => !m.partial).slice(count ? -count : 0);
+  if (!full.length) return null;
+  return full.reduce((product, m) => product * (1 + m.rate), 1) ** (1 / full.length) - 1;
 }

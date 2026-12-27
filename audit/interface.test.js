@@ -14,7 +14,7 @@ import { emptyState, merge } from '../src/store.js';
 import { readSwaper } from '../src/swaper.js';
 
 const WIDTHS = [1280, 900, 390, 320];
-const PAGES = ['/#/accueil', '/#/comparaison', '/#/placements', '/#/organisme/Exemple%20Vie',
+const PAGES = ['/#/accueil', '/#/synthese', '/#/comparaison', '/#/placements', '/#/organisme/Exemple%20Vie',
   '/#/organisme/Bienpr%C3%AAter', '/#/organisme/Swaper',
   '/#/import', '/#/donnees', '/admin', '/compte'];
 const password = 'mot-de-passe-d-audit';

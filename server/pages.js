@@ -29,8 +29,8 @@ main{max-width:560px}h2{margin-top:20px}label{display:block;margin:8px 0}label>i
 .sidebar form{margin:8px 10px}
 @media(max-width:800px){.layout{flex-direction:column;align-items:stretch}.sidebar{display:block;position:static;order:2;width:auto;height:auto;box-shadow:none;border-top:1px solid var(--border)}}`,
   `<header class="topbar"><a class="brand" href="/">📈 Mes placements${version ? `<small class="version" title="Version de l’application">${esc(version)}</small>` : ''}</a></header><div class="layout">
-<nav class="sidebar" aria-label="Menu principal">${item('/#/accueil', 'Accueil')}${item('/#/comparaison', 'Comparaison')}${item('/#/placements', 'Placements')}
-${group('Organismes')}${organismes.map((o) => item(`/#/organisme/${encodeURIComponent(o)}`, o)).join('')}
+<nav class="sidebar" aria-label="Menu principal">${item('/#/accueil', 'Accueil')}${item('/#/synthese', 'Synthèse')}${item('/#/comparaison', 'Comparaison')}${item('/#/placements', 'Placements')}
+<details open><summary class="group">Organismes</summary>${organismes.map((o) => item(`/#/organisme/${encodeURIComponent(o)}`, o)).join('')}</details>
 ${group('Compte')}${isAdmin ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}
 ${form('/deconnexion', csrf, {}, '<button>Se déconnecter</button>')}</nav>
 <main><h1>${title}</h1>${content}</main></div>`);

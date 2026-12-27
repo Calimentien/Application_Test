@@ -77,7 +77,7 @@ export function lineChart(container, series, format) {
       <circle cx="${x(last.date)}" cy="${y(last.y)}" r="4" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/>`;
   }).join('');
   const dates = [...new Set(all.map((p) => p.date))].sort();
-  const at = (s, date) => s.points.filter((q) => q.date <= date).pop();
+  const at = (s, date) => (date > s.points.at(-1).date ? undefined : s.points.filter((q) => q.date <= date).pop());
   const summary = series.map((s) => `${s.name} : ${format(s.points[s.points.length - 1].y)}`).join(', ');
   container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`Courbes. Dernières valeurs : ${summary}`)}">${grid}${xLabels}${lines}<line class="cross" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)" visibility="hidden"/></svg><details class="figures"><summary>Voir les chiffres</summary><div class="table-wrap"></div></details>`;
 

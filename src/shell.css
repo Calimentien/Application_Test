@@ -13,6 +13,7 @@
 .sidebar a:hover { background: var(--grid); }
 .sidebar a[aria-current=page] { background: rgba(37,125,224,.16); font-weight: 600; box-shadow: inset 3px 0 0 var(--s1, #257de0); }
 .sidebar .group { margin: 16px 10px 4px; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.sidebar summary { cursor: pointer; padding: 6px 0; }
 #menu, .sidebar .narrow { display: none; }
 @media (max-width: 800px) {
   #menu { display: inline-block; }

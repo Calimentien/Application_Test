@@ -3,6 +3,8 @@ import { CATEGORIES, normalize } from './import.js';
 import { analyseAll, days, totalSeries, totals } from './perf.js';
 import { barChart, hideTip, lineChart, showTip } from './charts.js';
 import { day, esc, eur, pct } from './format.js';
+import { bindFolds, isOpen } from './fold.js';
+import { drawMonthly, monthlySection, synthesis } from './synthese.js';
 
 const MAX_LINES = 6;
 const STALE_DAYS = 45;
@@ -43,7 +45,7 @@ const tiles = (total) => `${tileRow([
 
 const euros = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 
-function loanDetails({ details: d }) {
+function loanDetails({ id, details: d }) {
   if (!d) return '';
   // Certains relevés ne contiennent aucun prélèvement : ni tuile ni colonnes dans ce cas.
   const taxed = d.tax !== undefined;
@@ -60,10 +62,10 @@ function loanDetails({ details: d }) {
       ] : []),
       ['Capital remboursé', euros(d.capital)],
     ])}
-    <section class="card"><h2>Remboursements par mois</h2><div class="table-wrap"><table>
+    <details class="card fold" data-fold="mois:${esc(id)}" ${isOpen(`mois:${id}`, false) ? 'open' : ''}><summary><h2>Remboursements par mois</h2></summary><div class="table-wrap"><table>
       <thead><tr><th>Mois</th><th>Capital</th><th>Intérêts bruts</th>${taxed ? '<th>Prélèvements</th><th>Intérêts nets</th>' : ''}</tr></thead>
       <tbody>${rows}</tbody></table></div>
-      <p class="muted">La valeur compte le capital en cours à son montant prêté : les retards ou pertes possibles ne sont pas déduits.</p></section>`;
+      <p class="muted">La valeur compte le capital en cours à son montant prêté : les retards ou pertes possibles ne sont pas déduits.</p></details>`;
 }
 
 /* ---------- Accueil ---------- */
@@ -206,13 +208,17 @@ export function renderView(root, state, route, actions, readOnly = false) {
 
   if (route.page === 'accueil') root.innerHTML = home(state, results, { readOnly });
   else if (!own.length) root.innerHTML = empty;
+  else if (route.page === 'synthese') root.innerHTML = synthesis(own);
   else if (route.page === 'comparaison') root.innerHTML = comparison(own, view) + history() + allocation(own);
   else if (route.page === 'placements') root.innerHTML = list(state, own);
   else {
     const dated = lastData(state, route.name);
-    root.innerHTML = `<p class="muted">${dated[0].toUpperCase()}${dated.slice(1)}</p>${tiles(totals(own))}${own.map((r) => loanDetails(r.placement)).join('')}${history()}${comparison(own, view)}
+    root.innerHTML = `<p class="muted">${dated[0].toUpperCase()}${dated.slice(1)}</p>${tiles(totals(own))}${own.map((r) => loanDetails(r.placement)).join('')}${history()}${monthlySection(own)}${comparison(own, view)}
       <section class="card"><h2>Placements</h2>${table(own)}</section>${readOnly ? '' : settings(own)}`;
   }
+
+  bindFolds(root);
+  drawMonthly(root, own);
 
   const total = root.querySelector('#total-chart');
   if (total) {

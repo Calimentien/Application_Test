@@ -1,6 +1,7 @@
 // Navigation par ancre (#/page), compatible avec les deux hébergements.
 export const PAGES = {
   accueil: 'Accueil',
+  synthese: 'Synthèse',
   comparaison: 'Comparaison',
   placements: 'Placements',
   import: 'Importer',

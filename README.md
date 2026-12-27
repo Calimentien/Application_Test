@@ -29,6 +29,12 @@ Pour essayer : « Voir avec des données d'exemple », ou importez `exemples/exe
 - **Historique complet** : à cocher si les versements importés remontent à l'ouverture ;
   sinon la première valeur connue sert de point de départ.
 
+## Synthèse et rendement mensuel
+
+La page « Synthèse » compare les types de placement et leurs organismes. Le rendement mensuel
+(sur cette page et sur celle de chaque organisme) ignore l’effet des versements et retraits ;
+entre deux relevés éloignés, le gain est réparti régulièrement sur la période.
+
 ## Version
 
 Le bandeau indique la version « Année.Mois.Jour_Heure » (heure de Paris) du dernier changement du code.

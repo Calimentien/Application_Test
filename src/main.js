@@ -2,6 +2,7 @@ import './style.css';
 import { hideTip } from './charts.js';
 import { demoData } from './demo.js';
 import { askValue } from './dialogs.js';
+import { bindFolds, isOpen } from './fold.js';
 import { esc } from './format.js';
 import { readImport } from './importer.js';
 import { PAGES, routeOf } from './router.js';
@@ -52,11 +53,13 @@ function sidebar(route) {
   const page = (id) => item(`#/${id}`, PAGES[id], route.page === id);
   const group = (title) => `<div class="group">${title}</div>`;
   const organismes = organismesOf(state).map((o) => item(orgLink(o), o, route.page === 'organisme' && route.name === o)).join('');
-  $('sidebar').innerHTML = `${['accueil', 'comparaison', 'placements'].map(page).join('')}
-    ${group('Organismes')}${organismes || '<span class="muted">&nbsp;&nbsp;Aucun</span>'}
+  $('sidebar').innerHTML = `${['accueil', 'synthese', 'comparaison', 'placements'].map(page).join('')}
+    <details data-fold="menu-organismes" ${isOpen('menu-organismes', true) ? 'open' : ''}><summary class="group">Organismes</summary>
+    ${organismes || '<span class="muted">&nbsp;&nbsp;Aucun</span>'}</details>
     ${readOnly ? '' : `${group('Gestion')}${page('import')}${page('donnees')}`}
     ${store.remote ? `${group('Compte')}${role === 'admin' ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}<button class="narrow" data-logout>Se déconnecter</button>` : ''}
     <form class="narrow" role="search"><input type="search" placeholder="Rechercher un placement" aria-label="Rechercher un placement"></form>`;
+  bindFolds($('sidebar'));
 }
 
 function render() {

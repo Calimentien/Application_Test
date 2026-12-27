@@ -80,3 +80,7 @@ input[type=checkbox] { width: 20px; height: 20px; flex: none; }
 .legend label, .setting label { min-height: 32px; display: inline-flex; gap: 6px; align-items: center; }
 .figures summary { cursor: pointer; color: var(--link); padding: 6px 0; }
 .figures .table-wrap { max-height: 320px; overflow: auto; }
+.fold summary { cursor: pointer; }
+.fold summary h2 { display: inline; }
+tr.type td { font-weight: 700; }
+tr.sub td:first-child { padding-left: 24px; }

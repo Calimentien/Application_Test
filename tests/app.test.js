@@ -7,7 +7,7 @@ import { isSwaper, readSwaper } from '../src/swaper.js';
 import { lastDataOf } from '../src/views.js';
 import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
-import { analyse, totals, xirr } from '../src/perf.js';
+import { analyse, averageReturn, monthlyReturns, totals, xirr } from '../src/perf.js';
 
 const rows = parseCsv('Export du compte\n\nDate;Libellé;Type;Montant;Solde\n01/01/2025;Prêts;Dépôt;1 000,00 €;1 000,00\n01/01/2026;Prêts;Intérêts;"85,00";1 100,00\n');
 const profile = {
@@ -198,5 +198,25 @@ describe('dernière donnée connue', () => {
 describe('numéro de version', () => {
   it('Année.Mois.Jour_Heure, à l’heure de Paris', () => {
     expect(formatVersion(new Date('2026-01-05T23:07:00Z'))).toBe('2026.01.06_00h07');
+  });
+});
+
+describe('rendement mensuel', () => {
+  const placement = (dates, amounts) => analyse({ id: 'x', complete: false },
+    dates.map((date, i) => ({ id: 'x', date, value: amounts[i] })), []);
+
+  it('un mois par mois, le premier et le dernier signalés s’ils sont incomplets', () => {
+    const months = monthlyReturns([placement(['2025-01-15', '2025-01-31', '2025-02-28', '2025-03-10'], [1000, 1005, 1015.05, 1016])]);
+    expect(months.map((m) => [m.month, m.partial])).toEqual([['2025-01', true], ['2025-02', false], ['2025-03', true]]);
+    expect(months[1].rate).toBeCloseTo(0.01, 6);
+    expect(averageReturn(months)).toBeCloseTo(0.01, 6);
+  });
+  it('répartit un gain entre deux relevés éloignés et pondère par la valeur', () => {
+    const slow = placement(['2024-12-31', '2025-02-28'], [3000, 3000 * 1.02]);
+    const flat = placement(['2024-12-31', '2025-02-28'], [1000, 1000]);
+    const [january, february] = monthlyReturns([slow, flat]).filter((m) => m.month > '2024-12');
+    expect(january.rate).toBeGreaterThan(0.007);
+    expect(january.rate).toBeLessThan(0.008);
+    expect(february.rate).toBeLessThan(january.rate);
   });
 });
