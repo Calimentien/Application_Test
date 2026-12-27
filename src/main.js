@@ -55,7 +55,7 @@ function sidebar(route) {
   $('sidebar').innerHTML = `${['accueil', 'comparaison', 'placements'].map(page).join('')}
     ${group('Organismes')}${organismes || '<span class="muted">&nbsp;&nbsp;Aucun</span>'}
     ${readOnly ? '' : `${group('Gestion')}${page('import')}${page('donnees')}`}
-    ${store.remote ? `${group('Compte')}${role === 'admin' ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}` : ''}`;
+    ${store.remote ? `${group('Compte')}${role === 'admin' ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}<button class="narrow" data-logout>Se déconnecter</button>` : ''}`;
 }
 
 function render() {
@@ -173,6 +173,7 @@ if (store.remote) {
   $('storage-note').textContent = 'Vos données sont enregistrées sur votre serveur, classées par organisme.';
   $('logout').hidden = false;
   $('logout').onclick = () => store.logout();
+  $('sidebar').addEventListener('click', (e) => { if (e.target.matches('[data-logout]')) store.logout(); });
   // Les commandes de modification n'apparaissent que pour un administrateur (le serveur vérifie aussi).
   store.open().then(([me, loaded]) => {
     ({ role } = me);

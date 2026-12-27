@@ -46,7 +46,18 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .field { display: grid; grid-template-columns: minmax(150px, 40%) 1fr; gap: 8px; align-items: center; margin: 8px 0; }
 .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 #tooltip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 6px 10px; font-size: 13px; white-space: pre-line; z-index: 10; }
+/* La colonne des noms passe à la ligne pour que le tableau tienne dans la page. */
+.cards td:first-child { white-space: normal; min-width: 150px; }
 @media (max-width: 600px) { td:first-child { white-space: normal; min-width: 130px; } }
+@media (max-width: 950px) {
+  .cards thead { display: none; }
+  .cards, .cards tbody, .cards tr, .cards td { display: block; }
+  .cards tr { padding: 8px 0; border-bottom: 1px solid var(--grid); }
+  .cards td { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; border: 0; }
+  .cards td:first-child { display: block; }
+  .cards td[data-label]::before { content: attr(data-label); color: var(--ink-2); }
+}
+.setting { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 10px 0 0; border: 1px solid var(--border); border-radius: 8px; }
 [hidden] { display: none !important; }
 main { flex: 1; min-width: 0; max-width: 1150px; padding: 16px 20px 40px; }
 input[type=search] { font: inherit; border: 0; border-radius: 7px; padding: 7px 12px; width: 240px; }

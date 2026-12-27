@@ -1,7 +1,7 @@
 /* Structure du site : barre supérieure, menu latéral, contenu. Partagée avec les pages du serveur. */
 .topbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; height: 56px; padding: 0 14px; background: #123a6b; color: #fff; }
 .topbar a { color: #fff; }
-.topbar .brand { font-weight: 700; font-size: 1.05rem; text-decoration: none; white-space: nowrap; }
+.topbar .brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; font-size: 1.05rem; text-decoration: none; white-space: nowrap; }
 .topbar .spacer { flex: 1; }
 .topbar .muted { color: #cfdcef; }
 .topbar button, .topbar .button { white-space: nowrap; background: transparent; border-color: #6f8fbb; color: #fff; }
@@ -12,10 +12,11 @@
 .sidebar a:hover { background: var(--grid); }
 .sidebar a[aria-current=page] { background: rgba(37,125,224,.16); font-weight: 600; box-shadow: inset 3px 0 0 var(--s1, #257de0); }
 .sidebar .group { margin: 16px 10px 4px; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
-#menu { display: none; }
+#menu, .sidebar .narrow { display: none; }
 @media (max-width: 800px) {
   #menu { display: inline-block; }
   .sidebar { display: none; position: fixed; top: 56px; left: 0; z-index: 4; box-shadow: 4px 0 16px rgba(0,0,0,.25); }
   .sidebar.open { display: block; }
   .topbar .optional { display: none; }
+  .sidebar .narrow { display: block; margin: 8px 10px; }
 }

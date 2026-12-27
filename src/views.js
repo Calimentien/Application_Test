@@ -149,29 +149,38 @@ function allocation(results) {
 
 /* ---------- Tableau des placements ---------- */
 
-const table = (results, readOnly) => `<div class="table-wrap"><table>
-  <thead><tr><th>Placement</th><th>Valeur</th><th>Gain</th><th>Rendement / an</th><th>Investi net</th><th>Revenus</th><th>Au</th><th>Type</th><th title="Les versements importés remontent à l’ouverture">Historique complet</th><th></th></tr></thead>
+// Sur écran étroit, chaque ligne devient une carte : « data-label » sert alors d'en-tête.
+const COLUMNS = ['Valeur', 'Gain', 'Rendement / an', 'Investi net', 'Revenus'];
+const table = (results) => `<div class="table-wrap"><table class="cards">
+  <thead><tr>${['Placement', ...COLUMNS].map((c) => `<th>${c}</th>`).join('')}</tr></thead>
   <tbody>${results.map((r) => {
+    const cells = [[eur(r.value)], [eur(r.gain), sign(r.gain)], [pct(r.rate), sign(r.rate)], [eur(r.gain == null ? null : r.invested)], [eur(r.revenue)]];
+    return `<tr><td><a href="${orgLink(r.placement.organisme)}">${esc(label(r.placement))}</a>${r.pending ? ' <span class="badge" title="Opérations postérieures à la dernière valeur">à actualiser</span>' : ''}
+        <div class="muted">${esc(r.placement.category)}${r.date ? ` · au ${day(r.date)}` : ''}</div></td>
+      ${cells.map(([text, tone = ''], i) => `<td data-label="${COLUMNS[i]}" class="${tone}">${text}</td>`).join('')}</tr>`;
+  }).join('') || '<tr><td colspan="6">Aucun placement ne correspond.</td></tr>'}</tbody></table></div>`;
+
+const settings = (results) => `<section class="card"><h2>Réglages des placements</h2>
+  ${results.map((r) => {
     const id = esc(r.placement.id);
-    return `<tr><td><a href="${orgLink(r.placement.organisme)}">${esc(label(r.placement))}</a>${r.pending ? ' <span class="badge" title="Opérations postérieures à la dernière valeur">à actualiser</span>' : ''}</td>
-      <td>${eur(r.value)}</td><td class="${sign(r.gain)}">${eur(r.gain)}</td><td class="${sign(r.rate)}">${pct(r.rate)}</td>
-      <td>${eur(r.gain == null ? null : r.invested)}</td><td>${eur(r.revenue)}</td><td>${day(r.date)}</td>
-      <td><select data-category="${id}" ${readOnly ? 'disabled' : ''}>${CATEGORIES.map((c) => `<option ${c === r.placement.category ? 'selected' : ''}>${c}</option>`).join('')}</select></td>
-      <td><input type="checkbox" data-complete="${id}" ${r.complete ? 'checked' : ''} ${r.value === null || readOnly ? 'disabled' : ''} aria-label="Historique complet"></td>
-      <td>${readOnly ? '' : `<button class="danger" data-remove="${id}">Supprimer</button>`}</td></tr>`;
-  }).join('') || '<tr><td colspan="10">Aucun placement ne correspond.</td></tr>'}</tbody></table></div>`;
+    return `<fieldset class="setting"><legend>${esc(label(r.placement))}</legend>
+      <label>Type <select data-category="${id}">${CATEGORIES.map((c) => `<option ${c === r.placement.category ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label title="Les versements importés remontent à l’ouverture"><input type="checkbox" data-complete="${id}" ${r.complete ? 'checked' : ''} ${r.value === null ? 'disabled' : ''}> Historique complet</label>
+      <button class="danger" data-remove="${id}">Supprimer</button></fieldset>`;
+  }).join('')}</section>`;
 
 const matching = (results) => results.filter((r) => (!filters.category || r.placement.category === filters.category)
   && (!filters.organisme || r.placement.organisme === filters.organisme)
   && normalize(label(r.placement)).includes(normalize(filters.text)));
 
-function list(state, results, readOnly) {
+function list(state, results) {
   const choice = (name, all, values) => `<select id="f-${name}" aria-label="${all}"><option value="">${all}</option>
     ${values.map((v) => `<option ${v === filters[name] ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
   return `<section class="card">
-    <div class="filters"><input type="text" id="f-text" placeholder="Filtrer par nom" value="${esc(filters.text)}">
+    <div class="filters"><input type="text" id="f-text" aria-label="Filtrer par nom" placeholder="Filtrer par nom" value="${esc(filters.text)}">
       ${choice('organisme', 'Tous les organismes', organismesOf(state))}${choice('category', 'Tous les types', CATEGORIES)}</div>
-    <div id="rows">${table(matching(results), readOnly)}</div></section>`;
+    <div id="rows">${table(matching(results))}</div>
+    <p class="muted">Pour changer le type d’un placement ou le supprimer, ouvrez-le.</p></section>`;
 }
 
 /* ---------- Rendu ---------- */
@@ -186,10 +195,10 @@ export function renderView(root, state, route, actions, readOnly = false) {
   if (route.page === 'accueil') root.innerHTML = home(state, results, { readOnly });
   else if (!own.length) root.innerHTML = empty;
   else if (route.page === 'comparaison') root.innerHTML = comparison(own, view) + history() + allocation(own);
-  else if (route.page === 'placements') root.innerHTML = list(state, own, readOnly);
+  else if (route.page === 'placements') root.innerHTML = list(state, own);
   else {
     root.innerHTML = `${tiles(totals(own))}${own.map((r) => loanDetails(r.placement)).join('')}${history()}${comparison(own, view)}
-      <section class="card"><h2>Placements</h2>${table(own, readOnly)}</section>`;
+      <section class="card"><h2>Placements</h2>${table(own)}</section>${readOnly ? '' : settings(own)}`;
   }
 
   const total = root.querySelector('#total-chart');
@@ -217,17 +226,14 @@ export function renderView(root, state, route, actions, readOnly = false) {
     box.onchange = () => { view.touched = true; if (box.checked) select(view.slots, box.dataset.id); else view.slots.delete(box.dataset.id); rerender(); };
   }
 
-  const bindRows = () => {
-    for (const el of root.querySelectorAll('[data-category]')) el.onchange = () => actions.update(el.dataset.category, { category: el.value });
-    for (const el of root.querySelectorAll('[data-complete]')) el.onchange = () => actions.update(el.dataset.complete, { complete: el.checked });
-    for (const el of root.querySelectorAll('[data-remove]')) el.onclick = () => actions.remove(el.dataset.remove);
-  };
-  bindRows();
+  for (const el of root.querySelectorAll('[data-category]')) el.onchange = () => actions.update(el.dataset.category, { category: el.value });
+  for (const el of root.querySelectorAll('[data-complete]')) el.onchange = () => actions.update(el.dataset.complete, { complete: el.checked });
+  for (const el of root.querySelectorAll('[data-remove]')) el.onclick = () => actions.remove(el.dataset.remove);
   for (const name of ['text', 'organisme', 'category']) {
     const control = root.querySelector(`#f-${name}`);
     if (!control) continue;
     // Seul le tableau est redessiné, pour ne pas perdre la saisie en cours.
-    control.oninput = () => { filters[name] = control.value; root.querySelector('#rows').innerHTML = table(matching(results), readOnly); bindRows(); };
+    control.oninput = () => { filters[name] = control.value; root.querySelector('#rows').innerHTML = table(matching(results)); };
   }
   for (const g of root.querySelectorAll('[data-tip]')) {
     g.addEventListener('pointermove', (e) => showTip(e, g.dataset.tip));
