@@ -4,6 +4,8 @@ import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/i
 import { emptyState, merge } from '../src/store.js';
 import { isBienPreter, readBienPreter } from '../src/bienpreter.js';
 import { isSwaper, readSwaper } from '../src/swaper.js';
+import { lastDataOf } from '../src/views.js';
+import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
 import { analyse, totals, xirr } from '../src/perf.js';
 
@@ -179,5 +181,22 @@ describe('Swaper', () => {
     const gap = file(op('2025-04-01', 'REPAYMENT_INTEREST', 1, 'L1'));
     expect(() => readSwaper(gap, detailsOf(readSwaper(first)).operations)).toThrow('période');
     expect(() => readSwaper(file(op('2025-01-01', 'AUTRE', 1)))).toThrow('inconnu');
+  });
+});
+
+describe('dernière donnée connue', () => {
+  it('prend la date la plus récente, valeur ou opération, de l’organisme seul', () => {
+    const state = {
+      placements: { a: { organisme: 'A' }, b: { organisme: 'B' } },
+      values: [{ id: 'a', date: '2025-03-01' }, { id: 'b', date: '2025-09-01' }],
+      flows: [{ id: 'a', date: '2025-04-01' }],
+    };
+    expect([lastDataOf(state, 'A'), lastDataOf(state, 'C')]).toEqual(['2025-04-01', '']);
+  });
+});
+
+describe('numéro de version', () => {
+  it('Année.Mois.Jour_Heure, à l’heure de Paris', () => {
+    expect(formatVersion(new Date('2026-01-05T23:07:00Z'))).toBe('2026.01.06_00h07');
   });
 });

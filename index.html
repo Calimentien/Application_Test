@@ -9,7 +9,7 @@
   <body>
     <header class="topbar">
       <button id="menu" aria-label="Menu">☰</button>
-      <a class="brand" href="#/accueil">📈 Mes placements</a>
+      <a class="brand" href="#/accueil">📈 Mes placements<small class="version" title="Version de l’application">%VERSION%</small></a>
       <form id="search" role="search" class="optional"><input type="search" placeholder="Rechercher un placement" aria-label="Rechercher un placement"></form>
       <span class="spacer"></span>
       <label class="button primary" id="import-button">+ Importer<input id="file" type="file" accept=".csv,.txt,.tsv,.xlsx" multiple hidden /></label>
@@ -29,6 +29,7 @@
             <span class="muted">ou utilisez le bouton « + Importer ». Un dépôt fonctionne aussi depuis toute autre page.</span>
           </div>
           <div class="card actions"><button id="manual-2">Saisir une valeur à la main</button></div>
+          <div class="card" id="last-data"><h2>Dernières données par organisme</h2><ul id="last-data-list"></ul></div>
         </section>
         <section id="page-donnees" hidden>
           <div class="card"><h2>Sauvegarde</h2><p class="muted" id="storage-note">Vos fichiers sont lus et conservés uniquement dans ce navigateur. Rien n’est envoyé sur Internet.</p>

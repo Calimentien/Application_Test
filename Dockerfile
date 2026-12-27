@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+ARG VERSION_DATE
 RUN npm run build:server
 
 FROM node:22-alpine

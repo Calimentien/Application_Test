@@ -21,14 +21,14 @@ const document = (title, style, body) => `<!doctype html><html lang="fr"><head><
 <body>${body}</body></html>`;
 
 /** Pages d'un utilisateur connecté : mêmes style et menu que l'application. */
-const shell = (title, content, current, { isAdmin, organismes, csrf }) => {
+const shell = (title, content, current, { isAdmin, organismes, csrf, version }) => {
   const item = (href, text) => `<a href="${href}" ${href === current ? 'aria-current="page"' : ''}>${esc(text)}</a>`;
   const group = (text) => `<div class="group">${text}</div>`;
   return document(`${title} — Mes placements`, `${APP}
 main{max-width:560px}h2{margin-top:20px}label{display:block;margin:8px 0}label>input:not([type=checkbox]),label>select{display:block;width:100%;margin-top:4px}fieldset{border:1px solid var(--border);border-radius:10px;margin:14px 0;padding:12px;background:var(--surface)}.ok{border-left:4px solid var(--good);padding-left:8px}.erreur{border-left:4px solid var(--bad);padding-left:8px}
 .sidebar form{margin:8px 10px}
 @media(max-width:800px){.layout{flex-direction:column;align-items:stretch}.sidebar{display:block;position:static;order:2;width:auto;height:auto;box-shadow:none;border-top:1px solid var(--border)}}`,
-  `<header class="topbar"><a class="brand" href="/">📈 Mes placements</a></header><div class="layout">
+  `<header class="topbar"><a class="brand" href="/">📈 Mes placements${version ? `<small class="version" title="Version de l’application">${esc(version)}</small>` : ''}</a></header><div class="layout">
 <nav class="sidebar" aria-label="Menu principal">${item('/#/accueil', 'Accueil')}${item('/#/comparaison', 'Comparaison')}${item('/#/placements', 'Placements')}
 ${group('Organismes')}${organismes.map((o) => item(`/#/organisme/${encodeURIComponent(o)}`, o)).join('')}
 ${group('Compte')}${isAdmin ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}
@@ -56,7 +56,7 @@ export const loginPage = (message) => layout('Mes placements', `${notice({ error
 <label for="mdp">Mot de passe</label><div class="mdp"><input id="mdp" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
 <button type="button" class="oeil" title="Afficher le mot de passe" aria-label="Afficher le mot de passe" aria-pressed="false" hidden>${EYE}</button></div><button>Se connecter</button></form><script src="/oeil.js" defer></script>`);
 
-export function adminPage({ users, me, csrf, organismes, ...messages }) {
+export function adminPage({ users, me, csrf, organismes, version, ...messages }) {
   const cards = users.map(({ user, role }) => {
     const self = user === me;
     return `<fieldset><legend><strong>${esc(user)}</strong>${self ? ' (vous)' : ''} — ${ROLES[role]}</legend>
@@ -72,9 +72,9 @@ export function adminPage({ users, me, csrf, organismes, ...messages }) {
       ${roleSelect('lecteur')}
       <p>« Lecture seule » : voit tous les placements, sans pouvoir les modifier.</p>
       <button>Créer</button>`)}
-    <h2>Utilisateurs</h2>${cards}`, '/admin', { isAdmin: true, organismes, csrf });
+    <h2>Utilisateurs</h2>${cards}`, '/admin', { isAdmin: true, organismes, csrf, version });
 }
 
-export const accountPage = ({ csrf, isAdmin, organismes, ...messages }) => shell('Mon mot de passe', `${notice(messages)}
+export const accountPage = ({ csrf, isAdmin, organismes, version, ...messages }) => shell('Mon mot de passe', `${notice(messages)}
 ${form('/compte', csrf, {}, `${password('current', 'Mot de passe actuel', 'required')}${password('password', 'Nouveau (12 caractères minimum)', 'required')}${password('again', 'Confirmation', 'required')}
-<button>Changer</button>`)}`, '/compte', { isAdmin, organismes, csrf });
+<button>Changer</button>`)}`, '/compte', { isAdmin, organismes, csrf, version });

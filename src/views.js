@@ -19,6 +19,15 @@ const sign = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
 const sum = (list) => list.reduce((s, r) => s + (r.value ?? 0), 0);
 const latestOf = (results) => results.reduce((m, r) => (r.date > m ? r.date : m), '');
 
+/** Date de la dernière valeur ou opération connue d'un organisme, ou '' s'il n'y en a pas. */
+export const lastDataOf = (state, organisme) => [...state.values, ...state.flows]
+  .reduce((m, r) => (r.date > m && state.placements[r.id]?.organisme === organisme ? r.date : m), '');
+const lastData = (state, name) => { const date = lastDataOf(state, name); return date ? `dernière donnée : ${day(date)}` : 'aucune donnée'; };
+
+/** Pour la page d'import : jusqu'où va chaque organisme. */
+export const lastDataList = (state) => organismesOf(state)
+  .map((name) => `<li><a href="${orgLink(name)}">${esc(name)}</a> — ${lastData(state, name)}</li>`).join('');
+
 const tile = ([text, value, tone = '', note = '']) => `<div class="card"><div class="muted">${text}</div><div class="tile-value ${tone}">${value}</div>${note ? `<div class="muted">${note}</div>` : ''}</div>`;
 const tileRow = (list) => `<div class="tiles">${list.map(tile).join('')}</div>`;
 
@@ -67,11 +76,10 @@ function home(state, results, { readOnly }) {
   const projects = organismesOf(state).map((name) => {
     const own = results.filter((r) => r.placement.organisme === name);
     const total = totals(own.filter((r) => r.value !== null));
-    const latest = latestOf(own);
     return `<a class="card project" href="${orgLink(name)}">
       <span class="avatar">${esc(name.slice(0, 1).toUpperCase())}</span>
       <strong>${esc(name)}</strong>
-      <span class="muted">${own.length} placement(s) · ${latest ? `au ${day(latest)}` : 'sans valeur'}</span>
+      <span class="muted">${own.length} placement(s) · ${lastData(state, name)}</span>
       <span class="tile-value">${eur(total.value)}</span>
       <span class="${sign(total.rate)}">${pct(total.rate)} par an</span></a>`;
   }).join('');
@@ -201,7 +209,8 @@ export function renderView(root, state, route, actions, readOnly = false) {
   else if (route.page === 'comparaison') root.innerHTML = comparison(own, view) + history() + allocation(own);
   else if (route.page === 'placements') root.innerHTML = list(state, own);
   else {
-    root.innerHTML = `${tiles(totals(own))}${own.map((r) => loanDetails(r.placement)).join('')}${history()}${comparison(own, view)}
+    const dated = lastData(state, route.name);
+    root.innerHTML = `<p class="muted">${dated[0].toUpperCase()}${dated.slice(1)}</p>${tiles(totals(own))}${own.map((r) => loanDetails(r.placement)).join('')}${history()}${comparison(own, view)}
       <section class="card"><h2>Placements</h2>${table(own)}</section>${readOnly ? '' : settings(own)}`;
   }
 

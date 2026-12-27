@@ -2,6 +2,7 @@
 .topbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 10px; align-items: center; height: 56px; padding: 0 14px; background: #123a6b; color: #fff; }
 .topbar a { color: #fff; }
 .topbar .brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; font-size: 1.05rem; text-decoration: none; white-space: nowrap; }
+.topbar .version { display: block; font-size: .68rem; font-weight: 400; line-height: 1.2; color: #cfdcef; }
 .topbar .spacer { flex: 1; }
 .topbar .muted { color: #cfdcef; }
 .topbar button, .topbar .button { white-space: nowrap; background: transparent; border-color: #6f8fbb; color: #fff; }

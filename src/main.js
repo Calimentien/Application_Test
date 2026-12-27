@@ -7,7 +7,7 @@ import { readImport } from './importer.js';
 import { PAGES, routeOf } from './router.js';
 import { emptyState, isValidState, merge, removePlacement } from './store.js';
 import { localStore, serverStore } from './stores.js';
-import { organismesOf, orgLink, renderView, setSearch } from './views.js';
+import { lastDataList, organismesOf, orgLink, renderView, setSearch } from './views.js';
 
 const $ = (id) => document.getElementById(id);
 const hasData = () => Object.keys(state.placements).length > 0;
@@ -69,6 +69,8 @@ function render() {
   sidebar(route);
   for (const id of ['import-button', 'manual']) $(id).hidden = readOnly;
   for (const id of ['import', 'donnees']) $(`page-${id}`).hidden = route.page !== id;
+  $('last-data').hidden = !organismesOf(state).length;
+  $('last-data-list').innerHTML = lastDataList(state);
   const view = $('view');
   view.hidden = ['import', 'donnees'].includes(route.page);
   if (!view.hidden) renderView(view, state, route, actions, readOnly);

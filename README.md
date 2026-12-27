@@ -29,6 +29,11 @@ Pour essayer : « Voir avec des données d'exemple », ou importez `exemples/exe
 - **Historique complet** : à cocher si les versements importés remontent à l'ouverture ;
   sinon la première valeur connue sert de point de départ.
 
+## Version
+
+Le bandeau indique la version « Année.Mois.Jour_Heure » (heure de Paris) du dernier changement du code.
+Si elle est construite sans cette information (`docker compose up` lancé à la main), c’est l’heure de la construction.
+
 ## Développement
 
     npm install

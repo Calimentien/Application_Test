@@ -14,7 +14,7 @@ main() {
   [ "$cible" = "$(cat .deployee 2>/dev/null || true)" ] && exit 0
   echo "$(date '+%F %T') mise à jour vers ${cible:0:7}"
   git merge -q --ff-only "$cible"
-  docker compose up -d --build
+  VERSION_DATE=$(git log -1 --format=%cI "$cible") docker compose up -d --build
   echo "$cible" > .deployee
   docker image prune -f >/dev/null
   echo "$(date '+%F %T') terminé"

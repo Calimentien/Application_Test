@@ -1,6 +1,9 @@
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        VERSION_DATE: ${VERSION_DATE:-}
     restart: unless-stopped
     volumes:
       - ./data:/data
