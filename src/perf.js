@@ -94,31 +94,45 @@ export function indexSeries(complete, values, flows) {
   return points;
 }
 
+const byId = (list) => {
+  const groups = new Map();
+  for (const r of list) (groups.get(r.id) ?? groups.set(r.id, []).get(r.id)).push(r);
+  return (id) => groups.get(id) ?? [];
+};
+
 export function analyseAll(state) {
-  return Object.values(state.placements).map((p) =>
-    analyse(p, state.values.filter((v) => v.id === p.id), state.flows.filter((f) => f.id === p.id)));
+  const values = byId(state.values);
+  const flows = byId(state.flows);
+  return Object.values(state.placements).map((p) => analyse(p, values(p.id), flows(p.id)));
 }
 
-/** Valeur totale et capital investi à chaque date connue. */
+/** Valeur totale et capital investi à chaque date connue. Un seul passage par placement. */
 export function totalSeries(state, results) {
-  const known = results.filter((r) => r.value !== null);
-  const dates = [...new Set(state.values.map((v) => v.date))].sort();
-  return dates.map((date) => {
-    let value = 0;
-    let invested = 0;
-    for (const r of known) {
-      if (date < r.start) continue;
-      const values = state.values.filter((v) => v.id === r.placement.id);
-      const flows = state.flows.filter((f) => f.id === r.placement.id && f.date <= date);
-      const lastValue = values.filter((v) => v.date <= date).pop();
-      // Entre deux relevés : dernière valeur connue + mouvements intervenus depuis.
-      value += (lastValue?.value ?? 0)
-        + flows.filter((f) => !lastValue || f.date > lastValue.date).reduce((s, f) => s + capital(f), 0);
-      invested += (r.complete ? 0 : values[0].value)
-        + flows.filter((f) => r.complete || f.date > values[0].date).reduce((s, f) => s + capital(f), 0);
+  const series = [...new Set(state.values.map((v) => v.date))].sort().map((date) => ({ date, value: 0, invested: 0 }));
+  const values = byId(state.values);
+  const flows = byId(state.flows);
+  for (const r of results.filter((x) => x.value !== null)) {
+    const own = values(r.placement.id);
+    const moves = flows(r.placement.id);
+    let v = 0;
+    let f = 0;
+    let last;
+    let since = []; // mouvements intervenus depuis le dernier relevé
+    let invested = r.complete ? 0 : own[0].value;
+    for (const point of series) {
+      while (v < own.length && own[v].date <= point.date) last = own[v++];
+      while (f < moves.length && moves[f].date <= point.date) {
+        const flow = moves[f++];
+        since.push(flow);
+        if (r.complete || flow.date > own[0].date) invested += capital(flow);
+      }
+      since = since.filter((x) => !last || x.date > last.date);
+      if (point.date < r.start) continue;
+      point.value += (last?.value ?? 0) + since.reduce((s, x) => s + capital(x), 0);
+      point.invested += invested;
     }
-    return { date, value, invested };
-  });
+  }
+  return series;
 }
 
 export function totals(results) {

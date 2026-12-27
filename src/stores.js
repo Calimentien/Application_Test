@@ -1,6 +1,28 @@
-// Échanges avec le serveur (version VPS).
+// Où vivent les données : dans le navigateur ou sur le serveur (VPS). Même interface des deux côtés.
+import { emptyState, isValidState } from './store.js';
 
-export function createRemote(onProblem) {
+const KEY = 'suivi-placements';
+
+export function localStore(onProblem) {
+  let state = emptyState();
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (isValidState(saved)) state = saved;
+  } catch { /* sauvegarde illisible : on repart de zéro */ }
+  return {
+    state,
+    save(next) {
+      try {
+        localStorage.setItem(KEY, JSON.stringify(next));
+      } catch {
+        onProblem('Impossible d’enregistrer dans ce navigateur (stockage plein ou bloqué). Faites une sauvegarde avant de fermer.');
+      }
+    },
+    upload() {},
+  };
+}
+
+export function serverStore(onProblem) {
   let revision = 0;
   let loaded = false;
   let generation = 0; // change quand les modifications en attente deviennent caduques
@@ -11,23 +33,22 @@ export function createRemote(onProblem) {
     if (response.status === 401) location.assign('/login');
     return response;
   }
-
-  async function load() {
-    const response = await call('/api/state');
+  async function ask(path, options) {
+    const response = await call(path, options);
     if (!response.ok) throw new Error(`le serveur a répondu ${response.status}`);
-    const data = await response.json();
+    return response.json();
+  }
+  async function load() {
+    const data = await ask('/api/state');
     revision = data.revision;
     loaded = true;
     return data.state;
   }
 
   return {
-    load,
-    async me() {
-      const response = await call('/api/me');
-      if (!response.ok) throw new Error(`le serveur a répondu ${response.status}`);
-      return response.json();
-    },
+    remote: true,
+    state: emptyState(),
+    open: () => Promise.all([ask('/api/me'), load()]),
     save(state) {
       // Sans chargement réussi, enregistrer écraserait les données du serveur.
       if (!loaded) { onProblem('Données du serveur non chargées : rechargez la page avant toute modification.'); return; }

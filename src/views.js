@@ -19,32 +19,34 @@ const sign = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
 const sum = (list) => list.reduce((s, r) => s + (r.value ?? 0), 0);
 const latestOf = (results) => results.reduce((m, r) => (r.date > m ? r.date : m), '');
 
-const tiles = (total) => `<div class="tiles">
-    <div class="card"><div class="muted">Valeur totale</div><div class="tile-value">${eur(total.value)}</div></div>
-    <div class="card"><div class="muted">Capital investi net</div><div class="tile-value">${eur(total.gain === null ? null : total.invested)}</div></div>
-    <div class="card"><div class="muted">Gain (revenus compris)</div><div class="tile-value ${sign(total.gain)}">${eur(total.gain)}</div></div>
-    <div class="card"><div class="muted">Rendement annualisé</div><div class="tile-value ${sign(total.rate)}">${pct(total.rate)}</div></div>
-  </div>
+const tile = ([text, value, tone = '', note = '']) => `<div class="card"><div class="muted">${text}</div><div class="tile-value ${tone}">${value}</div>${note ? `<div class="muted">${note}</div>` : ''}</div>`;
+const tileRow = (list) => `<div class="tiles">${list.map(tile).join('')}</div>`;
+
+const tiles = (total) => `${tileRow([
+  ['Valeur totale', eur(total.value)],
+  ['Capital investi net', eur(total.gain === null ? null : total.invested)],
+  ['Gain (revenus compris)', eur(total.gain), sign(total.gain)],
+  ['Rendement annualisé', pct(total.rate), sign(total.rate)],
+])}
   ${total.unmeasured ? `<p class="muted">${total.unmeasured} placement(s) sans historique suffisant : compté(s) dans la valeur totale, pas dans le gain.</p>` : ''}`;
 
 /* ---------- Détail d'un compte de prêts ---------- */
 
 const euros = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
-const fact = (text, value, note = '') => `<div class="card"><div class="muted">${text}</div><div class="tile-value">${value}</div>${note ? `<div class="muted">${note}</div>` : ''}</div>`;
 
 function loanDetails({ details: d }) {
   if (!d) return '';
   const rows = [...d.months].reverse().map((m) => `<tr><td>${m.month.split('-').reverse().join('/')}</td>
     <td>${euros(m.capital)}</td><td>${euros(m.interest)}</td><td>${euros(m.tax)}</td><td>${euros(m.interest - m.tax)}</td></tr>`).join('');
   return `<h2 class="section">Détail des prêts au ${day(d.date)}</h2>
-    <div class="tiles">
-      ${fact('Capital en cours de prêt', euros(d.lent), `${d.openLoans} prêt(s) en cours, ${d.closedLoans} remboursé(s)`)}
-      ${fact('Liquidités sur le compte', euros(d.cash))}
-      ${fact('Intérêts bruts reçus', euros(d.interest))}
-      ${fact('Prélèvements fiscaux et sociaux', euros(d.tax))}
-      ${fact('Intérêts nets', euros(d.interest - d.tax), d.bonus ? `+ ${euros(d.bonus)} de bonus` : '')}
-      ${fact('Capital remboursé', euros(d.capital))}
-    </div>
+    ${tileRow([
+      ['Capital en cours de prêt', euros(d.lent), '', `${d.openLoans} prêt(s) en cours, ${d.closedLoans} remboursé(s)`],
+      ['Liquidités sur le compte', euros(d.cash)],
+      ['Intérêts bruts reçus', euros(d.interest)],
+      ['Prélèvements fiscaux et sociaux', euros(d.tax)],
+      ['Intérêts nets', euros(d.interest - d.tax), '', d.bonus ? `+ ${euros(d.bonus)} de bonus` : ''],
+      ['Capital remboursé', euros(d.capital)],
+    ])}
     <section class="card"><h2>Remboursements par mois</h2><div class="table-wrap"><table>
       <thead><tr><th>Mois</th><th>Capital</th><th>Intérêts bruts</th><th>Prélèvements</th><th>Intérêts nets</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
