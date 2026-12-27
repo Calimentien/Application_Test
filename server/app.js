@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { isValidState } from '../src/store.js';
 import { AccountError, createAuth } from './auth.js';
-import { accountPage, adminPage, loginPage } from './pages.js';
+import { accountPage, adminPage, loginPage, BACKGROUND } from './pages.js';
 import { createStorage } from './storage.js';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
@@ -46,6 +46,9 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
     const token = /(?:^|;\s*)session=([a-f0-9]+)/.exec(req.headers.cookie ?? '')?.[1];
     // Derrière Caddy, la dernière adresse de X-Forwarded-For est celle du visiteur.
     const ip = (trustProxy && req.headers['x-forwarded-for']?.split(',').pop().trim()) || req.socket.remoteAddress;
+
+    // Image de l'écran de connexion : nécessaire avant d'être connecté.
+    if (url.pathname === '/fond.svg') return send(200, BACKGROUND, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' });
 
     if (url.pathname === '/login') {
       const page = (status, message) => send(status, loginPage(message), { 'Content-Type': TYPES['.html'] });

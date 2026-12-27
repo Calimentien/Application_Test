@@ -38,6 +38,8 @@ afterAll(async () => { server.close(); await rm(dir, { recursive: true, force: t
 describe('contrôle d’accès', () => {
   it('rien n’est accessible sans connexion', async () => {
     expect((await fetch(url, { redirect: 'manual' })).headers.get('location')).toBe('/login');
+    const fond = await fetch(`${url}/fond.svg`);
+    expect([fond.status, fond.headers.get('content-type')]).toEqual([200, 'image/svg+xml']);
     expect((await fetch(`${url}/api/state`)).status).toBe(401);
   });
   it('connexion, cookie protégé', async () => {
