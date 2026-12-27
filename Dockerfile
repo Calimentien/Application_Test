@@ -11,7 +11,7 @@ ENV NODE_ENV=production DATA_DIR=/data TRUST_PROXY=true
 # Le serveur n'utilise que Node : aucune dépendance à installer.
 COPY package.json ./
 COPY server ./server
-COPY src/store.js ./src/store.js
+COPY src/store.js src/shell.css ./src/
 COPY --from=build /app/dist ./dist
 RUN mkdir /data && chown node:node /data
 USER node

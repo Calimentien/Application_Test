@@ -142,7 +142,7 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
     }
     const page = path === '/admin'
       ? adminPage({ users: await auth.list(), me: me.user, csrf: me.csrf, ...messages })
-      : accountPage({ csrf: me.csrf, ...messages });
+      : accountPage({ csrf: me.csrf, isAdmin: me.role === 'admin', ...messages });
     return send(status, page, { 'Content-Type': TYPES['.html'] });
   }
 

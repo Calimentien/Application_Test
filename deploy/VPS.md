@@ -23,7 +23,7 @@ Ouvrez ensuite `https://votre-domaine`. Caddy obtient le certificat HTTPS tout s
     data/organismes/<organisme>/fichiers/   les exports que vous avez envoyés
 
 - **Sauvegarde** : `sudo tar czf sauvegarde-placements.tar.gz data`, à copier ailleurs que sur le VPS.
-- **Reprendre les données de la version GitHub Pages** : « Sauvegarder mes données » là-bas, puis
+- **Reprendre les données de la version GitHub Pages** : menu « Données » : sauvegarder là-bas, puis
   « Restaurer une sauvegarde » sur le VPS.
 - « Tout effacer » et « Supprimer » ne suppriment pas les fichiers archivés.
 - Les données ne sont pas chiffrées sur le disque : protégez l'accès SSH au VPS.

@@ -3,7 +3,9 @@ import './style.css';
 import { extractRecords, headersOf, signatureOf, findHeaderRow } from './import.js';
 import { decodeText, parseCsv } from './parse.js';
 import { emptyState, isValidState, merge, removePlacement } from './store.js';
-import { renderDashboard } from './dashboard.js';
+import { organismesOf, orgLink, renderView, setSearch } from './views.js';
+import { PAGES, routeOf } from './router.js';
+import { hideTip } from './charts.js';
 import { askKnown, askProfile, askSheet, askValue } from './dialogs.js';
 import { demoData } from './demo.js';
 import { createRemote } from './remote.js';
@@ -57,8 +59,32 @@ const actions = {
   },
 };
 
+let admin = false; // compte administrateur de la version serveur
+
+function sidebar(route) {
+  const item = (href, text, current) => `<a href="${href}" ${current ? 'aria-current="page"' : ''}>${esc(text)}</a>`;
+  const page = (id) => item(`#/${id}`, PAGES[id], route.page === id);
+  const organismes = organismesOf(state).map((o) => item(orgLink(o), o, route.page === 'organisme' && route.name === o)).join('');
+  const account = remote ? `<div class="group">Compte</div>${admin ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}` : '';
+  $('sidebar').innerHTML = `${page('accueil')}${page('comparaison')}${page('placements')}
+    <div class="group">Organismes</div>${organismes || '<span class="muted">&nbsp;&nbsp;Aucun</span>'}
+    ${readOnly ? '' : `<div class="group">Gestion</div>${page('import')}${page('donnees')}`}${account}`;
+}
+
 function render() {
-  renderDashboard($('dashboard'), state, actions, readOnly);
+  let route = routeOf(location.hash);
+  if (readOnly && ['import', 'donnees'].includes(route.page)) route = { page: 'accueil' };
+  const title = route.page === 'organisme' ? route.name : PAGES[route.page];
+  $('title').textContent = title;
+  $('crumbs').textContent = route.page === 'accueil' ? '' : `Accueil / ${route.page === 'organisme' ? 'Organismes / ' : ''}${title}`;
+  document.title = `${title} — Mes placements`;
+  sidebar(route);
+  for (const id of ['import-button', 'manual']) $(id).hidden = readOnly;
+  $('page-import').hidden = route.page !== 'import';
+  $('page-donnees').hidden = route.page !== 'donnees';
+  const view = $('view');
+  view.hidden = ['import', 'donnees'].includes(route.page);
+  if (!view.hidden) renderView(view, state, route, actions, readOnly);
 }
 
 async function readRows(file) {
@@ -137,13 +163,31 @@ window.addEventListener('dragover', (e) => { e.preventDefault(); if (!readOnly) 
 window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) drop.classList.remove('over'); });
 window.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); importFiles([...e.dataTransfer.files]); });
 
-$('manual').onclick = async () => {
+const manualEntry = async () => {
   const entry = await askValue(Object.values(state.placements));
   if (!entry) return;
   const before = state;
   save(merge(state, entry, entry.category).state);
   notify(`Enregistré — ${entry.summary}`, () => save(before));
 };
+
+$('manual').onclick = manualEntry;
+$('manual-2').onclick = manualEntry;
+
+$('search').onsubmit = (e) => {
+  e.preventDefault();
+  setSearch(e.target.querySelector('input').value);
+  if (routeOf(location.hash).page === 'placements') render();
+  else location.hash = '#/placements';
+};
+$('menu').onclick = () => $('sidebar').classList.toggle('open');
+window.addEventListener('hashchange', () => {
+  $('sidebar').classList.remove('open');
+  $('notice').replaceChildren();
+  hideTip();
+  render();
+  window.scrollTo(0, 0);
+});
 
 $('backup').onclick = () => {
   const link = document.createElement('a');
@@ -189,14 +233,11 @@ if (remote) {
   logout.hidden = false;
   logout.onclick = () => remote.logout();
   // Les commandes de modification n'apparaissent que pour un administrateur (le serveur vérifie aussi).
-  const controls = [drop, ...['manual', 'backup', 'demo', 'reset'].map($), $('restore').parentElement];
-  for (const el of controls) el.hidden = true;
+  render();
   Promise.all([remote.me(), remote.load()]).then(([me, loaded]) => {
-    readOnly = me.role !== 'admin';
-    for (const el of controls) el.hidden = readOnly;
-    $('account').hidden = false;
+    admin = me.role === 'admin';
+    readOnly = !admin;
     $('who').textContent = readOnly ? `${me.user} (lecture seule)` : me.user;
-    $('admin-link').hidden = readOnly;
     state = loaded;
     render();
   }, (error) => notify(`Chargement impossible : ${error.message}`));

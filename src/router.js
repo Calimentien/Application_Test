@@ -1,0 +1,16 @@
+// Navigation par ancre (#/page), compatible avec les deux hébergements.
+export const PAGES = {
+  accueil: 'Accueil',
+  comparaison: 'Comparaison',
+  placements: 'Placements',
+  import: 'Importer',
+  donnees: 'Données',
+};
+
+export function routeOf(hash) {
+  const [page, ...rest] = hash.replace(/^#\/?/, '').split('/');
+  if (page === 'organisme' && rest.length) {
+    try { return { page, name: decodeURIComponent(rest.join('/')) }; } catch { return { page: 'accueil' }; }
+  }
+  return { page: Object.hasOwn(PAGES, page) ? page : 'accueil' };
+}

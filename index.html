@@ -7,32 +7,41 @@
     <title>Suivi de mes placements</title>
   </head>
   <body>
-    <header>
-      <h1>Suivi de mes placements</h1>
-      <p class="muted" id="storage-note">Vos fichiers sont lus et conservés uniquement dans ce navigateur. Rien n’est envoyé sur Internet.</p>
+    <header class="topbar">
+      <button id="menu" aria-label="Menu">☰</button>
+      <a class="brand" href="#/accueil">📈 Mes placements</a>
+      <form id="search" role="search" class="optional"><input type="search" placeholder="Rechercher un placement" aria-label="Rechercher un placement"></form>
+      <span class="spacer"></span>
+      <label class="button primary" id="import-button">+ Importer<input id="file" type="file" accept=".csv,.txt,.tsv,.xlsx" multiple hidden /></label>
+      <button id="manual" class="optional">Saisir une valeur</button>
+      <span class="muted optional" id="who"></span>
+      <button id="logout" hidden>Se déconnecter</button>
     </header>
-    <main>
-      <nav id="account" hidden>
-        <span class="muted" id="who"></span>
-        <a href="/admin" id="admin-link" hidden>Administration</a>
-        <a href="/compte">Mon mot de passe</a>
-      </nav>
-      <section id="drop" class="card drop">
-        <strong>Déposez un fichier CSV ou Excel (.xlsx) ici</strong>
-        <span class="muted">ou</span>
-        <label class="button primary">Choisir un fichier<input id="file" type="file" accept=".csv,.txt,.tsv,.xlsx" multiple hidden /></label>
-      </section>
-      <div id="notice" role="status"></div>
-      <div id="dashboard"></div>
-      <section class="card actions">
-        <button id="manual">Saisir une valeur</button>
-        <button id="backup">Sauvegarder mes données</button>
-        <label class="button">Restaurer une sauvegarde<input id="restore" type="file" accept=".json" hidden /></label>
-        <button id="demo">Voir avec des données d’exemple</button>
-        <button id="reset" class="danger">Tout effacer</button>
-        <button id="logout" hidden>Se déconnecter</button>
-      </section>
-    </main>
+    <div class="layout">
+      <nav class="sidebar" id="sidebar" aria-label="Menu principal"></nav>
+      <main>
+        <div id="crumbs" class="muted"></div>
+        <h1 id="title"></h1>
+        <div id="notice" role="status"></div>
+        <section id="page-import" hidden>
+          <div id="drop" class="card drop">
+            <strong>Déposez un fichier CSV ou Excel (.xlsx) ici</strong>
+            <span class="muted">ou utilisez le bouton « + Importer ». Un dépôt fonctionne aussi depuis toute autre page.</span>
+          </div>
+          <div class="card actions"><button id="manual-2">Saisir une valeur à la main</button></div>
+        </section>
+        <section id="page-donnees" hidden>
+          <div class="card"><h2>Sauvegarde</h2><p class="muted" id="storage-note">Vos fichiers sont lus et conservés uniquement dans ce navigateur. Rien n’est envoyé sur Internet.</p>
+            <div class="actions">
+              <button id="backup">Sauvegarder mes données</button>
+              <label class="button">Restaurer une sauvegarde<input id="restore" type="file" accept=".json" hidden /></label>
+            </div></div>
+          <div class="card"><h2>Découverte et remise à zéro</h2>
+            <div class="actions"><button id="demo">Voir avec des données d’exemple</button><button id="reset" class="danger">Tout effacer</button></div></div>
+        </section>
+        <div id="view"></div>
+      </main>
+    </div>
     <dialog id="dialog"></dialog>
     <div id="tooltip" hidden></div>
     <script type="module" src="/src/main.js"></script>

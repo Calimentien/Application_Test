@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeText, parseCsv, parseDate, parseNumber } from '../src/parse.js';
 import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/import.js';
 import { emptyState, merge } from '../src/store.js';
+import { routeOf } from '../src/router.js';
 import { analyse, totals, xirr } from '../src/perf.js';
 
 const rows = parseCsv('Export du compte\n\nDate;Libellé;Type;Montant;Solde\n01/01/2025;Prêts;Dépôt;1 000,00 €;1 000,00\n01/01/2026;Prêts;Intérêts;"85,00";1 100,00\n');
@@ -86,5 +87,15 @@ describe('performance', () => {
     const r = analyse({}, [value('2026-01-01', 500)], []);
     expect(r.gain).toBeNull();
     expect(totals([r])).toMatchObject({ value: 500, gain: null, unmeasured: 1 });
+  });
+});
+
+describe('navigation', () => {
+  it('reconnaît les pages et les organismes', () => {
+    expect(routeOf('')).toEqual({ page: 'accueil' });
+    expect(routeOf('#/placements')).toEqual({ page: 'placements' });
+    expect(routeOf(`#/organisme/${encodeURIComponent('Banque A/B')}`)).toEqual({ page: 'organisme', name: 'Banque A/B' });
+    expect(routeOf('#/constructor')).toEqual({ page: 'accueil' });
+    expect(routeOf('#/organisme/%')).toEqual({ page: 'accueil' });
   });
 });

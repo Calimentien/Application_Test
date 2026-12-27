@@ -1,7 +1,7 @@
 import { day, esc } from './format.js';
 
 // Les graphiques sont dessinés à la largeur réelle de la page, pour que le texte reste lisible.
-const width = () => Math.max(300, Math.min(1014, document.body.clientWidth - 66));
+const width = () => Math.max(280, document.getElementById('view').clientWidth - 34);
 const tip = () => document.getElementById('tooltip');
 
 export function showTip(event, text) {
