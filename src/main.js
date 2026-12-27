@@ -51,12 +51,11 @@ const actions = {
 function sidebar(route) {
   const item = (href, text, current) => `<a href="${href}" ${current ? 'aria-current="page"' : ''}>${esc(text)}</a>`;
   const page = (id) => item(`#/${id}`, PAGES[id], route.page === id);
-  const group = (title) => `<div class="group">${title}</div>`;
   const organismes = organismesOf(state).map((o) => item(orgLink(o), o, route.page === 'organisme' && route.name === o)).join('');
   $('sidebar').innerHTML = `${['accueil', 'synthese', 'comparaison', 'placements'].map(page).join('')}
     <details data-fold="menu-organismes" ${isOpen('menu-organismes', true) ? 'open' : ''}><summary class="group">Organismes</summary>
     ${organismes || '<span class="muted">&nbsp;&nbsp;Aucun</span>'}</details>
-    ${readOnly ? '' : `${group('Gestion')}${page('import')}${page('donnees')}`}
+    ${readOnly ? '' : `<details data-fold="menu-gestion" ${isOpen('menu-gestion', true) ? 'open' : ''}><summary class="group">Gestion</summary>${page('import')}${page('donnees')}</details>`}
     ${store.remote ? `<details data-fold="menu-compte" ${isOpen('menu-compte', true) ? 'open' : ''}><summary class="group">Compte</summary>
     ${role === 'admin' ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}<button class="narrow" data-logout>Se déconnecter</button></details>` : ''}
     <form class="narrow" role="search"><input type="search" placeholder="Rechercher un placement" aria-label="Rechercher un placement"></form>`;
