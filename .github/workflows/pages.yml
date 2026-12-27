@@ -13,7 +13,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  qualite:
+    uses: ./.github/workflows/qualite.yml
+
+  # La branche « valide » est celle que le VPS installe : elle n'avance que si les contrôles passent.
+  valider:
+    needs: qualite
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: git push origin HEAD:refs/heads/valide
+
   build:
+    needs: qualite
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -22,7 +39,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v4
         with:

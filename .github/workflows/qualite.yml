@@ -1,0 +1,25 @@
+name: Qualité
+
+# Sur les branches de travail et les demandes de fusion. Pour main, pages.yml l'appelle avant de publier.
+on:
+  push:
+    branches-ignore: [main, valide]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  qualite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run audit

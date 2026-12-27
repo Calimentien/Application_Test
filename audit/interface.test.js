@@ -1,0 +1,172 @@
+// Audit ergonomie et accessibilité de l'application servie, dans un vrai navigateur : npm run audit
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApp } from '../server/app.js';
+import { setPassword } from '../server/auth.js';
+import { createStorage } from '../server/storage.js';
+import { readBienPreter } from '../src/bienpreter.js';
+import { demoData } from '../src/demo.js';
+import { emptyState, merge } from '../src/store.js';
+
+const WIDTHS = [1280, 900, 390, 320];
+const PAGES = ['/#/accueil', '/#/comparaison', '/#/placements', '/#/organisme/Exemple%20Vie',
+  '/#/organisme/Bienpr%C3%AAter', '/#/import', '/#/donnees', '/admin', '/compte'];
+const password = 'mot-de-passe-d-audit';
+
+/** Données fictives : la démonstration et un compte de prêts aux chiffres inventés. */
+function fakeState() {
+  const header = ['Opération', 'N°Contrat', 'Projet', 'Entreprise', 'Date', 'Montant', 'Remarques',
+    'Capital remboursé', 'Intérêts remboursés', 'Prélèvements fiscaux et sociaux', 'Montant net'];
+  const op = (type, date, amount, contract, capital, interest, tax) => [type, contract, null, null, date, amount, null, capital, interest, tax];
+  const loans = readBienPreter([header,
+    op('Dépôt de fonds', '01/01/2025', 5000),
+    op('Intention de prêt acceptée', '02/01/2025', -3000, 'C1'),
+    op('Remboursement mensuel', '01/06/2025', 1100, 'C1', 1000, 143, 43),
+  ]);
+  const demo = demoData();
+  const state = merge(merge(emptyState(), demo, 'Autre').state, loans, 'Crowdlending').state;
+  for (const [id, category] of Object.entries(demo.categories)) state.placements[id].category = category;
+  return state;
+}
+
+/** Exécuté dans la page. Renvoie la liste des défauts visibles. */
+function inspect() {
+  const rgb = (c) => c.match(/[\d.]+/g).map(Number);
+  const light = (c) => rgb(c).slice(0, 3).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => { const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+  const background = (el) => {
+    for (let e = el; e; e = e.parentElement) {
+      const c = getComputedStyle(e).backgroundColor;
+      if ((rgb(c)[3] ?? 1) > 0.5) return c;
+    }
+    return 'rgb(255, 255, 255)';
+  };
+  const name = (e) => `<${e.tagName.toLowerCase()} ${e.id || e.getAttribute('class') || e.getAttribute('name') || ''}> « ${e.textContent.trim().slice(0, 30)} »`;
+  const visible = [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility());
+  const defects = [];
+  const extra = document.documentElement.scrollWidth - window.innerWidth;
+  if (extra > 0) defects.push(`la page déborde de ${extra} px`);
+  if (document.querySelectorAll('h1').length !== 1) defects.push('il faut un titre principal, et un seul');
+
+  for (const e of visible) {
+    const style = getComputedStyle(e);
+    if (e.matches('.table-wrap') && !e.closest('details, dialog, #page-import') && e.querySelector('table.cards') && e.scrollWidth > e.clientWidth) {
+      defects.push(`tableau coupé de ${e.scrollWidth - e.clientWidth} px`);
+    }
+    if (e.matches('input:not([type=hidden]):not([type=file]), select, textarea') && !e.labels.length && !e.getAttribute('aria-label')) {
+      defects.push(`champ sans étiquette : ${name(e)}`);
+    }
+    if (e.matches('button, a[href]') && !e.textContent.trim() && !e.getAttribute('aria-label')) defects.push(`commande sans nom : ${name(e)}`);
+    if (e.matches('svg[role=img]') && !e.getAttribute('aria-label')) defects.push('graphique sans description');
+    if ([...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && !e.matches('option')) {
+      const size = parseFloat(style.fontSize);
+      const large = size >= 24 || (size >= 18.6 && Number(style.fontWeight) >= 700);
+      const contrast = ratio(e.closest('svg') ? style.fill : style.color, background(e));
+      if (contrast < (large ? 3 : 4.5)) defects.push(`contraste ${contrast.toFixed(2)} : ${name(e)}`);
+    }
+    // Un champ doit se distinguer du fond, par sa bordure ou sa couleur.
+    if (e.matches('main input:not([type=checkbox]):not([type=file]), main select')) {
+      const around = background(e.parentElement);
+      const border = parseFloat(style.borderTopWidth) ? ratio(style.borderTopColor, around) : 1;
+      if (Math.max(border, ratio(background(e), around)) < 3) defects.push(`champ peu visible (${border.toFixed(2)}) : ${name(e)}`);
+    }
+  }
+  return [...new Set(defects)];
+}
+
+let dir;
+let server;
+let browser;
+let url;
+
+beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'audit-'));
+  await setPassword(dir, 'audit', password);
+  await createStorage(dir).save(fakeState());
+  server = createApp({ dataDir: dir, distDir: fileURLToPath(new URL('../dist', import.meta.url)), secureCookie: false });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  url = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch();
+}, 60000);
+
+afterAll(async () => {
+  await browser?.close();
+  server?.close();
+  await rm(dir, { recursive: true, force: true });
+});
+
+async function open(colorScheme) {
+  const page = await browser.newPage({ colorScheme });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(`${url}/login`);
+  return { page, errors };
+}
+
+async function signIn(page) {
+  await page.fill('input[name=user]', 'audit');
+  await page.fill('input[name=password]', password);
+  await page.press('input[name=password]', 'Enter');
+  await page.locator('#who:not(:empty)').waitFor({ state: 'attached' });
+}
+
+async function show(page, path) {
+  await page.goto(url + path);
+  if (path.includes('#')) await page.locator('#who:not(:empty)').waitFor({ state: 'attached' });
+}
+
+describe.each(['light', 'dark'])('thème %s', (scheme) => {
+  it('écran de connexion, puis toutes les pages à chaque largeur', async () => {
+    const { page, errors } = await open(scheme);
+    const found = [];
+    const check = async (where) => found.push(...(await page.evaluate(inspect)).map((d) => `${where} : ${d}`));
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 800 });
+      await check(`/login à ${width} px`);
+    }
+    await signIn(page);
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of PAGES) {
+        await show(page, path);
+        await check(`${path} à ${width} px`);
+      }
+    }
+    expect([...found, ...errors]).toEqual([]);
+  }, 120000);
+});
+
+describe('usages', () => {
+  it('sur téléphone, le menu permet de chercher et de se déconnecter', async () => {
+    const { page, errors } = await open('light');
+    await page.setViewportSize({ width: 390, height: 800 });
+    await signIn(page);
+    await page.click('#menu');
+    await page.fill('#sidebar input[type=search]', 'Vie');
+    await page.press('#sidebar input[type=search]', 'Enter');
+    await expect.poll(() => page.locator('#rows tbody tr').count()).toBe(1);
+    await page.click('#menu');
+    await page.click('[data-logout]');
+    await page.waitForURL('**/login');
+    expect(errors).toEqual([]);
+  }, 60000);
+
+  it('au clavier, le focus reste visible et les chiffres des courbes sont accessibles', async () => {
+    const { page, errors } = await open('light');
+    await signIn(page);
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle)).not.toBe('none');
+    }
+    await show(page, '/#/comparaison');
+    await page.locator('.figures summary').first().press('Enter');
+    await expect.poll(() => page.locator('.figures tbody tr').count()).toBeGreaterThan(1);
+    expect(errors).toEqual([]);
+  }, 60000);
+});

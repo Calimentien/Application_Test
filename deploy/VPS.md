@@ -42,11 +42,12 @@ git pull && docker compose up -d --build
 git pull && ./deploy/installer-maj-auto.sh
 ```
 
-Toutes les 5 minutes, le VPS vérifie la branche `main` et, si elle a changé, reconstruit et redémarre
+Toutes les 5 minutes, le VPS vérifie la branche `valide` et, si elle a changé, reconstruit et redémarre
 l'application (les utilisateurs connectés doivent se reconnecter). Le journal est dans `maj.log`.
 
-Tout ce qui arrive dans `main` est installé sans validation : protégez votre compte GitHub
-(double authentification).
+GitHub n'avance `valide` que si les tests et l'audit passent sur `main` (voir [QUALITE.md](../QUALITE.md)).
+Ce qui y arrive est installé sans autre validation : protégez votre compte GitHub (double
+authentification). Un `git pull` lancé à la main sur le VPS contourne ce contrôle.
 
 Pour désactiver : `crontab -e`, puis supprimez la ligne contenant `maj.sh`.
 

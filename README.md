@@ -29,7 +29,10 @@ Pour essayer : « Voir avec des données d'exemple », ou importez `exemples/exe
     npm install
     npm run dev      # serveur local
     npm test
+    npm run audit    # ergonomie et accessibilité, dans un navigateur
     npm run build    # site statique dans dist/
+
+L'audit demande Chromium (une fois : `npx playwright install chromium`). Voir [QUALITE.md](QUALITE.md).
 
 ## Mise en ligne (GitHub Pages)
 

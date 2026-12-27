@@ -10,12 +10,14 @@
     "start": "node server/start.js",
     "password": "node server/set-password.js",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run tests",
+    "audit": "vite build --mode server && vitest run --dir audit"
   },
   "dependencies": {
     "read-excel-file": "^9.3.32"
   },
   "devDependencies": {
+    "playwright": "^1.63.0",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
