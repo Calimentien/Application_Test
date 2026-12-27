@@ -53,7 +53,7 @@ Pour désactiver : `crontab -e`, puis supprimez la ligne contenant `maj.sh`.
 
 ## Utilisateurs
 
-La page **Administration** du site permet d'ajouter, modifier et supprimer des comptes :
+La page **Gestion utilisateurs** (menu Administration) du site permet d'ajouter, modifier et supprimer des comptes :
 
 - **Lecture seule** : voit tous les placements, sans pouvoir les modifier.
 - **Administrateur** : modifie les données et gère les comptes.

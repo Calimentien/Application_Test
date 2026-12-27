@@ -32,7 +32,7 @@ main{max-width:560px}h2{margin-top:20px}label{display:block;margin:8px 0}label>i
 <nav class="sidebar" aria-label="Menu principal">${item('/#/accueil', 'Accueil')}
 <details data-fold="menu-global" open><summary class="group">Global</summary>${item('/#/synthese', 'Synthèse')}${item('/#/comparaison', 'Comparaison')}${item('/#/placements', 'Placements')}</details>
 <details data-fold="menu-organismes" open><summary class="group">Organismes</summary>${organismes.map((o) => item(`/#/organisme/${encodeURIComponent(o)}`, o)).join('')}</details>
-<details data-fold="menu-compte" open><summary class="group">Administration</summary>${isAdmin ? item('/admin', 'Administration') : ''}${item('/compte', 'Mon mot de passe')}
+<details data-fold="menu-compte" open><summary class="group">Administration</summary>${isAdmin ? item('/admin', 'Gestion utilisateurs') : ''}${item('/compte', 'Mon mot de passe')}
 ${form('/deconnexion', csrf, {}, '<button>Se déconnecter</button>')}</details></nav>
 <main><h1>${title}</h1>${content}</main></div><script src="/plis.js" defer></script>`);
 };
@@ -66,7 +66,7 @@ export function adminPage({ users, me, csrf, organismes, version, ...messages })
       ${form('/admin', csrf, { action: 'remove', user }, '<label><input type="checkbox" name="confirm" required> Je confirme la suppression</label><button>Supprimer</button>')}`}
     </fieldset>`;
   }).join('');
-  return shell('Administration', `${notice(messages)}
+  return shell('Gestion utilisateurs', `${notice(messages)}
     <h2>Ajouter un utilisateur</h2>
     ${form('/admin', csrf, { action: 'create' }, `<label>Identifiant<input name="user" required maxlength="40" autocomplete="off"></label>
       ${password('password', 'Mot de passe (12 caractères minimum)', 'required')}
