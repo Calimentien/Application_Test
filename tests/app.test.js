@@ -3,6 +3,7 @@ import { decodeText, parseCsv, parseDate, parseNumber } from '../src/parse.js';
 import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/import.js';
 import { emptyState, merge } from '../src/store.js';
 import { isBienPreter, readBienPreter } from '../src/bienpreter.js';
+import { isSwaper, readSwaper } from '../src/swaper.js';
 import { routeOf } from '../src/router.js';
 import { analyse, totals, xirr } from '../src/perf.js';
 
@@ -134,5 +135,49 @@ describe('Bienprêter', () => {
   it('refuse un export partiel ou une opération inconnue', () => {
     expect(() => readBienPreter(file(op('Retrait de fonds', '01/01/2025', -5)))).toThrow('incomplet');
     expect(() => readBienPreter(file(op('Autre chose', '01/01/2025', 5)))).toThrow('inconnu');
+  });
+});
+
+describe('Swaper', () => {
+  // Chiffres inventés.
+  const file = (...lines) => [['Booking date', 'Transaction type', 'Amount', 'Processing time', 'Loan id', 'Loan number', 'Loan originator'], ...lines];
+  const op = (date, type, amount, loan = null) => [date, type, amount, null, null, loan, null];
+  const first = file(
+    op('2025-01-01', 'FUNDING', 500),
+    op('2025-01-02', 'INVESTMENT', -300, 'L1'),
+    op('2025-02-01', 'REPAYMENT_PRINCIPAL', 100, 'L1'),
+    op('2025-02-01', 'REPAYMENT_INTEREST', 4, 'L1'),
+  );
+  const next = file(
+    op('2025-02-01', 'REPAYMENT_PRINCIPAL', 100, 'L1'),
+    op('2025-03-01', 'BUYBACK_PRINCIPAL', 200, 'L1'),
+    op('2025-03-01', 'BUYBACK_INTEREST', 2, 'L1'),
+    op('2025-03-02', 'WITHDRAWAL', -50),
+  );
+  const detailsOf = (result) => Object.values(result.details)[0];
+
+  it('reconstitue la valeur du compte', () => {
+    expect(isSwaper(first)).toBe(true);
+    const r = readSwaper(first);
+    expect(r.values.map((v) => v.value)).toEqual([500, 500, 504]);
+    expect(detailsOf(r)).toMatchObject({ lent: 200, cash: 304, interest: 4, capital: 100, openLoans: 1, closedLoans: 0 });
+  });
+  it('complète avec la période suivante, sans compter deux fois le jour commun', () => {
+    const start = readSwaper(first);
+    const r = readSwaper(next, detailsOf(start).operations);
+    expect(detailsOf(r)).toMatchObject({ lent: 0, cash: 456, interest: 6, capital: 300, closedLoans: 1 });
+    const merged = merge(merge(emptyState(), start, 'Crowdlending').state, r, 'Crowdlending').state;
+    expect(merged.flows.map((f) => [f.kind, f.amount])).toEqual([['versement', 500], ['retrait', 50]]);
+    expect(merged.values.at(-1).value).toBe(456);
+  });
+  it('ignore la répétition du fichier entier', () => {
+    const [header, ...lines] = first;
+    expect(detailsOf(readSwaper([header, ...lines, ...lines])).cash).toBe(304);
+  });
+  it('refuse un historique troué', () => {
+    expect(() => readSwaper(next)).toThrow('incomplet');
+    const gap = file(op('2025-04-01', 'REPAYMENT_INTEREST', 1, 'L1'));
+    expect(() => readSwaper(gap, detailsOf(readSwaper(first)).operations)).toThrow('période');
+    expect(() => readSwaper(file(op('2025-01-01', 'AUTRE', 1)))).toThrow('inconnu');
   });
 });

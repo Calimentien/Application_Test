@@ -11,10 +11,12 @@ import { createStorage } from '../server/storage.js';
 import { readBienPreter } from '../src/bienpreter.js';
 import { demoData } from '../src/demo.js';
 import { emptyState, merge } from '../src/store.js';
+import { readSwaper } from '../src/swaper.js';
 
 const WIDTHS = [1280, 900, 390, 320];
 const PAGES = ['/#/accueil', '/#/comparaison', '/#/placements', '/#/organisme/Exemple%20Vie',
-  '/#/organisme/Bienpr%C3%AAter', '/#/import', '/#/donnees', '/admin', '/compte'];
+  '/#/organisme/Bienpr%C3%AAter', '/#/organisme/Swaper',
+  '/#/import', '/#/donnees', '/admin', '/compte'];
 const password = 'mot-de-passe-d-audit';
 
 /** Données fictives : la démonstration et un compte de prêts aux chiffres inventés. */
@@ -27,8 +29,13 @@ function fakeState() {
     op('Intention de prêt acceptée', '02/01/2025', -3000, 'C1'),
     op('Remboursement mensuel', '01/06/2025', 1100, 'C1', 1000, 143, 43),
   ]);
+  const swaper = readSwaper([['Booking date', 'Transaction type', 'Amount', 'Loan number', 'Loan originator'],
+    ['2025-01-01', 'FUNDING', 2000], ['2025-01-02', 'INVESTMENT', -1500, 'L1'],
+    ['2025-07-01', 'REPAYMENT_PRINCIPAL', 500, 'L1'], ['2025-07-01', 'REPAYMENT_INTEREST', 60, 'L1'],
+  ]);
   const demo = demoData();
-  const state = merge(merge(emptyState(), demo, 'Autre').state, loans, 'Crowdlending').state;
+  let state = merge(merge(emptyState(), demo, 'Autre').state, loans, 'Crowdlending').state;
+  state = merge(state, swaper, 'Crowdlending').state;
   for (const [id, category] of Object.entries(demo.categories)) state.placements[id].category = category;
   return state;
 }
