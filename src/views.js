@@ -10,6 +10,7 @@ const MAX_LINES = 6;
 const STALE_DAYS = 45;
 const views = new Map(); // réglages des courbes, propres à chaque page
 let period = 0;
+let comparedType = '';
 const filters = { text: '', category: '', organisme: '' };
 
 export const setSearch = (text) => { Object.assign(filters, { text, category: '', organisme: '' }); };
@@ -152,12 +153,21 @@ const history = () => `<section class="card"><h2>Valeur et capital investi</h2>
   <div class="legend"><label><span class="swatch" style="background:var(--s1)"></span>Valeur</label><label><span class="swatch" style="background:var(--s2)"></span>Capital investi</label></div>
   <div id="total-chart"></div></section>`;
 
+/** La comparaison porte sur un seul type à la fois : par défaut, celui qui pèse le plus. */
+function typeChoice(results) {
+  const types = CATEGORIES.map((c) => ({ c, v: sum(results.filter((r) => r.placement.category === c)) }))
+    .filter((t) => results.some((r) => r.placement.category === t.c)).sort((a, b) => b.v - a.v).map((t) => t.c);
+  const type = types.includes(comparedType) ? comparedType : types[0];
+  const select = `<section class="card"><label>Type de placement comparé <select id="compared-type">
+    ${types.map((t) => `<option ${t === type ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></section>`;
+  return { type, select };
+}
+
 function allocation(results) {
   const total = sum(results);
-  const rows = CATEGORIES.map((c) => ({ c, v: sum(results.filter((r) => r.placement.category === c)) }))
-    .filter((e) => e.v > 0).sort((a, b) => b.v - a.v);
-  return `<section class="card"><h2>Répartition par type</h2>${barChart(rows.map((e) => ({
-    label: e.c, value: e.v, color: 'var(--s1)', text: `${Math.round((e.v / total) * 100)} %`, tip: `${e.c}\n${eur(e.v)}`,
+  const rows = results.filter((r) => r.value > 0).sort((a, b) => b.value - a.value);
+  return `<section class="card"><h2>Répartition entre ces placements</h2>${barChart(rows.map((r) => ({
+    label: label(r.placement), value: r.value, color: 'var(--s1)', text: `${Math.round((r.value / total) * 100)} %`, tip: `${label(r.placement)}\n${eur(r.value)}`,
   })))}</section>`;
 }
 
@@ -201,15 +211,17 @@ function list(state, results) {
 
 export function renderView(root, state, route, actions, readOnly = false) {
   const results = analyseAll(state);
-  const own = route.page === 'organisme' ? results.filter((r) => r.placement.organisme === route.name) : results;
+  const compared = route.page === 'comparaison' ? typeChoice(results) : null;
+  const own = compared ? results.filter((r) => r.placement.category === compared.type)
+    : route.page === 'organisme' ? results.filter((r) => r.placement.organisme === route.name) : results;
   const rerender = () => renderView(root, state, route, actions, readOnly);
-  const view = settingsOf(route.name ?? '', own.filter((r) => r.value !== null));
+  const view = settingsOf(compared ? `type:${compared.type}` : route.name ?? '', own.filter((r) => r.value !== null));
   const empty = '<div class="card empty"><p>Aucun placement ici pour le moment.</p></div>';
 
   if (route.page === 'accueil') root.innerHTML = home(state, results, { readOnly });
   else if (!own.length) root.innerHTML = empty;
   else if (route.page === 'synthese') root.innerHTML = synthesis(own);
-  else if (route.page === 'comparaison') root.innerHTML = comparison(own, view) + history() + allocation(own);
+  else if (route.page === 'comparaison') root.innerHTML = compared.select + comparison(own, view) + history() + allocation(own);
   else if (route.page === 'placements') root.innerHTML = list(state, own);
   else {
     const dated = lastData(state, route.name);
@@ -218,6 +230,8 @@ export function renderView(root, state, route, actions, readOnly = false) {
   }
 
   bindFolds(root);
+  const typeSelect = root.querySelector('#compared-type');
+  if (typeSelect) typeSelect.onchange = () => { comparedType = typeSelect.value; rerender(); };
   drawMonthly(root, own);
 
   const total = root.querySelector('#total-chart');
