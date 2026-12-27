@@ -1,5 +1,6 @@
 import readExcelFile from 'read-excel-file/browser';
 import './style.css';
+import { isBienPreter, readBienPreter, ORGANISME as BIENPRETER } from './bienpreter.js';
 import { extractRecords, headersOf, signatureOf, findHeaderRow } from './import.js';
 import { decodeText, parseCsv } from './parse.js';
 import { emptyState, isValidState, merge, removePlacement } from './store.js';
@@ -111,6 +112,8 @@ function isCertain(profile, result) {
 async function importFile(file) {
   const rows = await readRows(file);
   if (!rows) return;
+  // Format reconnu d'office : aucune question à poser.
+  if (isBienPreter(rows)) return apply(file, readBienPreter(rows), { organisme: BIENPRETER, category: 'Crowdlending' });
   const candidates = knownProfiles(rows);
   let profile = candidates[0];
   let date;
@@ -129,10 +132,14 @@ async function importFile(file) {
     ({ profile, date } = answer);
     result = extractRecords(rows, profile, date);
   }
+  apply(file, result, profile, `${profile.signature}#${profile.organisme}#${profile.fixedName ?? ''}`);
+}
+
+function apply(file, result, profile, profileKey) {
   if (!result.values.length && !result.flows.length) throw new Error('aucune donnée lisible dans ce fichier.');
   const before = state;
   const merged = merge(state, result, profile.category);
-  merged.state.profiles[`${profile.signature}#${profile.organisme}#${profile.fixedName ?? ''}`] = profile;
+  if (profileKey) merged.state.profiles[profileKey] = profile;
   merged.state.imports.push({ file: file.name, organisme: profile.organisme, at: new Date().toISOString() });
   save(merged.state);
   remote?.upload(profile.organisme, file);

@@ -5,13 +5,19 @@ export const emptyState = () => ({ version: 1, placements: {}, values: [], flows
 const flowKey = (f) => `${f.id}|${f.date}|${f.kind}|${f.amount.toFixed(2)}`;
 
 /** Fusionne un import. Les exports qui se chevauchent ne créent pas de doublons. */
-export function merge(state, { values, flows }, category) {
+export function merge(state, { values, flows, details = {} }, category) {
   const next = structuredClone(state);
   let added = 0;
   let updated = 0;
 
   for (const r of [...values, ...flows]) {
     next.placements[r.id] ??= { id: r.id, organisme: r.organisme, name: r.name, category };
+  }
+
+  // Détail propre à un organisme : on garde celui de l'export le plus récent.
+  for (const [id, detail] of Object.entries(details)) {
+    const placement = next.placements[id];
+    if (placement && !(placement.details?.date > detail.date)) placement.details = detail;
   }
 
   const byDate = new Map(next.values.map((v) => [`${v.id}|${v.date}`, v]));

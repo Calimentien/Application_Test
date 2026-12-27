@@ -27,6 +27,30 @@ const tiles = (total) => `<div class="tiles">
   </div>
   ${total.unmeasured ? `<p class="muted">${total.unmeasured} placement(s) sans historique suffisant : compté(s) dans la valeur totale, pas dans le gain.</p>` : ''}`;
 
+/* ---------- Détail d'un compte de prêts ---------- */
+
+const euros = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+const fact = (text, value, note = '') => `<div class="card"><div class="muted">${text}</div><div class="tile-value">${value}</div>${note ? `<div class="muted">${note}</div>` : ''}</div>`;
+
+function loanDetails({ details: d }) {
+  if (!d) return '';
+  const rows = [...d.months].reverse().map((m) => `<tr><td>${m.month.split('-').reverse().join('/')}</td>
+    <td>${euros(m.capital)}</td><td>${euros(m.interest)}</td><td>${euros(m.tax)}</td><td>${euros(m.interest - m.tax)}</td></tr>`).join('');
+  return `<h2 class="section">Détail des prêts au ${day(d.date)}</h2>
+    <div class="tiles">
+      ${fact('Capital en cours de prêt', euros(d.lent), `${d.openLoans} prêt(s) en cours, ${d.closedLoans} remboursé(s)`)}
+      ${fact('Liquidités sur le compte', euros(d.cash))}
+      ${fact('Intérêts bruts reçus', euros(d.interest))}
+      ${fact('Prélèvements fiscaux et sociaux', euros(d.tax))}
+      ${fact('Intérêts nets', euros(d.interest - d.tax), d.bonus ? `+ ${euros(d.bonus)} de bonus` : '')}
+      ${fact('Capital remboursé', euros(d.capital))}
+    </div>
+    <section class="card"><h2>Remboursements par mois</h2><div class="table-wrap"><table>
+      <thead><tr><th>Mois</th><th>Capital</th><th>Intérêts bruts</th><th>Prélèvements</th><th>Intérêts nets</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+      <p class="muted">La valeur compte le capital en cours à son montant prêté : les retards ou pertes possibles ne sont pas déduits.</p></section>`;
+}
+
 /* ---------- Accueil ---------- */
 
 function home(state, results, { readOnly }) {
@@ -162,7 +186,7 @@ export function renderView(root, state, route, actions, readOnly = false) {
   else if (route.page === 'comparaison') root.innerHTML = comparison(own, view) + history() + allocation(own);
   else if (route.page === 'placements') root.innerHTML = list(state, own, readOnly);
   else {
-    root.innerHTML = `${tiles(totals(own))}${history()}${comparison(own, view)}
+    root.innerHTML = `${tiles(totals(own))}${own.map((r) => loanDetails(r.placement)).join('')}${history()}${comparison(own, view)}
       <section class="card"><h2>Placements</h2>${table(own, readOnly)}</section>`;
   }
 

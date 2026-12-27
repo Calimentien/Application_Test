@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeText, parseCsv, parseDate, parseNumber } from '../src/parse.js';
 import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/import.js';
 import { emptyState, merge } from '../src/store.js';
+import { isBienPreter, readBienPreter } from '../src/bienpreter.js';
 import { routeOf } from '../src/router.js';
 import { analyse, totals, xirr } from '../src/perf.js';
 
@@ -97,5 +98,41 @@ describe('navigation', () => {
     expect(routeOf(`#/organisme/${encodeURIComponent('Banque A/B')}`)).toEqual({ page: 'organisme', name: 'Banque A/B' });
     expect(routeOf('#/constructor')).toEqual({ page: 'accueil' });
     expect(routeOf('#/organisme/%')).toEqual({ page: 'accueil' });
+  });
+});
+
+describe('Bienprêter', () => {
+  // Chiffres inventés. Ordre du fichier : du plus récent au plus ancien.
+  const file = (...lines) => [['Opération', 'N°Contrat', 'Projet', 'Entreprise', 'Date', 'Montant', 'Remarques',
+    'Capital remboursé', 'Intérêts remboursés', 'Prélèvements fiscaux et sociaux', 'Montant net'], ...lines];
+  const op = (type, date, amount, contract = null, capital = null, interest = null, tax = null) =>
+    [type, contract, null, null, date, amount, null, capital, interest, tax, null];
+  const rows = file(
+    op('Retrait de fonds', '01/03/2025', -50),
+    op('Prélèvements fiscaux', '01/02/2025', -3),
+    op('Remboursement mensuel (new)', '01/02/2025', 110, 'C1', 100, 10, 3),
+    op('Intention de prêt acceptée', '02/01/2025', -300, 'C1'),
+    op('Dépôt de fonds', '01/01/2025', 500),
+  );
+
+  it('reconstitue la valeur du compte', () => {
+    expect(isBienPreter(rows)).toBe(true);
+    const r = readBienPreter(rows);
+    expect(r.values.map((v) => v.value)).toEqual([500, 500, 507, 457]);
+    expect(r.flows.map((f) => [f.kind, f.amount])).toEqual([['versement', 500], ['retrait', 50]]);
+    expect(Object.values(r.details)[0]).toMatchObject({ lent: 200, cash: 257, interest: 10, tax: 3, capital: 100, openLoans: 1 });
+  });
+  it('gain net et réimport sans doublon', () => {
+    const data = readBienPreter(rows);
+    const first = merge(emptyState(), data, 'Crowdlending');
+    const again = merge(first.state, data, 'Crowdlending');
+    expect([again.added, again.updated]).toEqual([0, 0]);
+    const placement = Object.values(again.state.placements)[0];
+    expect(analyse(placement, again.state.values, again.state.flows).gain).toBeCloseTo(7);
+    expect(placement.details.interest).toBe(10);
+  });
+  it('refuse un export partiel ou une opération inconnue', () => {
+    expect(() => readBienPreter(file(op('Retrait de fonds', '01/01/2025', -5)))).toThrow('incomplet');
+    expect(() => readBienPreter(file(op('Autre chose', '01/01/2025', 5)))).toThrow('inconnu');
   });
 });
