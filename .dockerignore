@@ -4,3 +4,6 @@ data
 .git
 deploy
 .env
+.deployee
+.maj.lock
+maj.log

@@ -34,6 +34,22 @@ Ouvrez ensuite `https://votre-domaine`. Caddy obtient le certificat HTTPS tout s
 git pull && docker compose up -d --build
 ```
 
+### Mise à jour automatique
+
+À installer une fois, depuis le dossier de l'application, avec l'utilisateur qui gère Docker :
+
+```bash
+git pull && ./deploy/installer-maj-auto.sh
+```
+
+Toutes les 5 minutes, le VPS vérifie la branche `main` et, si elle a changé, reconstruit et redémarre
+l'application (les utilisateurs connectés doivent se reconnecter). Le journal est dans `maj.log`.
+
+Tout ce qui arrive dans `main` est installé sans validation : protégez votre compte GitHub
+(double authentification).
+
+Pour désactiver : `crontab -e`, puis supprimez la ligne contenant `maj.sh`.
+
 ## Utilisateurs
 
 La page **Administration** du site permet d'ajouter, modifier et supprimer des comptes :
