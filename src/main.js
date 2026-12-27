@@ -25,6 +25,7 @@ const remote = import.meta.env.MODE === 'server'
   ? createRemote((message, fresh) => { if (fresh) { state = fresh; render(); } notify(message); })
   : null;
 let state = remote ? emptyState() : loadLocal();
+let readOnly = !!remote; // le temps de connaître le rôle
 
 function save(next) {
   state = next;
@@ -57,7 +58,7 @@ const actions = {
 };
 
 function render() {
-  renderDashboard($('dashboard'), state, actions);
+  renderDashboard($('dashboard'), state, actions, readOnly);
 }
 
 async function readRows(file) {
@@ -116,6 +117,7 @@ async function importFile(file) {
 let queue = Promise.resolve();
 // Un fichier déposé pendant qu'un autre attend une réponse passe à la suite.
 function importFiles(files) {
+  if (readOnly) return;
   queue = queue.then(() => importNow(files));
 }
 
@@ -131,7 +133,7 @@ async function importNow(files) {
 
 $('file').onchange = (e) => { const files = [...e.target.files]; e.target.value = ''; importFiles(files); };
 const drop = $('drop');
-window.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+window.addEventListener('dragover', (e) => { e.preventDefault(); if (!readOnly) drop.classList.add('over'); });
 window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) drop.classList.remove('over'); });
 window.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); importFiles([...e.dataTransfer.files]); });
 
@@ -186,5 +188,16 @@ if (remote) {
   const logout = document.getElementById('logout');
   logout.hidden = false;
   logout.onclick = () => remote.logout();
-  remote.load().then((loaded) => { state = loaded; render(); }, (error) => notify(`Chargement impossible : ${error.message}`));
+  // Les commandes de modification n'apparaissent que pour un administrateur (le serveur vérifie aussi).
+  const controls = [drop, ...['manual', 'backup', 'demo', 'reset'].map($), $('restore').parentElement];
+  for (const el of controls) el.hidden = true;
+  Promise.all([remote.me(), remote.load()]).then(([me, loaded]) => {
+    readOnly = me.role !== 'admin';
+    for (const el of controls) el.hidden = readOnly;
+    $('account').hidden = false;
+    $('who').textContent = readOnly ? `${me.user} (lecture seule)` : me.user;
+    $('admin-link').hidden = readOnly;
+    state = loaded;
+    render();
+  }, (error) => notify(`Chargement impossible : ${error.message}`));
 } else render();

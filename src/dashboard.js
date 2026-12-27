@@ -18,7 +18,7 @@ function select(id) {
 const label = (p) => (p.name === p.organisme ? p.name : `${p.organisme} · ${p.name}`);
 const sign = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
 
-export function renderDashboard(root, state, actions) {
+export function renderDashboard(root, state, actions, readOnly = false) {
   const results = analyseAll(state);
   if (!results.length) { root.innerHTML = ''; return; }
   const known = results.filter((r) => r.value !== null).sort((a, b) => b.value - a.value);
@@ -80,9 +80,9 @@ export function renderDashboard(root, state, actions) {
           return `<tr><td>${esc(label(r.placement))}${r.pending ? ` <span class="muted" title="Opérations postérieures à la dernière valeur">⚠ valeur à actualiser</span>` : ''}</td>
             <td>${eur(r.value)}</td><td class="${sign(r.gain)}">${eur(r.gain)}</td><td class="${sign(r.rate)}">${pct(r.rate)}</td>
             <td>${eur(r.gain == null ? null : r.invested)}</td><td>${eur(r.revenue)}</td><td>${day(r.date)}</td>
-            <td><select data-category="${id}">${CATEGORIES.map((c) => `<option ${c === r.placement.category ? 'selected' : ''}>${c}</option>`).join('')}</select></td>
-            <td><input type="checkbox" data-complete="${id}" ${r.complete ? 'checked' : ''} ${r.value === null ? 'disabled' : ''} aria-label="Historique complet"></td>
-            <td><button class="danger" data-remove="${id}">Supprimer</button></td></tr>`;
+            <td><select data-category="${id}" ${readOnly ? 'disabled' : ''}>${CATEGORIES.map((c) => `<option ${c === r.placement.category ? 'selected' : ''}>${c}</option>`).join('')}</select></td>
+            <td><input type="checkbox" data-complete="${id}" ${r.complete ? 'checked' : ''} ${r.value === null || readOnly ? 'disabled' : ''} aria-label="Historique complet"></td>
+            <td>${readOnly ? '' : `<button class="danger" data-remove="${id}">Supprimer</button>`}</td></tr>`;
         }).join('')}</tbody>
       </table></div>
       ${results.some((r) => r.value === null) ? '<p class="muted">« — » : aucune valeur connue. Utilisez « Saisir une valeur ».</p>' : ''}
@@ -104,7 +104,7 @@ export function renderDashboard(root, state, actions) {
     { name: 'Capital investi', color: 'var(--s2)', points: history.map((h) => ({ date: h.date, y: h.invested })) },
   ], eur);
 
-  const rerender = () => renderDashboard(root, state, actions);
+  const rerender = () => renderDashboard(root, state, actions, readOnly);
   root.querySelector('#period').onchange = (e) => { period = +e.target.value; rerender(); };
   for (const box of root.querySelectorAll('[data-id]')) {
     box.onchange = () => { touched = true; if (box.checked) select(box.dataset.id); else slots.delete(box.dataset.id); rerender(); };

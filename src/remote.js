@@ -23,6 +23,11 @@ export function createRemote(onProblem) {
 
   return {
     load,
+    async me() {
+      const response = await call('/api/me');
+      if (!response.ok) throw new Error(`le serveur a répondu ${response.status}`);
+      return response.json();
+    },
     save(state) {
       // Sans chargement réussi, enregistrer écraserait les données du serveur.
       if (!loaded) { onProblem('Données du serveur non chargées : rechargez la page avant toute modification.'); return; }

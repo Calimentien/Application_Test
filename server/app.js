@@ -2,7 +2,8 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { isValidState } from '../src/store.js';
-import { createAuth } from './auth.js';
+import { AccountError, createAuth } from './auth.js';
+import { accountPage, adminPage, loginPage } from './pages.js';
 import { createStorage } from './storage.js';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
@@ -14,12 +15,6 @@ const HEADERS = {
   'Strict-Transport-Security': 'max-age=31536000',
   'Cache-Control': 'no-store',
 };
-
-const loginPage = (message) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Connexion</title>
-<style>:root{color-scheme:light dark}body{font:16px system-ui,sans-serif;max-width:320px;margin:15vh auto;padding:16px}input,button{font:inherit;width:100%;box-sizing:border-box;padding:8px;margin:4px 0 12px}</style></head>
-<body><h1>Mes placements</h1>${message ? `<p role="alert">${message}</p>` : ''}
-<form method="post" action="/login"><label>Identifiant<input name="user" autocomplete="username" required></label>
-<label>Mot de passe<input name="password" type="password" autocomplete="current-password" required></label><button>Se connecter</button></form></body></html>`;
 
 async function body(req, limit = MAX_BODY) {
   const chunks = [];
@@ -63,9 +58,12 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
       return send(303, '', { Location: '/', 'Set-Cookie': cookie(created, auth.maxAge) });
     }
 
-    if (!(await auth.valid(token))) {
+    const me = await auth.session(token);
+    if (!me) {
       return url.pathname.startsWith('/api/') ? json(401, { error: 'Session expirée' }) : send(303, '', { Location: '/login' });
     }
+
+    if (url.pathname === '/admin' || url.pathname === '/compte') return accountRoutes(req, send, url.pathname, me, token);
 
     if (url.pathname.startsWith('/api/')) {
       // Un autre site ne peut pas ajouter cet en-tête : protection contre les requêtes forgées.
@@ -74,6 +72,9 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
         auth.logout(token);
         return send(204, '', { 'Set-Cookie': cookie('', 0) });
       }
+      if (url.pathname === '/api/me' && req.method === 'GET') return json(200, { user: me.user, role: me.role });
+      // Tout ce qui modifie les données est réservé aux administrateurs.
+      if (req.method !== 'GET' && me.role !== 'admin') return json(403, { error: 'Accès en lecture seule' });
       if (url.pathname === '/api/state' && req.method === 'GET') return json(200, await exclusive(() => storage.load()));
       if (url.pathname === '/api/state' && req.method === 'PUT') {
         let input;
@@ -104,6 +105,45 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
     } catch {
       return send(404, 'Introuvable');
     }
+  }
+
+  async function accountRoutes(req, send, path, me, token) {
+    if (path === '/admin' && me.role !== 'admin') return send(403, 'Réservé à l’administrateur.', { 'Content-Type': 'text/plain; charset=utf-8' });
+    const messages = {};
+    let status = 200;
+    if (req.method === 'POST') {
+      const form = new URLSearchParams((await body(req, 4096)).toString());
+      // Jeton propre à la session : un autre site ne peut pas soumettre ces formulaires à votre place.
+      if (form.get('csrf') !== me.csrf) return send(403, 'Formulaire périmé : rechargez la page.', { 'Content-Type': 'text/plain; charset=utf-8' });
+      const user = form.get('user') ?? '';
+      const password = form.get('password') ?? '';
+      try {
+        if (path === '/compte') {
+          if (password !== form.get('again')) throw new AccountError('Les deux saisies diffèrent.');
+          await auth.changeOwnPassword(token, form.get('current') ?? '', password);
+          messages.done = 'Mot de passe changé.';
+        } else if (form.get('action') === 'create') {
+          await auth.create(user, password, form.get('role'));
+          messages.done = `Utilisateur « ${user} » créé.`;
+        } else if (user.toLocaleLowerCase('fr') === me.user.toLocaleLowerCase('fr')) {
+          throw new AccountError('Vous ne pouvez pas modifier ni supprimer votre propre compte ici.');
+        } else if (form.get('action') === 'update') {
+          await auth.update(user, { password, role: form.get('role') });
+          messages.done = `Utilisateur « ${user} » mis à jour.`;
+        } else if (form.get('action') === 'remove' && form.get('confirm')) {
+          await auth.remove(user);
+          messages.done = `Utilisateur « ${user} » supprimé.`;
+        } else throw new AccountError('Action non confirmée.');
+      } catch (error) {
+        if (!(error instanceof AccountError)) throw error;
+        messages.error = error.message;
+        status = 400;
+      }
+    }
+    const page = path === '/admin'
+      ? adminPage({ users: await auth.list(), me: me.user, csrf: me.csrf, ...messages })
+      : accountPage({ csrf: me.csrf, ...messages });
+    return send(status, page, { 'Content-Type': TYPES['.html'] });
   }
 
   return createServer((req, res) => {

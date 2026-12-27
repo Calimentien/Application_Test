@@ -46,3 +46,6 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 #tooltip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 6px 10px; font-size: 13px; white-space: pre-line; z-index: 10; }
 @media (max-width: 600px) { td:first-child { white-space: normal; min-width: 130px; } }
+nav { display: flex; flex-wrap: wrap; gap: 14px; justify-content: flex-end; align-items: center; margin-top: 10px; }
+nav a { color: inherit; }
+[hidden] { display: none !important; }

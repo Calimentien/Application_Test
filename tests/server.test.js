@@ -84,3 +84,55 @@ describe('stockage par organisme', () => {
     expect((await api('/api/state')).status).toBe(401);
   });
 });
+
+describe('utilisateurs', () => {
+  let admin;
+  let reader;
+  let csrf;
+  const signIn = async (user, pass, ip) => {
+    const res = await fetch(`${url}/login`, { method: 'POST', redirect: 'manual', headers: { 'X-Forwarded-For': ip }, body: new URLSearchParams({ user, password: pass }) });
+    return res.headers.get('set-cookie')?.split(';')[0];
+  };
+  const as = (who, path, options = {}) => fetch(url + path, { redirect: 'manual', ...options, headers: { cookie: who, 'X-App': 'placements' } });
+  const form = (who, path, fields) => as(who, path, { method: 'POST', body: new URLSearchParams(fields) });
+  const secret = 'secret-du-lecteur';
+
+  it('un ancien compte unique devient administrateur', async () => {
+    const path = join(dir, 'data', 'acces.json');
+    const [account] = JSON.parse(await readFile(path, 'utf8')).users;
+    const { role, ...legacy } = account;
+    await writeFile(path, JSON.stringify(legacy));
+    admin = await signIn('moi', password, '3.3.3.3');
+    expect(await (await as(admin, '/api/me')).json()).toEqual({ user: 'moi', role: 'admin' });
+  });
+  it('les formulaires exigent le jeton de la session', async () => {
+    csrf = /name="csrf" value="([a-f0-9]+)"/.exec(await (await as(admin, '/admin')).text())[1];
+    expect((await form(admin, '/admin', { action: 'create', user: 'intrus', password: secret, role: 'admin' })).status).toBe(403);
+  });
+  it('crée un lecteur, sans doublon', async () => {
+    const fields = { csrf, action: 'create', user: 'Invite', password: secret, role: 'lecteur' };
+    expect((await form(admin, '/admin', fields)).status).toBe(200);
+    expect((await form(admin, '/admin', { ...fields, user: 'invite' })).status).toBe(400);
+    reader = await signIn('invite', secret, '4.4.4.4');
+    expect(reader).toBeTruthy();
+  });
+  it('le lecteur consulte mais ne modifie rien', async () => {
+    expect((await as(reader, '/api/state')).status).toBe(200);
+    expect((await as(reader, '/api/state', { method: 'PUT', body: '{}' })).status).toBe(403);
+    expect((await as(reader, '/api/files?organisme=A&name=x', { method: 'POST', body: 'x' })).status).toBe(403);
+    expect((await as(reader, '/admin')).status).toBe(403);
+  });
+  it('on ne peut pas se supprimer soi-même', async () => {
+    expect((await form(admin, '/admin', { csrf, action: 'remove', user: 'MOI', confirm: 'on' })).status).toBe(400);
+  });
+  it('le lecteur change son mot de passe et reste connecté', async () => {
+    const token = /name="csrf" value="([a-f0-9]+)"/.exec(await (await as(reader, '/compte')).text())[1];
+    const next = 'nouveau-secret-long';
+    expect((await form(reader, '/compte', { csrf: token, current: secret, password: next, again: next })).status).toBe(200);
+    expect((await as(reader, '/api/me')).status).toBe(200);
+  });
+  it('supprimer un compte ferme sa session', async () => {
+    expect((await form(admin, '/admin', { csrf, action: 'remove', user: 'Invite', confirm: 'on' })).status).toBe(200);
+    expect((await as(reader, '/api/me')).status).toBe(401);
+  });
+});

@@ -34,4 +34,12 @@ Ouvrez ensuite `https://votre-domaine`. Caddy obtient le certificat HTTPS tout s
 git pull && docker compose up -d --build
 ```
 
-Pour changer le mot de passe, relancez la commande `set-password.js` : les sessions ouvertes sont fermées.
+## Utilisateurs
+
+La page **Administration** du site permet d'ajouter, modifier et supprimer des comptes :
+
+- **Lecture seule** : voit tous les placements, sans pouvoir les modifier.
+- **Administrateur** : modifie les données et gère les comptes.
+
+Chacun change son mot de passe avec « Mon mot de passe ». Mot de passe administrateur oublié :
+relancez la commande `set-password.js` avec le même identifiant.
