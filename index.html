@@ -9,7 +9,7 @@
   <body>
     <header>
       <h1>Suivi de mes placements</h1>
-      <p class="muted">Vos fichiers sont lus et conservés uniquement dans ce navigateur. Rien n’est envoyé sur Internet.</p>
+      <p class="muted" id="storage-note">Vos fichiers sont lus et conservés uniquement dans ce navigateur. Rien n’est envoyé sur Internet.</p>
     </header>
     <main>
       <section id="drop" class="card drop">
@@ -25,6 +25,7 @@
         <label class="button">Restaurer une sauvegarde<input id="restore" type="file" accept=".json" hidden /></label>
         <button id="demo">Voir avec des données d’exemple</button>
         <button id="reset" class="danger">Tout effacer</button>
+        <button id="logout" hidden>Se déconnecter</button>
       </section>
     </main>
     <dialog id="dialog"></dialog>

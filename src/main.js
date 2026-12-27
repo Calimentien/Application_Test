@@ -6,27 +6,36 @@ import { emptyState, isValidState, merge, removePlacement } from './store.js';
 import { renderDashboard } from './dashboard.js';
 import { askKnown, askProfile, askSheet, askValue } from './dialogs.js';
 import { demoData } from './demo.js';
+import { createRemote } from './remote.js';
 import { esc } from './format.js';
 
 const KEY = 'suivi-placements';
 const $ = (id) => document.getElementById(id);
 
-function load() {
+function loadLocal() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (isValidState(saved)) return saved;
   } catch { /* sauvegarde illisible : on repart de zéro */ }
   return emptyState();
 }
-let state = load();
+
+// Version « serveur » (VPS) : les données sont sur le serveur. Sinon, dans le navigateur.
+const remote = import.meta.env.MODE === 'server'
+  ? createRemote((message, fresh) => { if (fresh) { state = fresh; render(); } notify(message); })
+  : null;
+let state = remote ? emptyState() : loadLocal();
 
 function save(next) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    notify('Impossible d’enregistrer dans ce navigateur (stockage plein ou bloqué). Faites une sauvegarde avant de fermer.');
-  }
   state = next;
+  if (remote) remote.save(next);
+  else {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next));
+    } catch {
+      notify('Impossible d’enregistrer dans ce navigateur (stockage plein ou bloqué). Faites une sauvegarde avant de fermer.');
+    }
+  }
   render();
 }
 
@@ -97,8 +106,9 @@ async function importFile(file) {
   const before = state;
   const merged = merge(state, result, profile.category);
   merged.state.profiles[`${profile.signature}#${profile.organisme}#${profile.fixedName ?? ''}`] = profile;
-  merged.state.imports.push({ file: file.name, at: new Date().toISOString() });
+  merged.state.imports.push({ file: file.name, organisme: profile.organisme, at: new Date().toISOString() });
   save(merged.state);
+  remote?.upload(profile.organisme, file);
   notify(`${file.name} (${profile.organisme}) : ${merged.added} donnée(s) ajoutée(s), ${merged.updated} mise(s) à jour`
     + (result.skipped ? `, ${result.skipped} ligne(s) illisible(s) ignorée(s)` : '') + '.', () => save(before));
 }
@@ -171,4 +181,10 @@ let lastWidth = window.innerWidth;
 window.addEventListener('resize', () => {
   if (window.innerWidth !== lastWidth) { lastWidth = window.innerWidth; render(); }
 });
-render();
+if (remote) {
+  document.getElementById('storage-note').textContent = 'Vos données sont enregistrées sur votre serveur, classées par organisme.';
+  const logout = document.getElementById('logout');
+  logout.hidden = false;
+  logout.onclick = () => remote.logout();
+  remote.load().then((loaded) => { state = loaded; render(); }, (error) => notify(`Chargement impossible : ${error.message}`));
+} else render();

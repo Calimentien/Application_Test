@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:server": "vite build --mode server",
+    "start": "node server/start.js",
+    "password": "node server/set-password.js",
     "preview": "vite preview",
     "test": "vitest run"
   },

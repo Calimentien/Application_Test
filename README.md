@@ -44,3 +44,7 @@ enregistrées dans votre navigateur, dans un espace commun à tous les sites `ca
 n'y publiez que des pages de confiance.
 
 Ne déposez jamais vos exports réels dans ce dépôt.
+
+## Version hébergée sur un VPS
+
+Avec contrôle d’accès et données rangées par organisme : voir [deploy/VPS.md](deploy/VPS.md).

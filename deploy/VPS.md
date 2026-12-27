@@ -1,0 +1,37 @@
+# Installation sur le VPS
+
+Pré-requis : Docker et Docker Compose, ports 80 et 443 libres, un nom de domaine (ou sous-domaine)
+dont l'enregistrement DNS `A` pointe vers l'adresse IP du VPS.
+
+```bash
+git clone https://github.com/Calimentien/Application_Test.git placements
+cd placements
+cp .env.example .env
+nano .env                       # mettre votre domaine
+mkdir -p data && sudo chown 1000:1000 data && chmod 700 data
+docker compose build
+docker compose run --rm app node server/set-password.js
+docker compose up -d
+```
+
+Ouvrez ensuite `https://votre-domaine`. Caddy obtient le certificat HTTPS tout seul.
+
+## Vos données
+
+    data/acces.json                     identifiant et empreinte du mot de passe
+    data/organismes/<organisme>/donnees.json
+    data/organismes/<organisme>/fichiers/   les exports que vous avez envoyés
+
+- **Sauvegarde** : `sudo tar czf sauvegarde-placements.tar.gz data`, à copier ailleurs que sur le VPS.
+- **Reprendre les données de la version GitHub Pages** : « Sauvegarder mes données » là-bas, puis
+  « Restaurer une sauvegarde » sur le VPS.
+- « Tout effacer » et « Supprimer » ne suppriment pas les fichiers archivés.
+- Les données ne sont pas chiffrées sur le disque : protégez l'accès SSH au VPS.
+
+## Mise à jour et mot de passe
+
+```bash
+git pull && docker compose up -d --build
+```
+
+Pour changer le mot de passe, relancez la commande `set-password.js` : les sessions ouvertes sont fermées.
