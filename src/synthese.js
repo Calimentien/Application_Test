@@ -1,5 +1,6 @@
 // Rendement mensuel par organisme, et synthèse par type de placement.
 import { barChart, lineChart } from './charts.js';
+import { isOpen } from './fold.js';
 import { esc, eur, pct } from './format.js';
 import { CATEGORIES } from './import.js';
 import { averageReturn, monthlyReturns, totals } from './perf.js';
@@ -18,7 +19,7 @@ function byOrganisme(results) {
 
 const table = (columns, rows) => `<div class="table-wrap"><table class="cards">
   <thead><tr>${columns.map((c) => `<th>${c}</th>`).join('')}</tr></thead>
-  <tbody>${rows.map(({ name, cells, className = '' }) => `<tr class="${className}"><td>${name}</td>${cells.map(([text, tone = ''], i) =>
+  <tbody>${rows.map(({ name, cells, attrs = '' }) => `<tr ${attrs}><td>${name}</td>${cells.map(([text, tone = ''], i) =>
     `<td data-label="${columns[i + 1]}" class="${tone}">${text}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
 const rateCell = (rate) => [pct(rate), sign(rate)];
@@ -58,13 +59,21 @@ export function synthesis(results) {
   const all = totals(results);
   const cells = (own, total) => [[eur(total.value)], [`${Math.round((total.value / (all.value || 1)) * 100)} %`],
     [eur(total.gain), sign(total.gain)], rateCell(total.rate), rateCell(averageReturn(monthlyReturns(own)))];
-  const rows = types.flatMap(({ type, own, total }) => [
-    { name: esc(type), cells: cells(own, total), className: 'type' },
-    ...byOrganisme(own).map(({ name }) => {
-      const part = own.filter((r) => r.placement.organisme === name);
-      return { name: `<a href="#/organisme/${encodeURIComponent(name)}">${esc(name)}</a>`, cells: cells(part, totals(part)), className: 'sub' };
-    }),
-  ]);
+  // Une ligne par type, qui replie ou déplie le détail de ses organismes.
+  const rows = types.flatMap(({ type, own, total }) => {
+    const key = `type:${type}`;
+    const open = isOpen(key, true);
+    return [
+      { name: `<button class="toggle" data-fold="${esc(key)}" aria-expanded="${open}">${esc(type)}</button>`, cells: cells(own, total), attrs: 'class="type"' },
+      ...byOrganisme(own).map(({ name }) => {
+        const part = own.filter((r) => r.placement.organisme === name);
+        return {
+          name: `<a href="#/organisme/${encodeURIComponent(name)}">${esc(name)}</a>`, cells: cells(part, totals(part)),
+          attrs: `class="sub" data-group="${esc(key)}" ${open ? '' : 'hidden'}`,
+        };
+      }),
+    ];
+  });
   const rated = types.filter((t) => t.total.rate !== null).sort((a, b) => b.total.rate - a.total.rate);
   return `<section class="card"><h2>Performance par type</h2>
       ${table(['Type / organisme', 'Valeur', 'Part', 'Gain', 'Rendement / an', 'Moyenne par mois'], rows)}</section>

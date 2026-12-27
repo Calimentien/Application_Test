@@ -84,3 +84,7 @@ input[type=checkbox] { width: 20px; height: 20px; flex: none; }
 .fold summary h2 { display: inline; }
 tr.type td { font-weight: 700; }
 tr.sub td:first-child { padding-left: 24px; }
+button.toggle { border: 0; background: none; padding: 4px 0; font-weight: inherit; text-align: left; }
+button.toggle::before { content: '▸'; display: inline-block; width: 1.1em; }
+button.toggle[aria-expanded=true]::before { content: '▾'; }
+tr[hidden] { display: none !important; } /* les cartes sur téléphone imposent sinon « display: block » */
