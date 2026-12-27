@@ -1,4 +1,4 @@
-// Pages rendues par le serveur : connexion, administration, mot de passe. Aucun script.
+// Pages rendues par le serveur : connexion, administration, mot de passe. Seul script : l’œil du mot de passe.
 import { readFileSync } from 'node:fs';
 import { ROLES } from './auth.js';
 
@@ -7,6 +7,7 @@ const SHELL = readFileSync(new URL('../src/shell.css', import.meta.url), 'utf8')
 
 // Paysage original (dessin vectoriel), servi avant connexion.
 export const BACKGROUND = readFileSync(new URL('./fond.svg', import.meta.url));
+export const EYE_SCRIPT = readFileSync(new URL('./oeil.js', import.meta.url));
 
 const shell = (title, content, current, isAdmin) => {
   const item = (href, text) => `<a href="${href}" ${href === current ? 'aria-current="page"' : ''}>${text}</a>`;
@@ -24,11 +25,13 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 const FORMS = 'input,select,button{font:inherit;box-sizing:border-box;padding:7px;margin:4px 0 10px;max-width:100%}label{display:block}label>input:not([type=checkbox]),label>select{display:block;width:100%}fieldset{border:1px solid GrayText;border-radius:8px;margin:0 0 14px;padding:12px}.ok{border-left:4px solid #008a17;padding-left:8px}.erreur{border-left:4px solid #c22f30;padding-left:8px}';
 
+const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="barre" d="M4 3l16 18"/></svg>';
+
 // Écran de connexion : le formulaire posé sur un paysage.
 const layout = (title, content) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>
 <style>:root{color-scheme:light dark;--card:rgba(255,255,255,.9);--ink:#191919}@media(prefers-color-scheme:dark){:root{--card:rgba(20,24,30,.86);--ink:#efefef}}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font:16px system-ui,sans-serif;background:#2b5f94 url(/fond.svg) center/cover no-repeat fixed;color:var(--ink)}
-main{width:100%;max-width:340px;padding:8px 26px 18px;border-radius:14px;background:var(--card);box-shadow:0 12px 40px rgba(0,0,0,.35)}button{width:100%;margin-top:6px}${FORMS}</style></head>
+main{width:100%;max-width:340px;padding:8px 26px 18px;border-radius:14px;background:var(--card);box-shadow:0 12px 40px rgba(0,0,0,.35)}button{width:100%;margin-top:6px}label>input{margin-bottom:10px}.mdp{position:relative;margin:4px 0 10px}.mdp input{width:100%;margin:0;padding-right:44px}.mdp .oeil{position:absolute;right:0;top:0;bottom:0;width:42px;margin:0;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:0;color:inherit;cursor:pointer}.mdp .oeil[hidden]{display:none}.oeil[aria-pressed=false] .barre{display:none}${FORMS}</style></head>
 <body><main><h1>${title}</h1>${content}</main></body></html>`;
 
 const notice = ({ error, done }) => (error ? `<p class="erreur" role="alert">${esc(error)}</p>` : done ? `<p class="ok" role="status">${esc(done)}</p>` : '');
@@ -39,7 +42,8 @@ const roleSelect = (selected) => `<label>Rôle<select name="role">${Object.entri
 
 export const loginPage = (message) => layout('Mes placements', `${notice({ error: message })}
 <form method="post" action="/login"><label>Identifiant<input name="user" autocomplete="username" required></label>
-<label>Mot de passe<input name="password" type="password" autocomplete="current-password" required></label><button>Se connecter</button></form>`);
+<label for="mdp">Mot de passe</label><div class="mdp"><input id="mdp" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
+<button type="button" class="oeil" title="Afficher le mot de passe" aria-label="Afficher le mot de passe" aria-pressed="false" hidden>${EYE}</button></div><button>Se connecter</button></form><script src="/oeil.js" defer></script>`);
 
 export function adminPage({ users, me, csrf, ...messages }) {
   const cards = users.map(({ user, role }) => {

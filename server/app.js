@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { isValidState } from '../src/store.js';
 import { AccountError, createAuth } from './auth.js';
-import { accountPage, adminPage, loginPage, BACKGROUND } from './pages.js';
+import { accountPage, adminPage, loginPage, BACKGROUND, EYE_SCRIPT } from './pages.js';
 import { createStorage } from './storage.js';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
@@ -49,6 +49,8 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
 
     // Image de l'écran de connexion : nécessaire avant d'être connecté.
     if (url.pathname === '/fond.svg') return send(200, BACKGROUND, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' });
+
+    if (url.pathname === '/oeil.js') return send(200, EYE_SCRIPT, { 'Content-Type': 'text/javascript; charset=utf-8' });
 
     if (url.pathname === '/login') {
       const page = (status, message) => send(status, loginPage(message), { 'Content-Type': TYPES['.html'] });

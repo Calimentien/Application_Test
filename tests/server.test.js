@@ -40,6 +40,7 @@ describe('contrôle d’accès', () => {
     expect((await fetch(url, { redirect: 'manual' })).headers.get('location')).toBe('/login');
     const fond = await fetch(`${url}/fond.svg`);
     expect([fond.status, fond.headers.get('content-type')]).toEqual([200, 'image/svg+xml']);
+    expect((await fetch(`${url}/oeil.js`)).headers.get('content-type')).toContain('javascript');
     expect((await fetch(`${url}/api/state`)).status).toBe(401);
   });
   it('connexion, cookie protégé', async () => {
