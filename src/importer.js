@@ -5,7 +5,7 @@ import { askKnown, askLoan, askProfile, askSheet } from './dialogs.js';
 import { extractRecords, headersOf, signatureOf } from './import.js';
 import { decodeText, parseCsv } from './parse.js';
 import { isSchedule, readSchedule } from './loans.js';
-import { isPeerBerry, isSwaper, isSwaperLoanList, readPeerBerry, readSwaper } from './releve.js';
+import { isHive5, isPeerBerry, isSwaper, isSwaperLoanList, readHive5, readPeerBerry, readSwaper } from './releve.js';
 
 async function readRows(file) {
   const buffer = await file.arrayBuffer();
@@ -35,7 +35,8 @@ export async function readImport(file, state) {
   // Format reconnu d'office : aucune question à poser.
   if (isBienPreter(rows)) return { result: readBienPreter(rows), organisme: BIENPRETER, category: 'Crowdlending' };
   // Relevés d'opérations : on complète ce qui a déjà été importé.
-  const statement = [[isSwaper, readSwaper, 'Swaper'], [isPeerBerry, readPeerBerry, 'PeerBerry']].find(([is]) => is(rows));
+  const statement = [[isSwaper, readSwaper, 'Swaper'], [isPeerBerry, readPeerBerry, 'PeerBerry'],
+    [isHive5, readHive5, 'Hive5']].find(([is]) => is(rows));
   if (statement) {
     const [, read, organisme] = statement;
     const known = state.placements[`${organisme}|${organisme}`]?.details?.operations;

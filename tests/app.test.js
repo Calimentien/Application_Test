@@ -4,7 +4,7 @@ import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/i
 import { emptyState, extract, isValidState, merge, removeLoan, restorePart, setLoan } from '../src/store.js';
 import { byYear, insuranceIncluded, isSchedule, loanCurves, loanRate, loanSummary, readSchedule } from '../src/loans.js';
 import { isBienPreter, readBienPreter } from '../src/bienpreter.js';
-import { isPeerBerry, isSwaper, readPeerBerry, readSwaper } from '../src/releve.js';
+import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/releve.js';
 import { lastDataOf } from '../src/views.js';
 import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
@@ -312,6 +312,27 @@ describe('PeerBerry', () => {
     const bad = (i, value) => [file[0], file[5].map((c, j) => (j === i ? value : c))];
     expect(() => readPeerBerry(bad(4, 'PLN'))).toThrow('devise');
     expect(() => readPeerBerry(bad(2, 'AUTRE'))).toThrow('PeerBerry inconnu');
+  });
+});
+
+describe('Hive5', () => {
+  // Chiffres inventés ; montants tous positifs et lignes dans le désordre, comme dans l'export.
+  const header = ['Date', 'ID', 'Payment type', 'Investment ID', 'Amount', 'Currency'];
+  const row = (date, id, type, loan, amount) => [new Date(`${date}T01:00:00Z`), id, type, loan, amount, 'EUR'];
+  const file = [header,
+    row('2025-03-01', 6, 'Repayment', 11, 303), row('2025-02-01', 3, 'Repayment', 11, 3),
+    row('2025-01-01', 2, 'Investment', 11, 300), row('2025-01-01', 1, 'Deposit', '---', 1000),
+    row('2025-02-01', 4, 'Investment', 12, 200), row('2025-03-01', 5, 'Repayment', 12, 100),
+    row('2025-03-01', 7, 'Repayment', '---', 0.5), row('2025-04-01', 8, 'Withdrawal', '---', 400)];
+  it('sépare le capital des intérêts', () => {
+    expect([isHive5(file), isPeerBerry(file), isSwaper(file)]).toEqual([true, false, false]);
+    const r = readHive5(file);
+    expect(r.details['Hive5|Hive5']).toMatchObject({ lent: 100, capital: 400, interest: 6.5, openLoans: 1, closedLoans: 1, cash: 506.5 });
+    expect(r.flows.map((f) => [f.kind, f.amount])).toEqual([['versement', 1000], ['retrait', 400]]);
+    expect(r.values.at(-1).value).toBe(606.5);
+  });
+  it('refuse un remboursement dont le placement manque', () => {
+    expect(() => readHive5([...file, row('2025-03-01', 9, 'Repayment', 99, 5)])).toThrow('incomplet');
   });
 });
 
