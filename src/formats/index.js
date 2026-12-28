@@ -1,7 +1,7 @@
 // Registre des formats reconnus sans question. Ajouter un organisme : un moteur dans ce dossier, puis une ligne ici.
 import { isBienPreter, readBienPreter } from './bienpreter.js';
 import { isPremiereBrique, readPremiereBrique } from './premierebrique.js';
-import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from './releve.js';
+import { isHive5, isPeerBerry, isSwaper, isSwaperLoanList, readHive5, readPeerBerry, readSwaper } from './releve.js';
 
 /**
  * taxes : « net » si les impôts sont déjà déduits dans le fichier, « brut » sinon.
@@ -16,3 +16,7 @@ export const FORMATS = [
 ];
 
 export const formatOf = (organisme) => FORMATS.find((f) => f.organisme === organisme);
+
+/** Message pour un fichier d’un organisme connu qui n’est pas le bon export, sinon null. */
+export const refusal = (rows) => (isSwaperLoanList(rows)
+  ? 'liste des prêts en cours Swaper : importez plutôt le relevé de compte (« Account statement »).' : null);

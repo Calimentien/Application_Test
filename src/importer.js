@@ -1,7 +1,6 @@
 // Lecture d'un fichier déposé : quel format, et quelles questions poser.
 import readExcelFile from 'read-excel-file/browser';
-import { FORMATS } from './formats/index.js';
-import { isSwaperLoanList } from './formats/releve.js';
+import { FORMATS, refusal } from './formats/index.js';
 import { askKnown, askLoan, askProfile, askSheet } from './dialogs.js';
 import { extractRecords, headersOf, signatureOf } from './import.js';
 import { decodeText, parseCsv } from './parse.js';
@@ -44,7 +43,8 @@ export async function readImport(file, state) {
   // Format reconnu d'office : aucune question à poser.
   const format = FORMATS.find((f) => !f.workbook && f.matches(rows));
   if (format) return recognised(format, rows, state);
-  if (isSwaperLoanList(rows)) throw new Error('liste des prêts en cours Swaper : importez plutôt le relevé de compte (« Account statement »).');
+  const refused = refusal(rows);
+  if (refused) throw new Error(refused);
 
   const candidates = Object.values(state.profiles).filter((p) => signatureOf(headersOf(rows, p.headerRow)) === p.signature);
   let profile = candidates[0];

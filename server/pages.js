@@ -11,7 +11,7 @@ export const STATIC = {
   '/fond.svg': asset('./fond.svg', 'image/svg+xml', 'public, max-age=86400'),
   '/oeil.js': asset('./oeil.js', 'text/javascript; charset=utf-8'),
   '/plis.js': asset('./plis.js', 'text/javascript; charset=utf-8'),
-  '/veille.js': asset('./veille.js', 'text/javascript; charset=utf-8'),
+  '/veille.js': asset('../src/veille.js', 'text/javascript; charset=utf-8'),
 };
 
 // Même barre et même menu que l'application.
