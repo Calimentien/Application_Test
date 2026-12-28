@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -76,6 +76,26 @@ describe('stockage par organisme', () => {
   });
   it('refuse d’écraser avec une version périmée', async () => {
     expect((await put(0, state)).status).toBe(409);
+  });
+  it('ne réécrit que les organismes modifiés', async () => {
+    const path = (organisme) => join(dir, 'data', 'organismes', folderOf(organisme), 'donnees.json');
+    const before = await Promise.all(['A', '../B'].map(async (o) => (await stat(path(o))).mtimeMs));
+    expect((await put(1, { ...state, values: [{ ...state.values[0], value: 9 }, state.values[1]] })).status).toBe(200);
+    const after = await Promise.all(['A', '../B'].map(async (o) => (await stat(path(o))).mtimeMs));
+    expect([after[0] > before[0], after[1] === before[1]]).toEqual([true, true]);
+    expect(JSON.parse(await readFile(`${path('A')}.precedent`, 'utf8')).values[0].value).toBe(1);
+  });
+  it('compresse les données et laisse le navigateur garder les fichiers versionnés', async () => {
+    await mkdir(join(dir, 'dist', 'assets'));
+    await writeFile(join(dir, 'dist', 'assets', 'app-abc.js'), '// code\n'.repeat(400));
+    const script = await api('/assets/app-abc.js');
+    expect([script.headers.get('content-encoding'), script.headers.get('cache-control')]).toEqual(['gzip', 'private, max-age=31536000, immutable']);
+    expect(await script.text()).toHaveLength(3200);
+    expect((await api('/assets/app-abc.js', { headers: { 'Accept-Encoding': 'identity' } })).headers.get('content-encoding')).toBeNull();
+    for (const path of ['/', '/api/state']) expect((await api(path)).headers.get('cache-control')).toBe('no-store');
+    // Une page qui porte le jeton de session n'est jamais compressée.
+    const page = await api('/compte');
+    expect([page.headers.get('content-encoding'), (await page.text()).includes('csrf')]).toEqual([null, true]);
   });
   it('archive le fichier reçu dans le dossier de l’organisme', async () => {
     const res = await api('/api/files?organisme=A&name=..%2F..%2Fexport.csv', { method: 'POST', body: 'contenu' });

@@ -20,3 +20,18 @@ export function bindFolds(root) {
     d.ontoggle = () => remember(d.dataset.fold, d.open);
   }
 }
+
+/**
+ * Champs qui filtrent un tableau : « #préfixe-nom » règle filters[nom], puis seule la zone du tableau est redessinée,
+ * pour ne pas perdre la saisie en cours. table : renvoie le HTML du tableau filtré.
+ */
+export function bindFilters(root, prefix, filters, zone, table) {
+  for (const name of Object.keys(filters)) {
+    const control = root.querySelector(`#${prefix}-${name}`);
+    control.oninput = () => {
+      filters[name] = control.value;
+      root.querySelector(zone).innerHTML = table();
+      bindFolds(root.querySelector(zone)); // les groupes restent repliables après un filtrage
+    };
+  }
+}

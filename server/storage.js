@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { byDate, byMoment } from '../src/dates.js';
 import { readJson, writeJson } from './files.js';
 
 /** Nom de dossier sûr et unique, quel que soit le nom saisi. */
@@ -14,20 +15,16 @@ export function folderOf(organisme) {
 /** Découpe l'état de l'application en un paquet par organisme. */
 export function split(state) {
   const parts = new Map();
-  const part = (organisme) => {
+  const partOf = (organisme) => {
     if (!parts.has(organisme)) parts.set(organisme, { organisme, placements: {}, values: [], flows: [], profiles: {}, imports: [] });
     return parts.get(organisme);
   };
-  const owner = new Map();
-  for (const [id, p] of Object.entries(state.placements)) {
-    part(p.organisme).placements[id] = p;
-    owner.set(id, p.organisme);
-  }
+  for (const [id, p] of Object.entries(state.placements)) partOf(p.organisme).placements[id] = p;
   for (const key of ['values', 'flows']) {
-    for (const r of state[key]) if (owner.has(r.id)) part(owner.get(r.id))[key].push(r);
+    for (const r of state[key]) if (Object.hasOwn(state.placements, r.id)) partOf(state.placements[r.id].organisme)[key].push(r);
   }
-  for (const [key, profile] of Object.entries(state.profiles)) part(profile.organisme).profiles[key] = profile;
-  for (const entry of state.imports ?? []) if (entry.organisme) part(entry.organisme).imports.push(entry);
+  for (const [key, profile] of Object.entries(state.profiles)) partOf(profile.organisme).profiles[key] = profile;
+  for (const entry of state.imports ?? []) if (entry.organisme) partOf(entry.organisme).imports.push(entry);
   return parts;
 }
 
@@ -40,27 +37,28 @@ export function createStorage(root) {
   const revisionPath = join(root, 'revision.json');
   const loansPath = join(root, 'prets.json'); // les prêts ne relèvent d'aucun organisme de placement
   const delaysPath = join(root, 'delais.json'); // réglage des notifications, par type de placement
+  const dataPath = (folder) => join(base, folder, 'donnees.json');
+  const revision = () => readJson(revisionPath, 0);
+  /** Un fichier facultatif : absent de l'état quand il est vide. */
+  const optional = async (key, path) => {
+    const content = await readJson(path, {});
+    return Object.keys(content).length ? { [key]: content } : {};
+  };
 
   return {
+    /** Change à chaque enregistrement : dit si l'état lu est encore le bon, sans tout relire. */
+    revision,
+
     async load() {
-      const state = { version: 1, placements: {}, values: [], flows: [], profiles: {}, imports: [] };
-      for (const folder of await folders()) {
-        const part = await readJson(join(base, folder, 'donnees.json'), null);
-        if (!part) continue;
-        Object.assign(state.placements, part.placements);
-        Object.assign(state.profiles, part.profiles);
-        state.values.push(...part.values);
-        state.flows.push(...part.flows);
-        state.imports.push(...part.imports);
-      }
-      const loans = await readJson(loansPath, {});
-      if (Object.keys(loans).length) state.loans = loans;
-      const delays = await readJson(delaysPath, {});
-      if (Object.keys(delays).length) state.delays = delays;
-      state.values.sort((a, b) => a.date.localeCompare(b.date));
-      state.flows.sort((a, b) => a.date.localeCompare(b.date));
-      state.imports.sort((a, b) => a.at.localeCompare(b.at));
-      return { state, revision: await readJson(revisionPath, 0) };
+      const parts = (await Promise.all((await folders()).map((folder) => readJson(dataPath(folder), null)))).filter(Boolean);
+      const all = (key) => parts.flatMap((part) => part[key]);
+      const together = (key) => Object.assign({}, ...parts.map((part) => part[key]));
+      const state = {
+        version: 1, placements: together('placements'), values: all('values').sort(byDate), flows: all('flows').sort(byDate),
+        profiles: together('profiles'), imports: all('imports').sort(byMoment),
+        ...(await optional('loans', loansPath)), ...(await optional('delays', delaysPath)),
+      };
+      return { state, revision: await revision() };
     },
 
     async save(state) {
@@ -70,19 +68,19 @@ export function createStorage(root) {
         const folder = folderOf(organisme);
         kept.add(folder);
         await mkdir(join(base, folder), { recursive: true });
-        await writeJson(join(base, folder, 'donnees.json'), part, { backup: true });
+        await writeJson(dataPath(folder), part, { backup: true });
       }
       // Organisme supprimé : ses données sont mises de côté, les fichiers reçus sont conservés.
       for (const folder of await folders()) {
         if (kept.has(folder)) continue;
-        const path = join(base, folder, 'donnees.json');
+        const path = dataPath(folder);
         await rename(path, `${path}.precedent`).catch((e) => { if (e.code !== 'ENOENT') throw e; });
       }
       await writeJson(loansPath, state.loans ?? {}, { backup: true });
       await writeJson(delaysPath, state.delays ?? {}, { backup: true });
-      const revision = (await readJson(revisionPath, 0)) + 1;
-      await writeJson(revisionPath, revision, { backup: true });
-      return revision;
+      const next = (await revision()) + 1;
+      await writeJson(revisionPath, next, { backup: true });
+      return next;
     },
 
     /** Archive le fichier original envoyé pour un organisme. */

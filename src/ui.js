@@ -1,4 +1,5 @@
 // Morceaux d'écran réutilisés par plusieurs pages (utilisés aussi par le serveur).
+import { esc } from './format.js';
 
 export const tile = ([text, value, tone = '', note = '']) => `<div class="card"><div class="muted">${text}</div><div class="tile-value ${tone}">${value}</div>${note ? `<div class="muted">${note}</div>` : ''}</div>`;
 export const tileRow = (list) => `<div class="tiles">${list.map(tile).join('')}</div>`;
@@ -18,3 +19,19 @@ export function cardTable(columns, rows, { empty = '', className = '', lead } = 
 /** Légende d'un graphique : les couleurs suivent l'ordre des noms (déjà échappés). */
 export const legend = (names) => names
   .map((name, i) => `<label><span class="swatch" style="background:var(--s${i + 1})"></span>${name}</label>`).join('');
+
+/** Carte d'un établissement sur l'accueil : son initiale, son nom, une précision, un montant et un complément. */
+export const projectCard = (href, name, note, amount, more) => `<a class="card project" href="${href}">
+  <span class="avatar">${esc(name.slice(0, 1).toUpperCase())}</span>
+  <strong>${esc(name)}</strong><span class="muted">${note}</span><span class="tile-value">${amount}</span>${more}</a>`;
+
+/**
+ * Un morceau d'écran : son HTML, et ce qu'il reste à faire une fois affiché (tracer une courbe, brancher un bouton).
+ * « stack » en assemble plusieurs ; un simple texte HTML est accepté.
+ */
+export const block = (html, draw = () => {}) => ({ html, draw });
+export const stack = (...parts) => block(
+  parts.map((p) => (typeof p === 'string' ? p : p.html)).join(''),
+  (root) => { for (const p of parts) if (typeof p !== 'string') p.draw(root); },
+);
+export const emptyCard = (text) => `<div class="card empty"><p>${text}</p></div>`;

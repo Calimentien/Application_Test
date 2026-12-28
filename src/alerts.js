@@ -1,5 +1,8 @@
 // Notifications : les placements dont les données sont trop anciennes. Partagé avec les pages du serveur.
+import { organismesOf } from './banks.js';
+import { addMonths, byDate } from './dates.js';
 import { day, esc, todayIso } from './format.js';
+import { memo } from './lists.js';
 import { orgPath } from './router.js';
 
 export const MAX_MONTHS = 18;
@@ -7,28 +10,45 @@ const DEFAULT_MONTHS = 3;
 
 /** Le délai réglé pour un type de placement, en mois. */
 export const delayOf = (state, type) => state.delays?.[type] ?? DEFAULT_MONTHS;
-const typeOf = (placement) => placement?.category ?? 'Autre';
+export const typeOf = (placement) => placement?.category ?? 'Autre';
 
-/** Date de la dernière valeur ou opération connue d'un organisme (pour un type, s'il est donné), ou ''. */
-export const lastDataOf = (state, organisme, type) => [...state.values, ...state.flows].reduce((m, r) => {
-  const p = state.placements[r.id];
-  return r.date > m && p?.organisme === organisme && (type === undefined || typeOf(p) === type) ? r.date : m;
-}, '');
+const latest = (dates) => dates.reduce((m, date) => (date > m ? date : m), '');
 
-/** La même date, quelques mois plus tard ; le 30 novembre + 3 mois donne le dernier jour de février. */
-function addMonths(iso, months) {
-  const [y, m, d] = iso.split('-').map(Number);
-  const last = new Date(Date.UTC(y, m + months, 0)).getUTCDate();
-  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
-}
+/** organisme → (type → date de la dernière valeur ou opération connue, ou ''). Un seul passage sur les données. */
+const lastDates = memo((state) => {
+  const found = new Map();
+  for (const placement of Object.values(state.placements)) {
+    const { organisme } = placement;
+    if (!found.has(organisme)) found.set(organisme, new Map());
+    found.get(organisme).set(typeOf(placement), '');
+  }
+  for (const r of [...state.values, ...state.flows]) {
+    const placement = state.placements[r.id];
+    const types = found.get(placement?.organisme);
+    if (types && r.date > types.get(typeOf(placement))) types.set(typeOf(placement), r.date);
+  }
+  return found;
+});
+
+/** Date de la dernière donnée connue d'un organisme, ou ''. */
+export const lastDataOf = (state, organisme) => latest([...(lastDates(state).get(organisme)?.values() ?? [])]);
+
+/** La même date, en toutes lettres. */
+export const lastData = (state, organisme) => {
+  const date = lastDataOf(state, organisme);
+  return date ? `dernière donnée : ${day(date)}` : 'aucune donnée';
+};
+
+/** Pour la page d'import : jusqu'où va chaque organisme. */
+export const lastDataList = (state) => organismesOf(state)
+  .map((name) => `<li><a href="${orgPath(name)}">${esc(name)}</a> — ${lastData(state, name)}</li>`).join('');
 
 /** Les organismes en retard, type par type (un organisme peut en avoir plusieurs), le plus ancien d'abord. */
 export function staleData(state, today = todayIso()) {
-  const groups = new Map(Object.values(state.placements).map((p) => [`${p.organisme}|${typeOf(p)}`, { organisme: p.organisme, type: typeOf(p) }]));
-  return [...groups.values()]
-    .map((g) => ({ ...g, date: lastDataOf(state, g.organisme, g.type), months: delayOf(state, g.type) }))
+  return [...lastDates(state)]
+    .flatMap(([organisme, types]) => [...types].map(([type, date]) => ({ organisme, type, date, months: delayOf(state, type) })))
     .filter(({ date, months }) => date && today > addMonths(date, months))
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort(byDate);
 }
 
 /** Vrai si une notification demande de mettre à jour ce placement. */

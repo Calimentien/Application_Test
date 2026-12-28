@@ -11,9 +11,14 @@ export async function readJson(path, fallback) {
   }
 }
 
-/** Écriture en une fois, lisible par le seul serveur. backup : garde la version précédente à côté. */
-export async function writeJson(path, data, { indent = 1, backup = false } = {}) {
-  await writeFile(`${path}.tmp`, JSON.stringify(data, null, indent), { mode: 0o600 });
+/**
+ * Écriture en une fois, lisible par le seul serveur. backup : garde la version précédente à côté.
+ * Un contenu identique n'est pas réécrit : enregistrer un changement ne touche que les fichiers concernés.
+ */
+export async function writeJson(path, data, { backup = false } = {}) {
+  const content = JSON.stringify(data);
+  if (content === await readFile(path, 'utf8').catch(() => null)) return;
+  await writeFile(`${path}.tmp`, content, { mode: 0o600 });
   if (backup) await copyFile(path, `${path}.precedent`).catch(() => {});
   await rename(`${path}.tmp`, path);
 }

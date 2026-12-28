@@ -58,54 +58,66 @@ export function typeValues(rows, headerRow, column) {
   return [...seen].map(([key, label]) => ({ key, label }));
 }
 
+const FLOWS = ['versement', 'retrait', 'revenu'];
+
+/**
+ * Comment réunir deux valeurs d'un même placement à une même date. Plusieurs lignes (ex. plusieurs supports)
+ * s'additionnent ; mais à côté d'un montant d'opération, la valeur est un solde courant : on garde le dernier du jour.
+ */
+function valueCombiner(data, mapping) {
+  if (!(mapping.value >= 0 && mapping.amount >= 0)) return (before, value) => before + value;
+  const dates = mapping.date >= 0 ? data.map((r) => parseDate(r[mapping.date])).filter(Boolean) : [];
+  const newestFirst = dates.length > 1 && dates[0] > dates.at(-1);
+  return newestFirst ? (before) => before : (before, value) => value;
+}
+
+/** Lecture d'une ligne selon les colonnes choisies : { name, date, kind, amount, value }, null si absent. */
+function lineReader({ mapping, organisme, typeMap = {}, fixedName, amountKind }, fallbackDate, unknownTypes) {
+  const cell = (row, key) => (mapping[key] >= 0 ? row[mapping[key]] : undefined);
+  const kindOf = (row) => {
+    if (!(mapping.type >= 0)) return amountKind;
+    const label = cell(row, 'type');
+    const kind = typeMap[normalize(label)];
+    if (!kind && normalize(label)) unknownTypes.add(String(label).trim());
+    return kind;
+  };
+  return (row) => {
+    const kind = kindOf(row);
+    const amount = parseNumber(cell(row, 'amount'));
+    return {
+      name: String(cell(row, 'name') ?? '').trim() || fixedName || organisme,
+      date: mapping.date >= 0 ? parseDate(cell(row, 'date')) : fallbackDate,
+      kind, amount,
+      value: parseNumber(cell(row, 'value')) ?? (kind === 'valorisation' ? amount : null),
+    };
+  };
+}
+
 /**
  * Transforme les lignes d'un fichier en enregistrements.
  * profile : { organisme, category, headerRow, mapping, typeMap, fixedName, amountKind }
  */
 export function extractRecords(rows, profile, fallbackDate) {
-  const { mapping, organisme, typeMap = {}, fixedName, amountKind } = profile;
+  const { organisme } = profile;
+  const data = rows.slice(profile.headerRow + 1).filter((row) => !row.every(isEmpty));
+  const unknownTypes = new Set();
+  const read = lineReader(profile, fallbackDate, unknownTypes);
+  const combine = valueCombiner(data, profile.mapping);
   const values = new Map();
   const flows = [];
   let skipped = 0;
-  const unknownTypes = new Set();
-  // Valeur à côté d'un montant d'opération = solde courant : on garde le dernier de la journée, sans additionner.
-  const runningBalance = mapping.value >= 0 && mapping.amount >= 0;
-  const data = rows.slice(profile.headerRow + 1);
-  const dated = mapping.date >= 0 ? data.map((r) => parseDate(r[mapping.date])).filter(Boolean) : [];
-  const newestFirst = dated.length > 1 && dated[0] > dated[dated.length - 1];
 
-  for (const row of data) {
-    if (row.every(isEmpty)) continue;
-    const date = mapping.date >= 0 ? parseDate(row[mapping.date]) : fallbackDate;
-    const name = (mapping.name >= 0 ? String(row[mapping.name] ?? '').trim() : '') || fixedName || organisme;
-    const id = `${organisme}|${name}`;
-    let used = false;
-
-    let kind = amountKind;
-    if (mapping.type >= 0) {
-      const key = normalize(row[mapping.type]);
-      kind = typeMap[key];
-      if (!kind && key) unknownTypes.add(String(row[mapping.type]).trim());
+  for (const { name, date, kind, amount, value } of data.map(read)) {
+    const base = { id: `${organisme}|${name}`, organisme, name, date };
+    const hasValue = !!date && value !== null;
+    const hasFlow = !!date && amount !== null && FLOWS.includes(kind);
+    if (hasValue) {
+      const key = `${base.id}|${date}`;
+      const before = values.get(key);
+      values.set(key, { ...base, value: before ? combine(before.value, value) : value || 0 }); // jamais « -0 »
     }
-
-    const amount = mapping.amount >= 0 ? parseNumber(row[mapping.amount]) : null;
-    let value = mapping.value >= 0 ? parseNumber(row[mapping.value]) : null;
-    if (value === null && kind === 'valorisation') value = amount;
-
-    if (date && value !== null) {
-      // Plusieurs lignes d'un même placement à une même date (ex. plusieurs supports) s'additionnent.
-      const key = `${id}|${date}`;
-      const previous = values.get(key);
-      let total = (previous?.value ?? 0) + value;
-      if (runningBalance && previous) total = newestFirst ? previous.value : value;
-      values.set(key, { id, organisme, name, date, value: total });
-      used = true;
-    }
-    if (date && amount !== null && ['versement', 'retrait', 'revenu'].includes(kind)) {
-      flows.push({ id, organisme, name, date, kind, amount: Math.abs(amount) });
-      used = true;
-    }
-    if (!used && kind !== 'ignorer') skipped++;
+    if (hasFlow) flows.push({ ...base, kind, amount: Math.abs(amount) });
+    if (!hasValue && !hasFlow && kind !== 'ignorer') skipped++;
   }
   return { values: [...values.values()], flows, skipped, unknownTypes: [...unknownTypes] };
 }

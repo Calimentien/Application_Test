@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { decodeText, parseCsv, parseDate, parseNumber } from '../src/parse.js';
 import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/import.js';
-import { emptyState, extract, isValidState, merge, removeLoan, restorePart, setLoan } from '../src/store.js';
+import { isValidState } from '../src/validate.js';
+import { emptyState, extract, merge, recordImport, removeLoan, restorePart, setLoan, updatePlacement } from '../src/store.js';
 import { byYear, insuranceIncluded, isSchedule, loanCurves, loanRate, loanSummary, readSchedule } from '../src/loans.js';
 import { isBienPreter, readBienPreter } from '../src/formats/bienpreter.js';
 import { isPremiereBrique, readPremiereBrique } from '../src/formats/premierebrique.js';
@@ -15,7 +16,8 @@ import { bell, bulb, isStale, lastDataOf, staleData } from '../src/alerts.js';
 import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
 import { toCsv } from '../src/export.js';
-import { analyse, averageReturn, monthlyReturns, periodGain, periodReturn, totals, xirr } from '../src/perf.js';
+import { averageReturn, monthlyReturns, periodGain, periodReturn } from '../src/months.js';
+import { analyse, totals, xirr } from '../src/perf.js';
 
 const rows = parseCsv('Export du compte\n\nDate;Libellé;Type;Montant;Solde\n01/01/2025;Prêts;Dépôt;1 000,00 €;1 000,00\n01/01/2026;Prêts;Intérêts;"85,00";1 100,00\n');
 const profile = {
@@ -64,6 +66,19 @@ describe('fusion', () => {
     const twice = merge(once.state, extractRecords(rows, profile), 'Crowdlending');
     expect(twice.added).toBe(0);
     expect(twice.state.flows).toHaveLength(1);
+  });
+  it('ne modifie jamais l’état de départ, et partage ce qui n’a pas changé', () => {
+    const freeze = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(freeze); Object.freeze(o); } return o; };
+    const base = freeze(setLoan(merge(emptyState(), extractRecords(rows, profile), 'Autre').state, 'Prêt', [['2025-01-05', 1, 1, 0, 0, 9]]));
+    const id = Object.keys(base.placements)[0];
+    const [value] = base.values;
+    const { state, updated } = merge(base, { values: [{ ...value, value: 5 }], flows: [], details: { [id]: { date: '2026-01-01', rewrites: 1 } } }, 'Autre');
+    expect([updated, state.values.length, base.values.length]).toEqual([1, 1, 2]);
+    expect(state.loans).toBe(base.loans);
+    const logged = recordImport(updatePlacement(removeLoan(base, 'Prêt'), id, { taxes: 'net' }), ['a.csv'], 'Org', { key: 'k', profile });
+    expect([base.imports, base.profiles, base.placements[id].taxes]).toEqual([[], {}, undefined]);
+    expect([logged.imports[0].file, logged.profiles.k, logged.placements[id].taxes]).toEqual(['a.csv', profile, 'net']);
+    expect(logged.values).toBe(base.values);
   });
   it('garde deux opérations identiques d’un même fichier', () => {
     const flow = { id: 'a', date: '2025-01-01', kind: 'versement', amount: 5 };

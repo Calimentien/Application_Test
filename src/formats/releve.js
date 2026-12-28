@@ -70,6 +70,42 @@ function capitalOf(amount, due) {
   return amount > due * MAX_INTEREST ? amount : 0;
 }
 
+/** Rejoue les opérations dans l'ordre et tient les soldes : liquidités, capital prêté, reste dû par prêt. */
+function ledger(compte) {
+  const open = new Map(); // capital restant par prêt
+  let cash = 0;
+  let lent = 0;
+  const lend = (loan, amount) => {
+    open.set(loan, (open.get(loan) ?? 0) + amount);
+    lent += amount;
+  };
+  const actions = {
+    V: (date, loan, amount) => compte.flow(date, 'versement', amount),
+    R: (date, loan, amount) => compte.flow(date, 'retrait', amount),
+    T: (date, loan, amount) => compte.month(date, { interest: amount }),
+    I(date, loan, amount) { lend(loan, -amount); compte.month(date, { capital: 0 }); },
+    C(date, loan, amount) { lend(loan, -amount); compte.month(date, { capital: amount }); },
+    P(date, loan, amount) {
+      // « --- » : un gain qui ne vient d'aucun prêt. Un prêt inconnu signale un historique tronqué.
+      if (!open.has(loan) && /\d/.test(loan)) throw incomplete();
+      const capital = capitalOf(amount, Math.max(open.get(loan) ?? 0, 0));
+      if (capital) lend(loan, -capital);
+      compte.month(date, { capital, interest: amount - capital });
+    },
+  };
+  return {
+    add([date, code, loan, amount]) { cash += amount; actions[code](date, loan, amount); },
+    closeDay(date) {
+      // Des soldes négatifs trahissent un historique troué. Marge d'un euro pour les arrondis.
+      if (cash < -UNIT || lent < -UNIT) throw incomplete();
+      compte.value(date, cash + lent);
+    },
+    summary() {
+      const loans = [...open.values()].map((v) => Math.round(v / (UNIT / 100)));
+      return { lent, cash, openLoans: loans.filter((v) => v > 0).length, closedLoans: loans.filter((v) => v <= 0).length };
+    },
+  };
+}
 
 /** `known` : les opérations des imports précédents (details.operations). */
 function read(format, rows, known = []) {
@@ -79,44 +115,13 @@ function read(format, rows, known = []) {
   if (!days[0][1].some(([, code]) => code === 'V')) throw incomplete();
 
   const compte = account(format.organisme, UNIT);
-  const open = new Map(); // capital restant par prêt
-  let cash = 0;
-  let lent = 0;
+  const book = ledger(compte);
   for (const [date, operations] of days) {
     // Les placements d'abord : le relevé ne donne pas l'ordre des opérations d'une même journée.
-    for (const [, code, loan, amount] of [...operations].sort((a, b) => (b[1] === 'I') - (a[1] === 'I'))) {
-      cash += amount;
-      if (code === 'V' || code === 'R') {
-        compte.flow(date, code === 'V' ? 'versement' : 'retrait', amount);
-        continue;
-      }
-      if (code === 'T') { compte.month(date, { interest: amount }); continue; }
-      if (code === 'P') {
-        // « --- » : un gain qui ne vient d'aucun prêt. Un prêt inconnu signale un historique tronqué.
-        if (!open.has(loan) && /\d/.test(loan)) throw incomplete();
-        const capital = capitalOf(amount, Math.max(open.get(loan) ?? 0, 0));
-        if (capital) open.set(loan, open.get(loan) - capital);
-        lent -= capital;
-        compte.month(date, { capital, interest: amount - capital });
-        continue;
-      }
-      // Investissement : montant négatif, le capital prêté augmente. Capital récupéré : l'inverse.
-      open.set(loan, (open.get(loan) ?? 0) - amount);
-      lent -= amount;
-      compte.month(date, { capital: code === 'C' ? amount : 0 });
-    }
-    // Des soldes négatifs trahissent un historique troué. Marge d'un euro pour les arrondis.
-    if (cash < -UNIT || lent < -UNIT) throw incomplete();
-    compte.value(date, cash + lent);
+    for (const operation of [...operations].sort((a, b) => (b[1] === 'I') - (a[1] === 'I'))) book.add(operation);
+    book.closeDay(date);
   }
-
-  const loans = [...open.values()].map((v) => Math.round(v / (UNIT / 100)));
-  return compte.result({
-    lent, cash,
-    openLoans: loans.filter((v) => v > 0).length,
-    closedLoans: loans.filter((v) => v <= 0).length,
-    operations: days.flatMap(([, operations]) => operations),
-  });
+  return compte.result({ ...book.summary(), operations: days.flatMap(([, operations]) => operations) });
 }
 
 export const readSwaper = (rows, known) => read(SWAPER, rows, known);

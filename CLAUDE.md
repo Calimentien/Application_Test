@@ -6,11 +6,15 @@
 - Sécurité (OWASP Top 10) : voir `SECURITE.md`. Toute nouvelle route du serveur va dans `tests/securite.test.js`.
 - Ergonomie et contrôles manuels : voir `QUALITE.md`.
 - Le dépôt est public : aucune donnée de placement réelle, ni dans le code ni dans les tests.
-- Architecture : `tests/architecture.test.js` (lancé par `npm test`) refuse les dépendances en boucle, un `src/` qui dépend du serveur, un moteur de `src/formats/` utilisé hors du registre et un fichier de plus de 250 lignes. Découper plutôt que relever la limite.
+- Architecture : `tests/architecture.test.js` (lancé par `npm test`) refuse les dépendances en boucle, un `src/` qui dépend du serveur, un moteur de `src/formats/` utilisé hors du registre un fichier de plus de 250 lignes et une fonction de plus de 15 chemins possibles. Découper plutôt que relever la limite.
+- Conception (blocs, flux, règles de performance) : voir `CONCEPTION.md`, à tenir à jour.
 
 ## Où modifier
 
 - Nouvel organisme reconnu : un moteur dans `src/formats/` (il construit son résultat avec `compte.js`), puis une ligne dans `src/formats/index.js`.
 - Menu latéral : `src/menu.js`, commun à l'application et aux pages du serveur.
-- Écrans : `views.js` (accueil, organisme, comparaison), `placementviews.js`, `loanviews.js`, `synthese.js`, `accountview.js` ; morceaux partagés dans `ui.js`.
-- Serveur : routes dans `server/app.js`, pages dans `server/pages.js`, fichiers JSON par `server/files.js`.
+- Nouvelle page : une ligne dans `PAGES` de `views.js` et de `router.js`.
+- Écrans : `home.js`, `comparison.js`, `synthese.js`, `placementviews.js`, `loantable.js` et `loanviews.js`, `loanoverview.js`, `accountview.js` ; morceaux partagés dans `ui.js`, courbes dans `linechart.js`.
+- Calculs : `perf.js` (gain, taux), `months.js` (mois par mois), `loans.js`, `alerts.js` ; dates et listes dans `dates.js` et `lists.js`.
+- Données : `store.js` (modifier, sans jamais toucher l'état reçu), `validate.js` (tout nouveau champ enregistré).
+- Serveur : routes dans `server/app.js`, pages du compte dans `server/accounts.js` et `server/pages.js`, fichiers JSON par `server/files.js`.

@@ -1,22 +1,20 @@
 import './style.css';
 import './horloge.js';
-import { bell, staleData } from './alerts.js';
-import { renderAlertSettings } from './alertview.js';
+import { bell, lastDataList, staleData } from './alerts.js';
 import { hideTip } from './charts.js';
 import { demoData } from './demo.js';
 import { askValue } from './dialogs.js';
 import { bindFolds, isOpen } from './fold.js';
-import { esc, todayIso } from './format.js';
+import { esc } from './format.js';
 import { menu } from './menu.js';
-import { readImport } from './importer.js';
 import { bindBackup, partChoices } from './backup.js';
-import { bankOf, organismeCounts } from './banks.js';
-import { renderBank, renderLoans } from './loanviews.js';
-import { PAGES, bankPath, orgPath, routeOf } from './router.js';
+import { organismeCounts, organismesOf } from './banks.js';
+import { placeOf } from './place.js';
+import { routeOf } from './router.js';
 import { setSearch } from './placementviews.js';
-import { emptyState, merge, removeLoan, removePlacement, setLoan } from './store.js';
+import { emptyState, merge, recordImport, removeLoan, removePlacement, setLoan, updatePlacement } from './store.js';
 import { localStore, serverStore } from './stores.js';
-import { lastDataList, organismesOf, renderView } from './views.js';
+import { renderView } from './views.js';
 
 const $ = (id) => document.getElementById(id);
 const hasData = () => Object.keys(state.placements).length > 0 || Object.keys(state.loans ?? {}).length > 0;
@@ -54,18 +52,13 @@ function saveWithUndo(next, message) {
 
 const actions = {
   delay: (type, months) => save({ ...state, delays: { ...state.delays, [type]: months } }),
-  update: (id, patch) => save({ ...state, placements: { ...state.placements, [id]: { ...state.placements[id], ...patch } } }),
+  update: (id, patch) => save(updatePlacement(state, id, patch)),
   lender: (name, organisme) => save(setLoan(state, name, state.loans[name].schedule, organisme)),
   removeLoan: (name) => { if (confirm('Supprimer ce prêt et son échéancier ?')) save(removeLoan(state, name)); },
   remove: (id) => { if (confirm('Supprimer ce placement et tout son historique ?')) save(removePlacement(state, id)); },
 };
 
-function sidebar(route) {
-  // Dans le menu, un prêt est rangé sous sa banque.
-  const loan = route.page === 'prets' && state.loans?.[route.name];
-  const placement = route.page === 'placement' && state.placements[route.name];
-  const current = loan ? bankPath(bankOf(loan)) : placement ? orgPath(placement.organisme)
-    : route.name ? (route.page === 'banque' ? bankPath : orgPath)(route.name) : `#/${route.page}`;
+function sidebar(current) {
   $('sidebar').innerHTML = `${menu({
     current, organismes: organismeCounts(state.placements), prets: state.loans ?? {}, canWrite: !readOnly,
     remote: !!store.remote, admin: role === 'admin', logout: '<button class="narrow" data-logout>Se déconnecter</button>', isOpen,
@@ -74,64 +67,67 @@ function sidebar(route) {
   bindFolds($('sidebar'));
 }
 
-/** Le titre de la page et le chemin qui y mène. */
-function heading({ page, name }) {
-  if (!name) return { title: PAGES[page], trail: [] };
-  if (page === 'organisme') return { title: name, trail: ['Placements'] };
-  if (page === 'placement') {
-    const p = state.placements[name];
-    return p ? { title: p.name, trail: ['Placements', p.organisme] } : { title: 'Placement', trail: ['Placements'] };
-  }
-  const loan = page === 'prets' && state.loans?.[name];
-  return { title: name, trail: ['Prêts', ...(loan ? [bankOf(loan)] : [])] };
+/** Les deux pages écrites dans index.html : seul ce qui dépend des données est rempli, quand on les ouvre. */
+const FIXED = {
+  import() {
+    $('last-data').hidden = !organismesOf(state).length;
+    $('last-data-list').innerHTML = lastDataList(state);
+  },
+  donnees() {
+    $('part').hidden = !hasData();
+    $('part-choice').innerHTML = partChoices(organismesOf(state), Object.keys(state.loans ?? {}));
+  },
+};
+
+function currentRoute() {
+  const route = routeOf(location.hash);
+  return readOnly && ['import', 'donnees', 'notifications'].includes(route.page) ? { page: 'accueil' } : route;
 }
 
 function render() {
-  let route = routeOf(location.hash);
-  if (readOnly && ['import', 'donnees', 'notifications'].includes(route.page)) route = { page: 'accueil' };
-  const { title, trail } = heading(route);
+  const route = currentRoute();
+  const { title, trail, current } = placeOf(route, state);
   $('title').textContent = title;
   $('crumbs').textContent = route.page === 'accueil' ? '' : ['Accueil', ...trail, title].join(' / ');
   document.title = `${title} — Mes placements`;
-  sidebar(route);
+  sidebar(current);
   $('alerts').innerHTML = bell(staleData(state));
   for (const id of ['import-button', 'manual']) $(id).hidden = readOnly;
-  for (const id of ['import', 'donnees']) $(`page-${id}`).hidden = route.page !== id;
-  $('last-data').hidden = !organismesOf(state).length;
-  $('last-data-list').innerHTML = lastDataList(state);
-  $('part').hidden = !hasData();
-  $('part-choice').innerHTML = partChoices(organismesOf(state), Object.keys(state.loans ?? {}));
+  for (const page of Object.keys(FIXED)) $(`page-${page}`).hidden = route.page !== page;
   const view = $('view');
-  view.hidden = ['import', 'donnees'].includes(route.page);
-  if (route.page === 'prets') renderLoans(view, state, route.name, actions, readOnly);
-  else if (route.page === 'banque') renderBank(view, state, route.name);
-  else if (route.page === 'notifications') renderAlertSettings(view, state, actions.delay);
-  else if (!view.hidden) renderView(view, state, route, actions, readOnly, user);
-  if (route.page === 'prets') bindFolds(view);
+  const fixed = FIXED[route.page];
+  view.hidden = !!fixed;
+  if (fixed) { view.replaceChildren(); fixed(); } else renderView(view, { state, route, actions, readOnly, user });
 }
 
 /* ---------- Import et saisie ---------- */
 
-async function importFile(file, batch) {
-  const read = await readImport(file, state, batch);
-  if (!read) return;
-  if (read.loan) {
-    const { name, schedule, organisme } = read.loan;
-    const next = setLoan(state, name, schedule, organisme);
-    (next.imports ??= []).push({ file: file.name, organisme: 'Prêts', at: new Date().toISOString() });
-    saveWithUndo(next, `${file.name} : ${schedule.length} échéances enregistrées pour « ${name} » (page Prêts).`);
-    store.upload('Prêts', file);
-    return;
-  }
-  const { result, organisme, category, profile, key, files = [file] } = read;
-  const names = files.map((f) => f.name).join(' + ');
+/** Le lecteur de fichiers (40 % du code de l'application) n'est chargé qu'au premier import. */
+const importer = () => import('./importer.js').catch(() => {
+  throw new Error('l’application a été mise à jour : rechargez la page, puis réessayez.');
+});
+
+function saveLoan({ name, schedule, organisme }, file) {
+  const next = recordImport(setLoan(state, name, schedule, organisme), [file.name], 'Prêts');
+  saveWithUndo(next, `${file.name} : ${schedule.length} échéances enregistrées pour « ${name} » (page Prêts).`);
+  store.upload('Prêts', file);
+}
+
+function savePlacements({ result, organisme, category, profile, key }, files) {
   if (!result.values.length && !result.flows.length) throw new Error('aucune donnée lisible dans ce fichier.');
-  const merged = merge(state, result, category);
-  if (key) merged.state.profiles[key] = profile;
-  for (const f of files) merged.state.imports.push({ file: f.name, organisme, at: new Date().toISOString() });
-  saveWithUndo(merged.state, `${names} (${organisme}) : ${merged.added} donnée(s) ajoutée(s), ${merged.updated} mise(s) à jour`
-    + (result.skipped ? `, ${result.skipped} ligne(s) illisible(s) ignorée(s)` : '') + '.');
+  const { state: merged, added, updated } = merge(state, result, category);
+  const names = files.map((f) => f.name);
+  const skipped = result.skipped ? `, ${result.skipped} ligne(s) illisible(s) ignorée(s)` : '';
+  saveWithUndo(recordImport(merged, names, organisme, { key, profile }),
+    `${names.join(' + ')} (${organisme}) : ${added} donnée(s) ajoutée(s), ${updated} mise(s) à jour${skipped}.`);
   for (const f of files) store.upload(organisme, f);
+}
+
+async function importFile(file, batch) {
+  const { readImport } = await importer();
+  const read = await readImport(file, state, batch);
+  if (read?.loan) saveLoan(read.loan, file);
+  else if (read) savePlacements(read, read.files ?? [file]);
 }
 
 let queue = Promise.resolve();
@@ -163,14 +159,13 @@ window.addEventListener('drop', (e) => { e.preventDefault(); over(false); import
 
 /* ---------- Page « Exporter / Restaurer » ---------- */
 
-bindBackup({ state: () => state, save, saveWithUndo, notify, hasData }, organismesOf);
+bindBackup({ state: () => state, save, saveWithUndo, notify, hasData });
 
 $('demo').onclick = () => {
   if (hasData()) { notify('Les données d’exemple ne s’ajoutent qu’à une application vide.'); return; }
   const { values, flows, categories } = demoData();
-  const next = merge(state, { values, flows }, 'Autre').state;
-  for (const [id, category] of Object.entries(categories)) next.placements[id].category = category;
-  save(next);
+  const { state: next } = merge(state, { values, flows }, 'Autre');
+  save(Object.entries(categories).reduce((s, [id, category]) => updatePlacement(s, id, { category }), next));
   notify('Données fictives chargées. « Tout effacer » pour les retirer.');
 };
 
@@ -201,9 +196,14 @@ window.addEventListener('hashchange', () => {
   render();
   window.scrollTo(0, 0);
 });
+// Les graphiques sont dessinés à la largeur de la fenêtre : on les refait une fois qu'elle a fini de changer.
 let lastWidth = window.innerWidth;
+let resizing;
 window.addEventListener('resize', () => {
-  if (window.innerWidth !== lastWidth) { lastWidth = window.innerWidth; render(); }
+  if (window.innerWidth === lastWidth) return;
+  lastWidth = window.innerWidth;
+  clearTimeout(resizing);
+  resizing = setTimeout(render, 120);
 });
 
 render();

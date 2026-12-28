@@ -101,7 +101,8 @@ Si elle est construite sans cette information (`docker compose up` lancé à la 
     npm run audit    # ergonomie et accessibilité, dans un navigateur
     npm run build    # site statique dans dist/
 
-L'audit demande Chromium (une fois : `npx playwright install chromium`). Voir [QUALITE.md](QUALITE.md).
+L'audit demande Chromium (une fois : `npx playwright install chromium`). Voir [QUALITE.md](QUALITE.md)
+pour les contrôles et [CONCEPTION.md](CONCEPTION.md) pour les blocs, les flux et les règles de performance.
 
 ## Mise en ligne (GitHub Pages)
 

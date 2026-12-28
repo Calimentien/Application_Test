@@ -1,7 +1,9 @@
 // Page « Exporter / Restaurer » : sauvegardes complètes ou d'un seul placement ou prêt.
 import { toCsv } from './export.js';
 import { esc, todayIso } from './format.js';
-import { extract, isValidState, restorePart } from './store.js';
+import { organismesOf } from './banks.js';
+import { extract, restorePart } from './store.js';
+import { isValidState } from './validate.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -20,33 +22,38 @@ export function partChoices(organismes, loans) {
   return group('Placements', 'organisme', organismes) + group('Prêts', 'loan', loans);
 }
 
+async function readBackup(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    return isValidState(data) ? data : null;
+  } catch { return null; }
+}
+
+/** Sauvegarde d'un seul placement ou prêt : le reste n'est pas touché. */
+function restoreOne(app, data) {
+  const state = app.state();
+  const names = [...organismesOf(data), ...Object.keys(data.loans ?? {})];
+  const existing = names.filter((n) => organismesOf(state).includes(n) || Object.hasOwn(state.loans ?? {}, n));
+  if (existing.length && !confirm(`Remplacer les données de ${existing.join(', ')} par cette sauvegarde ?`)) return;
+  app.saveWithUndo(restorePart(state, data), `Restauré : ${names.join(', ')}.`);
+}
+
 /** Branche les boutons ; « app » donne l'état courant et les moyens de l'enregistrer. */
-export function bindBackup(app, organismesOf) {
+export function bindBackup(app) {
   $('backup').onclick = () => download(app.state(), 'placements');
   $('backup-part').onclick = () => {
     const [kind, ...rest] = $('part-choice').value.split(':');
     const name = rest.join(':');
-    download(extract(app.state(), { [kind]: name }), `${kind === 'loan' ? 'pret' : 'placement'}-${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_')}`, $('part-format').value);
+    const fileName = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_');
+    download(extract(app.state(), { [kind]: name }), `${kind === 'loan' ? 'pret' : 'placement'}-${fileName}`, $('part-format').value);
   };
   $('restore').onchange = async (e) => {
     const [file] = e.target.files;
-    e.target.value = '';
+    e.target.value = ''; // le même fichier pourra être choisi à nouveau
     if (!file) return;
-    try {
-      const data = JSON.parse(await file.text());
-      if (!isValidState(data)) throw new Error();
-      const state = app.state();
-      if (data.partial) {
-        const names = [...organismesOf(data), ...Object.keys(data.loans ?? {})];
-        const existing = names.filter((n) => organismesOf(state).includes(n) || Object.hasOwn(state.loans ?? {}, n));
-        if (!existing.length || confirm(`Remplacer les données de ${existing.join(', ')} par cette sauvegarde ?`)) {
-          app.saveWithUndo(restorePart(state, data), `Restauré : ${names.join(', ')}.`);
-        }
-        return;
-      }
-      if (!app.hasData() || confirm('Remplacer les données actuelles par cette sauvegarde ?')) app.save(data);
-    } catch {
-      app.notify('Ce fichier n’est pas une sauvegarde valide.');
-    }
+    const data = await readBackup(file);
+    if (!data) app.notify('Ce fichier n’est pas une sauvegarde valide.');
+    else if (data.partial) restoreOne(app, data);
+    else if (!app.hasData() || confirm('Remplacer les données actuelles par cette sauvegarde ?')) app.save(data);
   };
 }

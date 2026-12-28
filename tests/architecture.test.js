@@ -2,10 +2,12 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseAst } from 'vite';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MAX_LINES = 250;
+const MAX_COMPLEXITY = 15;
 
 const files = ['src', 'server'].flatMap((dir) => readdirSync(join(ROOT, dir), { recursive: true })
   .filter((name) => /\.(js|css)$/.test(name)).map((name) => join(dir, name).replaceAll('\\', '/')));
@@ -15,6 +17,27 @@ const read = (file) => readFileSync(join(ROOT, file), 'utf8');
 const imports = (file) => [...read(file).matchAll(/(?:\bfrom|\bimport)\s*\(?\s*['"](\.[^'"]+)['"]/g)]
   .map(([, path]) => relative(ROOT, resolve(ROOT, dirname(file), path)).replaceAll('\\', '/'));
 const graph = new Map(files.filter((f) => f.endsWith('.js')).map((f) => [f, imports(f)]));
+
+const BRANCHES = new Set(['IfStatement', 'ConditionalExpression', 'LogicalExpression', 'ForStatement', 'ForInStatement', 'ForOfStatement',
+  'WhileStatement', 'DoWhileStatement', 'CatchClause', 'SwitchCase', 'AssignmentPattern', 'ChainExpression']);
+
+/** Nombre de chemins possibles dans chaque fonction d'un fichier ; une fonction interne est comptée à part. */
+function complexities(file) {
+  const code = read(file);
+  const found = [];
+  const visit = (node, owner) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { for (const item of node) visit(item, owner); return; }
+    let current = owner;
+    if (/Function/.test(node.type)) {
+      current = { line: `${file}:${code.slice(0, node.start).split('\n').length}`, paths: 1 };
+      found.push(current);
+    } else if (BRANCHES.has(node.type) && owner) owner.paths++;
+    for (const child of Object.values(node)) visit(child, current);
+  };
+  visit(parseAst(code).body, null);
+  return found;
+}
 
 describe('architecture', () => {
   it('aucune dépendance en boucle', () => {
@@ -44,5 +67,10 @@ describe('architecture', () => {
   it(`aucun fichier ne dépasse ${MAX_LINES} lignes`, () => {
     const long = files.map((file) => [file, read(file).trimEnd().split('\n').length]).filter(([, n]) => n > MAX_LINES);
     expect(long).toEqual([]);
+  });
+
+  it(`aucune fonction n’a plus de ${MAX_COMPLEXITY} chemins possibles`, () => {
+    const complex = [...graph.keys()].flatMap(complexities).filter((f) => f.paths > MAX_COMPLEXITY);
+    expect(complex).toEqual([]);
   });
 });

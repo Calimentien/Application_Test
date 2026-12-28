@@ -1,4 +1,5 @@
 // Ce que tous les moteurs produisent : un « compte » par organisme, avec sa valeur, ses versements et son détail.
+import { groupBy } from '../lists.js';
 
 /** unit : nombre d'unités entières par euro (100 pour des centimes), pour additionner sans erreur d'arrondi. */
 export function account(organisme, unit = 100, name = organisme) {
@@ -39,7 +40,7 @@ export function account(organisme, unit = 100, name = organisme) {
   };
 }
 
-export const byDay = (operations) => operations.reduce((days, op) => days.set(op[0], [...(days.get(op[0]) ?? []), op]), new Map());
+const byDay = (operations) => groupBy(operations, ([date]) => date);
 
 /**
  * Réunit les opérations déjà importées et celles du fichier, ce qui permet d'importer par périodes.

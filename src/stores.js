@@ -1,5 +1,6 @@
 // Où vivent les données : dans le navigateur ou sur le serveur (VPS). Même interface des deux côtés.
-import { emptyState, isValidState } from './store.js';
+import { emptyState } from './store.js';
+import { isValidState } from './validate.js';
 
 const KEY = 'suivi-placements';
 

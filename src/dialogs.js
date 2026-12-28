@@ -137,6 +137,20 @@ export function askLoan(fileName, suggestion, organisme = '') {
   });
 }
 
+/** La saisie complète, ou le message de ce qui manque. */
+function manualEntry({ organisme, name, category, date, value, paid }) {
+  if (!organisme) return 'Indiquez l’organisme.';
+  if (!date) return 'Indiquez la date.';
+  if (value === null && paid === null) return 'Indiquez une valeur ou un versement.';
+  const base = { id: `${organisme}|${name}`, organisme, name, date };
+  return {
+    category,
+    values: value === null ? [] : [{ ...base, value }],
+    flows: paid === null ? [] : [{ ...base, kind: paid < 0 ? 'retrait' : 'versement', amount: Math.abs(paid) }],
+    summary: `${name} : ${eur(value ?? paid)}`,
+  };
+}
+
 export function askValue(placements) {
   const list = placements.map((p) => [p.id, `${p.organisme} · ${p.name}`]);
   return open(`<h2>Saisir une valeur</h2>
@@ -149,21 +163,11 @@ export function askValue(placements) {
     ${field('Valeur (€)', '<input type="text" id="value" inputmode="decimal">')}
     ${field('Versé à cette date (€, facultatif)', '<input type="text" id="paid" inputmode="decimal">')}`, () => {
     const get = (id) => dialog().querySelector(`#${id}`).value.trim();
-    const existing = placements.find((p) => p.id === get('id'));
-    const organisme = existing?.organisme ?? get('organisme');
-    const name = existing?.name ?? (get('name') || organisme);
-    const date = get('date');
-    const value = parseNumber(get('value'));
-    const paid = parseNumber(get('paid'));
-    if (!organisme) return 'Indiquez l’organisme.';
-    if (!date) return 'Indiquez la date.';
-    if (value === null && paid === null) return 'Indiquez une valeur ou un versement.';
-    const base = { id: `${organisme}|${name}`, organisme, name, date };
-    return {
-      category: existing?.category ?? get('category'),
-      values: value === null ? [] : [{ ...base, value }],
-      flows: paid === null ? [] : [{ ...base, kind: paid < 0 ? 'retrait' : 'versement', amount: Math.abs(paid) }],
-      summary: `${name} : ${value === null ? eur(paid) : eur(value)}`,
-    };
+    const organisme = get('organisme');
+    const { organisme: owner, name, category } = placements.find((p) => p.id === get('id'))
+      ?? { organisme, name: get('name') || organisme, category: get('category') };
+    return manualEntry({
+      organisme: owner, name, category, date: get('date'), value: parseNumber(get('value')), paid: parseNumber(get('paid')),
+    });
   });
 }

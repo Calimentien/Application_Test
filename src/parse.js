@@ -38,26 +38,26 @@ export function parseCsv(text) {
   return rows;
 }
 
+/** « 1.234,56 », « 1,234.56 », « 1 234 » : enlève les milliers et met un point décimal. */
+function withDecimalPoint(s) {
+  const [comma, dot] = [s.lastIndexOf(','), s.lastIndexOf('.')];
+  // Les deux présents : le dernier est la décimale. Un seul, répété : ce sont des milliers.
+  if (comma >= 0 && dot >= 0) return s.replaceAll(comma > dot ? '.' : ',', '').replace(',', '.');
+  if (s.indexOf(',') !== comma) return s.replaceAll(',', '');
+  if (s.indexOf('.') !== dot) return s.replaceAll('.', '');
+  return s.replace(',', '.');
+}
+
+/** Un montant négatif s'écrit -12, 12- ou (12). */
 export function parseNumber(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value !== 'string') return null;
-  let s = value.replace(/[\s\u00a0\u202f'€$£]|EUR/gi, '');
-  let sign = 1;
-  if (/^\(.*\)$/.test(s)) { sign = -1; s = s.slice(1, -1); }
-  if (s.endsWith('-')) { sign = -1; s = s.slice(0, -1); }
-  if (!/^[+-]?[\d.,]+$/.test(s) || !/\d/.test(s)) return null;
-  const comma = s.lastIndexOf(',');
-  const dot = s.lastIndexOf('.');
-  if (comma >= 0 && dot >= 0) {
-    const thousands = comma > dot ? '.' : ',';
-    s = s.split(thousands).join('').replace(',', '.');
-  } else if (comma >= 0) {
-    s = s.indexOf(',') === comma ? s.replace(',', '.') : s.split(',').join('');
-  } else if (dot >= 0 && s.indexOf('.') !== dot) {
-    s = s.split('.').join('');
-  }
-  const n = Number(s);
-  return Number.isFinite(n) ? sign * n : null;
+  const compact = value.replace(/[\s\u00a0\u202f'€$£]|EUR/gi, '');
+  const digits = compact.replace(/^\((.*)\)$/, '$1').replace(/-$/, '');
+  if (!/^[+-]?[\d.,]+$/.test(digits) || !/\d/.test(digits)) return null;
+  const n = Number(withDecimalPoint(digits));
+  if (!Number.isFinite(n)) return null;
+  return digits === compact ? n : -n;
 }
 
 function iso(y, m, d) {

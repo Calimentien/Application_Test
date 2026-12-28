@@ -8,8 +8,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app.js';
 import { setPassword } from '../server/auth.js';
 import { demoData } from '../src/demo.js';
-import { emptyState, isValidState, merge } from '../src/store.js';
-import { lastDataList } from '../src/views.js';
+import { emptyState, merge } from '../src/store.js';
+import { isValidState } from '../src/validate.js';
+import { lastDataList } from '../src/alerts.js';
 
 const password = 'mot-de-passe-de-securite';
 let dir;
@@ -36,7 +37,7 @@ afterAll(async () => { server.close(); vi.restoreAllMocks(); await rm(dir, { rec
 describe('A01 contrôle d’accès', () => {
   it('sans connexion, aucune page ni donnée', async () => {
     for (const [method, path] of [['GET', '/'], ['GET', '/admin'], ['GET', '/activites'], ['GET', '/compte'], ['GET', '/api/me'], ['GET', '/api/state'],
-      ['PUT', '/api/state'], ['POST', '/api/files?organisme=A&name=x'], ['GET', '/version.txt'], ['POST', '/deconnexion']]) {
+      ['PUT', '/api/state'], ['POST', '/api/files?organisme=A&name=x'], ['GET', '/version.txt'], ['GET', '/assets/index.js'], ['POST', '/deconnexion']]) {
       const res = await fetch(url + path, { method, redirect: 'manual', headers: { 'X-App': 'placements' } });
       expect([303, 401], `${method} ${path}`).toContain(res.status);
     }

@@ -83,7 +83,7 @@ function createJournal(root) {
     // Un journal impossible à écrire ne doit pas empêcher de se connecter.
     queue = queue.then(async () => {
       const entries = [...(await readJournal(root)), { at, event, ...details }].slice(-JOURNAL_MAX);
-      await writeJson(join(root, 'journal.json'), entries, { indent: 0 });
+      await writeJson(join(root, 'journal.json'), entries);
     }).catch((error) => console.error(`[securite] journal non enregistré : ${error.message}`));
     return queue;
   };
