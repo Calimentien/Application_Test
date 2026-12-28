@@ -63,6 +63,13 @@ export function loanSummary({ schedule }, today) {
   };
 }
 
+/** Taux annuel déduit de l'échéancier (échéances mensuelles) : la médiane ignore une première ou dernière échéance atypique. */
+export function loanRate({ schedule }) {
+  const rates = schedule.map(([, , capital, interest, , remaining]) => (interest * 12) / (capital + remaining))
+    .filter(Number.isFinite).sort((a, b) => a - b);
+  return rates.length ? rates[Math.floor(rates.length / 2)] : null;
+}
+
 /** Courbes du prêt : après chaque échéance, le capital et les intérêts restant à payer ; le capital remboursé ce mois-là. */
 export function loanCurves({ schedule }) {
   let interest = total(schedule, 3);

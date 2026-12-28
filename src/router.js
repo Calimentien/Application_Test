@@ -3,8 +3,8 @@ export const PAGES = {
   accueil: 'Accueil',
   synthese: 'Synthèse',
   comparaison: 'Comparaison',
-  placements: 'Placements',
-  prets: 'Prêts',
+  placements: 'Liste placements',
+  prets: 'Liste prêts',
   import: 'Importer',
   donnees: 'Exporter / Restaurer',
 };

@@ -4,6 +4,7 @@ import { analyseAll, days, totalSeries, totals } from './perf.js';
 import { barChart, hideTip, lineChart, showTip } from './charts.js';
 import { day, esc, eur, pct } from './format.js';
 import { bindFolds, isOpen } from './fold.js';
+import { loanComparison, loanCurveChart, loanSynthesis } from './loanviews.js';
 import { drawMonthly, monthlySection, synthesis } from './synthese.js';
 
 const MAX_LINES = 6;
@@ -218,10 +219,14 @@ export function renderView(root, state, route, actions, readOnly = false) {
   const view = settingsOf(compared ? `type:${compared.type}` : route.name ?? '', own.filter((r) => r.value !== null));
   const empty = '<div class="card empty"><p>Aucun placement ici pour le moment.</p></div>';
 
+  // Synthèse et comparaison ont une partie « Placements » et une partie « Prêts ».
+  const parts = (placements, loans) => `<h2 class="section">Placements</h2>${placements}<h2 class="section">Prêts</h2>${loans}`;
+
   if (route.page === 'accueil') root.innerHTML = home(state, results, { readOnly });
-  else if (!own.length) root.innerHTML = empty;
-  else if (route.page === 'synthese') root.innerHTML = synthesis(own);
-  else if (route.page === 'comparaison') root.innerHTML = compared.select + comparison(own, view) + history() + allocation(own);
+  else if (route.page === 'synthese') root.innerHTML = parts(own.length ? synthesis(own) : empty, loanSynthesis(state));
+  else if (route.page === 'comparaison') {
+    root.innerHTML = parts(own.length ? compared.select + comparison(own, view) + history() + allocation(own) : empty, loanComparison(state));
+  } else if (!own.length) root.innerHTML = empty;
   else if (route.page === 'placements') root.innerHTML = list(state, own);
   else {
     const dated = lastData(state, route.name);
@@ -233,6 +238,7 @@ export function renderView(root, state, route, actions, readOnly = false) {
   const typeSelect = root.querySelector('#compared-type');
   if (typeSelect) typeSelect.onchange = () => { comparedType = typeSelect.value; rerender(); };
   drawMonthly(root, own);
+  loanCurveChart(root, state);
 
   const total = root.querySelector('#total-chart');
   if (total) {

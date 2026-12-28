@@ -1,8 +1,8 @@
 // Page « Prêts ».
-import { lineChart } from './charts.js';
+import { barChart, lineChart } from './charts.js';
 import { isOpen } from './fold.js';
 import { day, esc, eur } from './format.js';
-import { byYear, loanCurves, loanSummary } from './loans.js';
+import { byYear, loanCurves, loanRate, loanSummary } from './loans.js';
 
 const euros = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 const tile = ([text, value, note = '']) => `<div class="card"><div class="muted">${text}</div><div class="tile-value">${value}</div>${note ? `<div class="muted">${note}</div>` : ''}</div>`;
@@ -39,7 +39,55 @@ function section(loan, index, today, readOnly) {
     ${readOnly ? '' : `<p><button class="danger" data-remove-loan="${esc(loan.name)}">Supprimer ce prêt</button></p>`}`;
 }
 
-/** Un prêt choisi dans le menu (« name »), ou tous. */
+const todayIso = () => new Date().toLocaleDateString('sv-SE');
+const loansOf = (state) => Object.values(state.loans ?? {});
+const summaries = (state) => loansOf(state).map((loan) => ({ loan, ...loanSummary(loan, todayIso()) })).sort((a, b) => b.remaining - a.remaining);
+const share = (part, whole) => `${Math.round((part / (whole || 1)) * 100)} %`;
+const NONE = '<div class="card empty"><p>Aucun prêt pour le moment.</p></div>';
+
+const COLUMNS = ['Emprunté', 'Restant dû', 'Remboursé', 'Mensualité', 'Intérêts à payer', 'Fin'];
+function loanTable(list) {
+  const line = (name, s) => `<tr><td>${name}</td>${[euros(s.borrowed), euros(s.remaining), share(s.repaid, s.borrowed),
+    s.payment ? euros(s.payment) : '—', euros(s.interestDue), day(s.end)].map((v, i) => `<td data-label="${COLUMNS[i]}">${v}</td>`).join('')}</tr>`;
+  const sum = (key) => list.reduce((t, s) => t + s[key], 0);
+  const rows = list.map((s) => ({ ...s, payment: s.next?.[1] ?? 0 }));
+  const total = { borrowed: sum('borrowed'), remaining: sum('remaining'), repaid: sum('repaid'), interestDue: sum('interestDue'),
+    payment: rows.reduce((t, s) => t + s.payment, 0), end: list.reduce((m, s) => (s.end > m ? s.end : m), '') };
+  return `<div class="table-wrap"><table class="cards"><thead><tr>${['Prêt', ...COLUMNS].map((c) => `<th>${c}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((s) => line(`<a href="#/prets/${encodeURIComponent(s.loan.name)}">${esc(s.loan.name)}</a>`, s)).join('')}
+    ${rows.length > 1 ? line('<strong>Total</strong>', total) : ''}</tbody></table></div>`;
+}
+
+/** Partie « Prêts » de la synthèse. */
+export function loanSynthesis(state) {
+  const list = summaries(state);
+  return list.length ? `<section class="card"><h2>Situation des prêts au ${day(todayIso())}</h2>${loanTable(list)}</section>` : NONE;
+}
+
+/** Partie « Prêts » de la comparaison : loanCurveChart() trace ensuite les courbes. */
+export function loanComparison(state) {
+  const list = summaries(state);
+  if (!list.length) return NONE;
+  const bars = (title, note, value, text) => `<section class="card"><h2>${title}</h2>${note ? `<p class="muted">${note}</p>` : ''}${barChart(list
+    .map((s) => ({ s, v: value(s) })).filter((r) => r.v !== null).sort((a, b) => b.v - a.v)
+    .map(({ s, v }) => ({ label: s.loan.name, value: v, text: text(v, s), color: 'var(--s1)', tip: `${s.loan.name}\n${text(v, s)}` })))}</section>`;
+  return `${bars('Avancement du remboursement', 'Part du capital remboursé à ce jour.', (s) => s.repaid / (s.borrowed || 1), (v) => `${Math.round(v * 100)} %`)}
+    ${bars('Taux annuel estimé', 'Déduit des intérêts de l’échéancier, assurance non comprise.', (s) => loanRate(s.loan), (v) => `${(v * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`)}
+    ${bars('Coût total du crédit', 'Intérêts et assurance, payés et à payer.', (s) => s.interestPaid + s.interestDue + s.insurancePaid + s.insuranceDue, (v) => eur(v))}
+    <section class="card"><h2>Évolution du capital restant dû</h2>
+      <div class="legend">${list.slice(0, 6).map((s, i) => `<label><span class="swatch" style="background:var(--s${i + 1})"></span>${esc(s.loan.name)}</label>`).join('')}</div>
+      <div id="loans-chart"></div></section>`;
+}
+
+export function loanCurveChart(root, state) {
+  const container = root.querySelector('#loans-chart');
+  if (!container) return;
+  lineChart(container, summaries(state).slice(0, 6).map((s, i) => ({
+    name: s.loan.name, color: `var(--s${i + 1})`, points: s.loan.schedule.map((r) => ({ date: r[0], y: r[5] })),
+  })), eur, { today: todayIso() });
+}
+
+/** Le détail du prêt choisi (« name »), sinon la liste de tous les prêts. */
 export function renderLoans(root, state, name, actions, readOnly) {
   const loans = Object.values(state.loans ?? {}).filter((l) => !name || l.name === name);
   if (!loans.length) {
@@ -47,7 +95,11 @@ export function renderLoans(root, state, name, actions, readOnly) {
       ${readOnly ? '' : '<p class="muted">Importez un tableau d’amortissement (Excel ou CSV) avec le bouton « + Importer » : colonnes date, capital, intérêts et capital restant dû.</p>'}</div>`;
     return;
   }
-  const today = new Date().toLocaleDateString('sv-SE');
+  if (!name) {
+    root.innerHTML = `<section class="card">${loanTable(summaries(state))}<p class="muted">Ouvrez un prêt pour voir son détail ou le supprimer.</p></section>`;
+    return;
+  }
+  const today = todayIso();
   root.innerHTML = `<p class="muted">Vos crédits sont suivis à part : ils n’entrent ni dans la valeur ni dans le rendement de vos placements.</p>
     ${loans.map((loan, i) => section(loan, i, today, readOnly)).join('')}`;
   loans.forEach((loan, i) => {

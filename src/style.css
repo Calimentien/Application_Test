@@ -51,7 +51,9 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 /* La colonne des noms passe à la ligne pour que le tableau tienne dans la page. */
 .cards td:first-child { white-space: normal; min-width: 150px; }
 @media (max-width: 600px) { td:first-child { white-space: normal; min-width: 130px; } }
-@media (max-width: 950px) {
+/* Selon la place du tableau, pas celle de la fenêtre : le menu en prend une partie. */
+.table-wrap { container-type: inline-size; }
+@container (max-width: 820px) {
   .cards thead { display: none; }
   .cards, .cards tbody, .cards tr, .cards td { display: block; }
   .cards tr { padding: 8px 0; border-bottom: 1px solid var(--grid); }
@@ -89,3 +91,6 @@ button.toggle::before { content: '▸'; display: inline-block; width: 1.1em; }
 button.toggle[aria-expanded=true]::before { content: '▾'; }
 tr[hidden] { display: none !important; } /* les cartes sur téléphone imposent sinon « display: block » */
 .loan-progress { width: 100%; height: 12px; accent-color: var(--s1); }
+#part-choice { max-width: 100%; min-width: 0; }
+/* En-têtes sur deux lignes plutôt qu’un tableau coupé sur les écrans moyens. */
+.cards th { white-space: normal; vertical-align: bottom; }

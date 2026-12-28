@@ -13,7 +13,7 @@ import { demoData } from '../src/demo.js';
 import { emptyState, merge, setLoan } from '../src/store.js';
 import { readPeerBerry, readSwaper } from '../src/releve.js';
 
-const WIDTHS = [1280, 900, 390, 320];
+const WIDTHS = [1280, 1100, 960, 900, 390, 320];
 const PAGES = ['/#/accueil', '/#/synthese', '/#/comparaison', '/#/placements', '/#/prets', '/#/prets/Pr%C3%AAt%20d%E2%80%99exemple', '/#/organisme/Exemple%20Vie',
   '/#/organisme/Bienpr%C3%AAter', '/#/organisme/Swaper', '/#/organisme/PeerBerry',
   '/#/import', '/#/donnees', '/admin', '/compte'];
@@ -43,7 +43,7 @@ function fakeState() {
   for (const [id, category] of Object.entries(demo.categories)) state.placements[id].category = category;
   // Prêt inventé, assez long pour remplir la page.
   const schedule = Array.from({ length: 240 }, (_, i) => [new Date(Date.UTC(2020, i, 5)).toISOString().slice(0, 10), 1070, 1000, 50, 20, 240000 - 1000 * (i + 1)]);
-  return setLoan(state, 'Prêt d’exemple', schedule);
+  return setLoan(setLoan(state, 'Prêt d’exemple', schedule), 'Second prêt au nom assez long', schedule.slice(0, 120));
 }
 
 /** Exécuté dans la page. Renvoie la liste des défauts visibles. */

@@ -52,13 +52,13 @@ const actions = {
 
 function sidebar(route) {
   const item = (href, text, current) => `<a href="${href}" ${current ? 'aria-current="page"' : ''}>${esc(text)}</a>`;
-  const page = (id) => item(`#/${id}`, PAGES[id], route.page === id);
+  const page = (id) => item(`#/${id}`, PAGES[id], route.page === id && !route.name);
   const organismes = organismesOf(state).map((o) => item(orgLink(o), o, route.page === 'organisme' && route.name === o)).join('');
   const fold = (key, title, content) => `<details data-fold="${key}" ${isOpen(key, true) ? 'open' : ''}><summary class="group">${title}</summary>${content}</details>`;
   const loans = Object.keys(state.loans ?? {}).map((n) => item(`#/prets/${encodeURIComponent(n)}`, n, route.page === 'prets' && route.name === n)).join('');
   const none = '<span class="muted">&nbsp;&nbsp;Aucun</span>';
   $('sidebar').innerHTML = `${page('accueil')}
-    ${fold('menu-global', 'Global', ['synthese', 'comparaison', 'placements'].map(page).join(''))}
+    ${fold('menu-global', 'Global', ['synthese', 'comparaison', 'placements', 'prets'].map(page).join(''))}
     ${fold('menu-organismes', 'Placements', organismes || none)}
     ${fold('menu-prets', 'Prêts', loans || none)}
     ${readOnly ? '' : fold('menu-gestion', 'Gestion des données', page('import') + page('donnees'))}

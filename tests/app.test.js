@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeText, parseCsv, parseDate, parseNumber } from '../src/parse.js';
 import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/import.js';
 import { emptyState, extract, isValidState, merge, removeLoan, restorePart, setLoan } from '../src/store.js';
-import { byYear, isSchedule, loanCurves, loanSummary, readSchedule } from '../src/loans.js';
+import { byYear, isSchedule, loanCurves, loanRate, loanSummary, readSchedule } from '../src/loans.js';
 import { isBienPreter, readBienPreter } from '../src/bienpreter.js';
 import { isPeerBerry, isSwaper, readPeerBerry, readSwaper } from '../src/releve.js';
 import { lastDataOf } from '../src/views.js';
@@ -268,6 +268,9 @@ describe('prêt', () => {
   it('suit les intérêts restant dus et le capital de chaque mois', () => {
     expect(loanCurves(loan).map((c) => [c.remaining, c.interestDue, c.capital]))
       .toEqual([[2000, 10, 1000], [1000, 3, 1000], [0, 0, 1000]]);
+  });
+  it('déduit le taux annuel des intérêts', () => {
+    expect(loanRate(loan)).toBeCloseTo(0.04, 6); // médiane de 4 %, 4,2 % et 3,6 %
   });
   it('remplace un prêt de même nom, sans toucher aux placements', () => {
     const once = setLoan(emptyState(), 'Prêt', loan.schedule);
