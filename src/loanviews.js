@@ -1,4 +1,5 @@
 // Page « Prêts ».
+import { bulb } from './alerts.js';
 import { byBank } from './banks.js';
 import { barChart, lineChart } from './charts.js';
 import { bindFolds, isOpen } from './fold.js';
@@ -97,10 +98,10 @@ function loanTable(list, { grouped = false } = {}) {
     const key = `banque:${bank}`;
     const open = isOpen(key, true);
     return [{ attrs: 'class="type"', ...line(`<button class="toggle" data-fold="${esc(key)}" aria-expanded="${open}">${esc(bank)} (${own.length})</button>`, totalOf(own)) },
-      ...own.map((s) => ({ attrs: `class="in-bank" data-group="${esc(key)}" ${open ? '' : 'hidden'}`, ...line(loanLink(s), s) }))];
+      ...own.map((s) => ({ attrs: `class="in-bank" data-group="${esc(key)}" ${open ? '' : 'hidden'}`, lead: bulb(false), ...line(loanLink(s), s) }))];
   }) : rows.map((s) => line(`${loanLink(s)}${under(s)}`, s));
   if (rows.length > 1) lines.push(totalLine(line, totalOf(rows)));
-  return cardTable(['Prêt', 'Emprunté', 'Restant dû', 'Remboursé', 'Mensualité', insurance.title, 'Intérêts à payer', 'Fin'], lines);
+  return cardTable(['Prêt', 'Emprunté', 'Restant dû', 'Remboursé', 'Mensualité', insurance.title, 'Intérêts à payer', 'Fin'], lines, { lead: grouped && 'État' });
 }
 
 /** Page d'une banque : ses totaux, puis un prêt par ligne. */
@@ -143,6 +144,7 @@ function renderList(root, state) {
       <select id="p-loan" aria-label="Tous les prêts"><option value="">Tous les prêts</option>
         ${loans.map((l) => `<option value="${esc(l.name)}" ${l.name === filters.loan ? 'selected' : ''}>${esc(l.name)}${l.organisme ? ` (${esc(l.organisme)})` : ''}</option>`).join('')}</select></div>
     <div id="loan-rows">${table()}</div>
+    <p class="muted">${bulb(false)} à jour : un prêt suit son échéancier, il n’a pas de données à renouveler.</p>
     <p class="muted">Cliquez sur une banque pour replier ses prêts. Ouvrez un prêt pour voir son détail, indiquer son organisme ou le supprimer.</p></section>`;
   for (const key of ['text', 'loan']) {
     const control = root.querySelector(`#p-${key}`);

@@ -259,6 +259,8 @@ describe('usages', () => {
     await show(page, '/#/prets');
     const loan = page.locator('#loan-rows tr.in-bank', { hasText: 'Second prêt' });
     const bank = page.locator('#loan-rows button.toggle', { hasText: 'Banque non précisée' });
+    expect(await loan.locator('.bulb.pos').count()).toBe(1);
+    expect(await page.locator('#loan-rows .bulb.neg').count()).toBe(0);
     await bank.click();
     await expect.poll(() => loan.isVisible()).toBe(false);
     await page.fill('#p-text', 'Second');

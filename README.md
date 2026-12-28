@@ -52,6 +52,7 @@ Réimporter sous le même nom remplace l’échéancier.
 Les prêts sont rangés par banque (l’« organisme prêteur » indiqué sur la page du prêt) : une entrée
 par banque dans le menu « Prêts », avec ses totaux, et un regroupement repliable dans « Liste prêts ».
 Chaque prêt garde son propre échéancier.
+Dans « Liste prêts », l’ampoule de chaque prêt est toujours verte : il n’a pas de données à renouveler.
 
 ## Exporter / Restaurer
 
