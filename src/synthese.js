@@ -3,7 +3,7 @@ import { barChart, lineChart } from './charts.js';
 import { isOpen } from './fold.js';
 import { esc, eur, pct } from './format.js';
 import { CATEGORIES } from './import.js';
-import { averageReturn, monthlyReturns, totals } from './perf.js';
+import { averageReturn, monthlyReturns, periodReturn, totals } from './perf.js';
 
 const MAX_LINES = 6;
 const sign = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
@@ -58,7 +58,7 @@ export function synthesis(results) {
     .sort((a, b) => b.total.value - a.total.value);
   const all = totals(results);
   const cells = (own, total) => [[eur(total.value)], [`${Math.round((total.value / (all.value || 1)) * 100)} %`],
-    [eur(total.gain), sign(total.gain)], rateCell(total.rate), rateCell(averageReturn(monthlyReturns(own)))];
+    [eur(total.gain), sign(total.gain)], rateCell(total.rate), rateCell(periodReturn(monthlyReturns(own), 6)), rateCell(averageReturn(monthlyReturns(own)))];
   // Une ligne par type, qui replie ou déplie le détail de ses organismes.
   const rows = types.flatMap(({ type, own, total }) => {
     const key = `type:${type}`;
@@ -76,8 +76,9 @@ export function synthesis(results) {
   });
   const rated = types.filter((t) => t.total.rate !== null).sort((a, b) => b.total.rate - a.total.rate);
   return `<section class="card"><h2>Performance par type</h2>
-      ${table(['Type / organisme', 'Valeur', 'Part', 'Gain', 'Rendement / an', 'Moyenne par mois'], rows)}</section>
-    <section class="card"><h2>Rendement annualisé par type</h2>
+      ${table(['Type / organisme', 'Valeur', 'Part', 'Gain', 'Rendement / an (TRI)', 'Sur 6 mois', 'Moyenne par mois'], rows)}
+      <p class="muted">« Sur 6 mois » : rendement cumulé, non annualisé, des six derniers mois complets, hors effet des versements et retraits.</p></section>
+    <section class="card"><h2>Rendement annualisé (TRI) par type</h2>
       ${rated.length ? barChart(rated.map(({ type, total }) => ({
         label: type, value: total.rate, text: pct(total.rate), color: total.rate >= 0 ? 'var(--s1)' : 'var(--s8)', tip: `${type}\n${pct(total.rate)} par an`,
       }))) : '<p class="muted">Pas encore assez d’historique.</p>'}</section>

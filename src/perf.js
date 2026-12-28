@@ -196,3 +196,9 @@ export function averageReturn(months, count) {
   if (!full.length) return null;
   return full.reduce((product, m) => product * (1 + m.rate), 1) ** (1 / full.length) - 1;
 }
+
+/** Rendement cumulé (non annualisé) des `count` derniers mois complets ; null s'il n'y en a pas assez. */
+export function periodReturn(months, count) {
+  const full = months.filter((m) => !m.partial).slice(-count);
+  return full.length < count ? null : full.reduce((product, m) => product * (1 + m.rate), 1) - 1;
+}

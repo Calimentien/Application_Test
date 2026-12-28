@@ -7,7 +7,7 @@ import { isSwaper, readSwaper } from '../src/swaper.js';
 import { lastDataOf } from '../src/views.js';
 import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
-import { analyse, averageReturn, monthlyReturns, totals, xirr } from '../src/perf.js';
+import { analyse, averageReturn, monthlyReturns, periodReturn, totals, xirr } from '../src/perf.js';
 
 const rows = parseCsv('Export du compte\n\nDate;Libellé;Type;Montant;Solde\n01/01/2025;Prêts;Dépôt;1 000,00 €;1 000,00\n01/01/2026;Prêts;Intérêts;"85,00";1 100,00\n');
 const profile = {
@@ -218,5 +218,13 @@ describe('rendement mensuel', () => {
     expect(january.rate).toBeGreaterThan(0.007);
     expect(january.rate).toBeLessThan(0.008);
     expect(february.rate).toBeLessThan(january.rate);
+  });
+});
+
+describe('rendement sur une période', () => {
+  it('cumule les derniers mois complets, et exige qu’il y en ait assez', () => {
+    const months = [...Array(7)].map((_, i) => ({ rate: i ? 0.01 : 0.5, partial: false })).concat({ rate: 0.9, partial: true });
+    expect(periodReturn(months, 6)).toBeCloseTo(1.01 ** 6 - 1, 10);
+    expect(periodReturn(months.slice(0, 5), 6)).toBeNull();
   });
 });
