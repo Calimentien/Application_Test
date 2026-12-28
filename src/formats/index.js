@@ -11,13 +11,14 @@ const boursoTaxes = (name) => {
   if (name === 'PER') return 'brut';
   return /livret a\b|livret jeune|\bldds?\b|\blep\b/i.test(name) ? 'net' : '';
 };
-const PER = { organisme: 'BoursoBank', category: 'Assurance-vie / PER', taxes: boursoTaxes, pair: 'PER' };
+const PER = { organisme: 'BoursoBank', category: 'Assurance-vie / PER', taxes: boursoTaxes, pair: 'PER', excelOnly: true };
 
 /**
  * taxes : « net » si les impôts sont déjà déduits dans le fichier, « brut » sinon.
  * taxes peut dépendre du nom du compte : « » laisse l’utilisateur le préciser.
  * pair : les formats d’un même « pair » s’importent ensemble ; part nomme le fichier attendu.
  * name : nom du compte quand un organisme peut en avoir plusieurs.
+ * excelOnly : un CSV de ce format est refusé.
  * needsDate : vrai quand la date ne peut pas être lue ; elle est alors demandée et passée à read.
  * workbook : le format se lit sur tout le classeur et non sur une seule feuille.
  */
@@ -29,7 +30,7 @@ export const FORMATS = [
   { organisme: 'La Première Brique', category: 'Crowdfunding', taxes: 'brut', workbook: true, matches: isPremiereBrique, read: readPremiereBrique },
   { organisme: 'BoursoBank', category: 'Livrets', taxes: boursoTaxes, name: livretName, matches: isLivret, read: readLivret },
   { ...PER, part: 'le fichier des opérations (Excel)', matches: isPerOperations, read: readPerOperations },
-  { ...PER, part: 'l’export des positions (CSV)', matches: isPerPositions, read: readPerPositions, needsDate: (file) => !dateInName(file) },
+  { ...PER, part: 'l’export des positions (Excel)', matches: isPerPositions, read: readPerPositions, needsDate: (file) => !dateInName(file) },
 ];
 
 export const formatOf = (organisme) => FORMATS.find((f) => f.organisme === organisme);

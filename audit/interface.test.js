@@ -11,6 +11,7 @@ import { createStorage } from '../server/storage.js';
 import { readBienPreter } from '../src/formats/bienpreter.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
 import { readLivret } from '../src/formats/livret.js';
+import { workbook } from './xlsx.js';
 import { demoData } from '../src/demo.js';
 import { emptyState, merge, setLoan } from '../src/store.js';
 import { readPeerBerry, readSwaper } from '../src/formats/releve.js';
@@ -313,9 +314,19 @@ describe('usages', () => {
     const { page, errors } = await open('light');
     await signIn(page);
     await show(page, '/#/import');
-    const csv = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
-    const operations = csv('operations.csv', 'Date;Nature;Compartiment;Statut;Montant\n2025-01-10;Versement;C1;Validé;100\n');
-    const positions = csv('per-01-03-2025.csv', 'valeur;quantité;Prix revient;Cours;+/- latentes;Montant\nFonds;1;1;1;0;110\n');
+    const file = (name, rows) => ({ name, mimeType: 'application/octet-stream', buffer: workbook(rows) });
+    const operationRows = [['Date', 'Nature', 'Compartiment', 'Statut', 'Montant'], ['2025-01-10', 'Versement', 'C1', 'Validé', '100']];
+    const positionRows = [['valeur', 'quantité', 'Prix revient', 'Cours', '+/- latentes', 'Montant'], ['Fonds', '1', '1', '1', '0', '110']];
+    const operations = file('operations.xlsx', operationRows);
+    const positions = file('per-01-03-2025.xlsx', positionRows);
+    // Un CSV est refusé, qu'il arrive en premier ou avec l'autre fichier.
+    const asCsv = { name: 'per-01-03-2025.csv', mimeType: 'text/csv', buffer: Buffer.from(positionRows.map((r) => r.join(';')).join('\n')) };
+    for (const files of [asCsv, [operations, asCsv]]) {
+      await show(page, '/#/accueil');
+      await show(page, '/#/import');
+      await page.setInputFiles('#file', files);
+      await expect.poll(() => page.locator('#notice').innerText()).toContain('uniquement avec des fichiers Excel');
+    }
     await page.setInputFiles('#file', positions);
     await page.locator('#dialog[open] #second').waitFor();
     expect(await page.locator('#dialog').innerText()).toContain(`Premier fichier déjà reçu : ${positions.name}`);
@@ -332,7 +343,7 @@ describe('usages', () => {
     await expect.poll(() => page.locator('#notice').innerText()).toContain('0 donnée(s)');
     expect(await page.locator('#dialog[open]').count()).toBe(0);
     // Un fichier renommé ne donne plus la date : elle est demandée.
-    await page.setInputFiles('#file', [operations, csv('positions.csv', positions.buffer.toString())]);
+    await page.setInputFiles('#file', [operations, file('positions.xlsx', positionRows)]);
     await page.fill('#dialog[open] #day', '2025-04-01');
     await page.click('#ok');
     await expect.poll(() => page.locator('#notice').innerText()).toContain('1 donnée(s)');

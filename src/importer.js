@@ -29,6 +29,12 @@ function recognised({ organisme, category, read, name }, rows, state, file) {
   return { result: read(rows, known, file), organisme, category };
 }
 
+function requireExcel(format, file) {
+  if (format.excelOnly && !/\.xlsx$/i.test(file.name)) {
+    throw new Error(`import refusé : le ${format.pair} s’importe uniquement avec des fichiers Excel (.xlsx), pas avec « ${file.name} ».`);
+  }
+}
+
 /** Un format en deux fichiers : le second est pris parmi ceux déposés, sinon demandé. Sans lui, rien n’est importé. */
 async function pairedImport(format, rows, file, batch) {
   const other = FORMATS.find((f) => f.pair === format.pair && f !== format);
@@ -42,9 +48,11 @@ async function pairedImport(format, rows, file, batch) {
     [second] = batch.splice(batch.indexOf(candidate), 1);
     break;
   }
+  if (second) requireExcel(other, second);
   if (!second) {
-    second = await askFile(file.name, `C’est ${format.part}. Le ${format.pair} s’importe en deux fichiers : ajoutez maintenant ${other.part}.`);
+    second = await askFile(file.name, `C’est ${format.part}. Le ${format.pair} s’importe en deux fichiers : ajoutez maintenant ${other.part}.`, other.excelOnly ? '.xlsx' : undefined);
     if (!second) throw new Error(`import refusé : le ${format.pair} demande aussi ${other.part}.`);
+    requireExcel(other, second);
     secondRows = await rowsOf(second);
     if (!secondRows) throw new Error(`import refusé : « ${second.name} » n’est pas ${other.part} du ${format.pair}.`);
   }
@@ -75,7 +83,10 @@ export async function readImport(file, state, batch = []) {
   }
   // Format reconnu d'office : aucune question à poser.
   const format = FORMATS.find((f) => !f.workbook && f.matches(rows));
-  if (format?.pair) return pairedImport(format, rows, file, batch);
+  if (format?.pair) {
+    requireExcel(format, file);
+    return pairedImport(format, rows, file, batch);
+  }
   if (format) return recognised(format, rows, state, file.name);
   const refused = refusal(rows);
   if (refused) throw new Error(refused);
