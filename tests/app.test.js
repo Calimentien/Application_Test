@@ -130,7 +130,7 @@ describe('prêts par banque', () => {
 describe('placements par organisme', () => {
   it('compte les placements de chaque organisme', () => {
     const placements = { a: { organisme: 'Zeta' }, b: { organisme: 'Alpha' }, c: { organisme: 'Zeta' } };
-    expect(organismeCounts(placements)).toEqual([['Alpha', 1], ['Zeta', 2]]);
+    expect(organismeCounts(placements)).toEqual([['Alpha', 1, 'Alpha'], ['Zeta', 2, 'Zeta']]);
   });
 });
 
@@ -138,7 +138,7 @@ describe('notifications', () => {
   const state = (date) => ({ placements: { a: { organisme: 'Exemple' } }, values: [{ id: 'a', date, value: 1 }], flows: [] });
   it('signale une dernière donnée de plus de trois mois, pas avant', () => {
     expect(staleData(state('2026-12-23'), '2027-03-23')).toEqual([]);
-    expect(staleData(state('2026-12-23'), '2027-03-24')).toEqual([{ organisme: 'Exemple', type: 'Autre', date: '2026-12-23', months: 3 }]);
+    expect(staleData(state('2026-12-23'), '2027-03-24')).toEqual([{ organisme: 'Exemple', title: 'Exemple', type: 'Autre', date: '2026-12-23', months: 3 }]);
   });
   it('compte en mois même en fin de mois', () => {
     expect(staleData(state('2026-11-30'), '2027-02-28')).toEqual([]);
@@ -551,7 +551,7 @@ describe('banque d’un placement', () => {
   const moved = updatePlacement(state, 'BoursoBank|PER', { banque: 'BNP Paribas' });
 
   it('le placement est rangé sous sa banque, sans changer d’identité', () => {
-    expect(organismeCounts(moved.placements)).toEqual([['BNP Paribas', 1], ['BoursoBank', 1]]);
+    expect(organismeCounts(moved.placements)).toEqual([['BNP Paribas', 1, 'BNP Paribas'], ['BoursoBank', 1, 'BoursoBank']]);
     expect(holderOf(moved.placements['BoursoBank|PER'])).toBe('BNP Paribas');
     expect(isValidState(moved)).toBe(true);
     expect(isValidState(updatePlacement(state, 'BoursoBank|PER', { banque: 3 }))).toBe(false);
@@ -601,6 +601,13 @@ describe('renommage', () => {
       expect(Object.keys(loans)).toEqual(['credit', 'auto']);
       expect(loans.credit).toMatchObject({ libelle: 'Maison', organisme: 'Banque' });
     }
+  });
+
+  it('un compte au nom de son organisme, renommé, renomme aussi ce qui s’affiche', () => {
+    const solo = { values: [{ id: 'P|P', organisme: 'P', name: 'P', date: '2026-01-01', value: 1 }], flows: [] };
+    const next = renameItem(merge(renamed, solo, 'Crowdlending').state, 'placement', 'P|P', 'Mes prêts participatifs');
+    expect(organismeCounts(next.placements)).toEqual([['B', 2, 'B'], ['P', 1, 'Mes prêts participatifs']]);
+    expect(nameTaken(next, 'placement', 'P|P', 'b')).toBe(true);
   });
 
   it('refuse un nom déjà utilisé', () => {

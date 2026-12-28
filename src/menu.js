@@ -15,7 +15,7 @@ export function menu({ base = '', current, organismes, prets, canWrite, remote, 
   return [
     page('accueil'),
     fold('menu-global', 'Global', ['synthese', 'comparaison', 'placements', 'prets'].map(page).join('')),
-    fold('menu-organismes', 'Placements', list(organismes.map(([o, n]) => item(base + orgPath(o), `${o} (${n})`)))),
+    fold('menu-organismes', 'Placements', list(organismes.map(([o, n, title]) => item(base + orgPath(o), `${title} (${n})`)))),
     fold('menu-prets', 'Prêts', list(byBank(Object.values(prets)).map(([bank, loans]) => item(base + bankPath(bank), `${bank} (${loans.length})`)))),
     canWrite ? fold('menu-gestion', 'Gestion des données', page('import') + page('donnees')) : '',
     remote || canWrite ? fold('menu-compte', 'Administration', [

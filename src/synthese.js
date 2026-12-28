@@ -1,5 +1,5 @@
 // Rendement mensuel par organisme, et synthèse par type de placement.
-import { holderOf } from './banks.js';
+import { holderOf, titleOf } from './banks.js';
 import { barChart } from './charts.js';
 import { monthEnd } from './dates.js';
 import { isOpen } from './fold.js';
@@ -21,15 +21,15 @@ const figuresOf = (own) => ({ own, total: totals(own), months: monthlyReturns(ow
 
 /** Les organismes présents, du plus gros encours au plus petit, avec leurs chiffres. */
 const perOrganisme = (results) => [...groupBy(results, (r) => holderOf(r.placement))]
-  .map(([name, own]) => ({ name, ...figuresOf(own) })).sort((a, b) => b.total.value - a.total.value);
+  .map(([name, own]) => ({ name, title: titleOf(name, own.map((r) => r.placement)), ...figuresOf(own) })).sort((a, b) => b.total.value - a.total.value);
 
 const rateCell = (rate, basis) => [rateHtml(rate, basis), sign(rate)];
 const gainCell = (gain) => [eur(gain), sign(gain)];
 const lastFull = (months) => months.findLast((m) => !m.partial)?.rate ?? null;
 
 function monthlyCurves(list) {
-  return list.map(({ name, months, basis }, i) => ({
-    name: `${name} (${basis})`, color: `var(--s${i + 1})`,
+  return list.map(({ title, months, basis }, i) => ({
+    name: `${title} (${basis})`, color: `var(--s${i + 1})`,
     points: months.filter((m) => !m.partial).map((m) => ({ date: monthEnd(m.month), y: m.rate })),
   })).filter((s) => s.points.length);
 }
@@ -38,13 +38,13 @@ function monthlyCurves(list) {
 export function monthlySection(results, { average = true } = {}) {
   const list = perOrganisme(results);
   const drawn = list.slice(0, MAX_LINES);
-  const rows = list.map(({ name, months, basis }) => ({
-    name: esc(name),
+  const rows = list.map(({ title, months, basis }) => ({
+    name: esc(title),
     cells: [...(average ? [averageReturn(months)] : []), averageReturn(months, YEAR), lastFull(months)].map((rate) => rateCell(rate, basis)),
   }));
   return block(`<section class="card"><h2>Rendement par mois</h2>
     <p class="muted">Hors effet des versements et retraits. Net : impôts et prélèvements déduits ; brut : avant. Seuls les mois complets sont comptés${list.length > MAX_LINES ? ` ; les ${MAX_LINES} plus gros organismes sont tracés` : ''}. Entre deux relevés éloignés, le gain est réparti régulièrement.</p>
-    <div class="legend">${legend(drawn.map(({ name, basis }) => `${esc(name)} (${basis})`))}</div>
+    <div class="legend">${legend(drawn.map(({ title, basis }) => `${esc(title)} (${basis})`))}</div>
     <div id="month-chart"></div>
     ${cardTable(['Organisme', ...(average ? ['Moyenne par mois'] : []), 'Moyenne sur 12 mois', 'Dernier mois'], rows)}</section>`,
   (root) => lineChart(root.querySelector('#month-chart'), monthlyCurves(drawn), (v) => pct(v)));
@@ -62,7 +62,7 @@ function typeTable(types, whole) {
     return [
       { name: `<button class="toggle" data-fold="${esc(key)}" aria-expanded="${open}">${esc(t.type)}</button>`, cells: cells(t), attrs: 'class="type"' },
       ...perOrganisme(t.own).map((part) => ({
-        name: `<a href="${orgPath(part.name)}">${esc(part.name)}</a>`, cells: cells(part),
+        name: `<a href="${orgPath(part.name)}">${esc(part.title)}</a>`, cells: cells(part),
         attrs: `class="sub" data-group="${esc(key)}" ${open ? '' : 'hidden'}`,
       })),
     ];

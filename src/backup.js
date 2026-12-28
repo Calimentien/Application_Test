@@ -1,7 +1,7 @@
 // Page « Exporter / Restaurer » : sauvegardes complètes ou d'un seul placement ou prêt.
 import { toCsv } from './export.js';
 import { esc, todayIso } from './format.js';
-import { nameOf, organismesOf } from './banks.js';
+import { nameOf, organismeCounts, organismesOf } from './banks.js';
 import { extract, restorePart } from './store.js';
 import { isValidState } from './validate.js';
 
@@ -17,9 +17,9 @@ function download(data, name, format = 'json') {
 }
 
 /** La liste déroulante « un seul placement ou prêt ». loans : les prêts de l'état, par clé. */
-export function partChoices(organismes, loans) {
+export function partChoices(placements, loans) {
   const group = (title, kind, entries) => (entries.length ? `<optgroup label="${title}">${entries.map(([key, name]) => `<option value="${esc(`${kind}:${key}`)}">${esc(name)}</option>`).join('')}</optgroup>` : '');
-  return group('Placements', 'organisme', organismes.map((o) => [o, o]))
+  return group('Placements', 'organisme', organismeCounts(placements).map(([key, , title]) => [key, title]))
     + group('Prêts', 'loan', Object.entries(loans).map(([key, loan]) => [key, nameOf(loan)]));
 }
 

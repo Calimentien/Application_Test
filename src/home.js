@@ -1,6 +1,6 @@
 // Accueil : les placements, les prêts puis les activités, en parties repliables comme dans la synthèse.
 import { lastData } from './alerts.js';
-import { byOrganisme, holderOf } from './banks.js';
+import { byOrganisme, holderOf, titleOf } from './banks.js';
 import { days } from './dates.js';
 import { PART_END, partStart } from './fold.js';
 import { esc, eur, pct, sign, todayIso } from './format.js';
@@ -17,7 +17,7 @@ const RECENT = 6;
 const placementCards = (state, results) => byOrganisme(results, (r) => r.placement).map(([name, own]) => {
   const total = totals(own);
   const basis = total.rate === null ? '' : ` (${basisOf(own)})`;
-  return projectCard(orgPath(name), name, `${own.length} placement(s) · ${lastData(state, name)}`, eur(total.value),
+  return projectCard(orgPath(name), titleOf(name, own.map((r) => r.placement)), `${own.length} placement(s) · ${lastData(state, name)}`, eur(total.value),
     `<span class="${sign(total.rate)}">${pct(total.rate)} par an${basis}</span>`);
 }).join('');
 

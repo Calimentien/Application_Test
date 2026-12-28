@@ -1,6 +1,6 @@
 // Placements : la liste (« Liste placements » et page d'un organisme) et leurs réglages.
 import { bulb, isStale } from './alerts.js';
-import { bankable, byOrganisme, holderOf, nameOf } from './banks.js';
+import { bankable, byOrganisme, holderOf, nameOf, titleOf } from './banks.js';
 import { bindFilters, isOpen } from './fold.js';
 import { day, esc, eur, pct, sign } from './format.js';
 import { CATEGORIES, normalize } from './import.js';
@@ -11,7 +11,7 @@ import { block, cardTable, tileRow } from './ui.js';
 
 const filters = { text: '', category: '', organisme: '' };
 export const setSearch = (text) => { Object.assign(filters, { text, category: '', organisme: '' }); };
-export const label = (p) => (nameOf(p) === holderOf(p) ? nameOf(p) : `${holderOf(p)} · ${nameOf(p)}`);
+export const label = (p) => (p.name === holderOf(p) ? nameOf(p) : `${holderOf(p)} · ${nameOf(p)}`);
 export const latestOf = (results) => results.reduce((m, r) => (r.date > m ? r.date : m), '');
 
 const RATE_NOTE = {
@@ -62,7 +62,7 @@ export function placementTable(results, alerts, { grouped = false, short = false
     // Repliée ou non, la ligne de l'organisme signale un retard parmi ses placements.
     const late = alerts && own.some((r) => isStale(alerts, r.placement));
     return [{ attrs: 'class="type"', ...(late && { lead: bulb(true) }),
-      ...sumRow(`<button class="toggle" data-fold="${esc(key)}" aria-expanded="${open}">${esc(organisme)} (${own.length})</button>`, own) },
+      ...sumRow(`<button class="toggle" data-fold="${esc(key)}" aria-expanded="${open}">${esc(titleOf(organisme, own.map((r) => r.placement)))} (${own.length})</button>`, own) },
     ...own.map((r) => one(r, { attrs: `class="in-group" data-group="${esc(key)}" ${open ? '' : 'hidden'}` }))];
   }) : results.map((r) => one(r));
   if (results.length > 1) rows.push({ attrs: 'class="total"', ...sumRow('Total', results) });
@@ -104,12 +104,12 @@ const matching = (results) => results.filter((r) => (!filters.category || r.plac
 /** « Liste placements » : seul le tableau est redessiné pendant la saisie. */
 export function placementList(results, alerts) {
   const table = () => placementTable(matching(results), alerts, { grouped: true });
-  const organismes = byOrganisme(results, (r) => r.placement).map(([name]) => name);
+  const organismes = byOrganisme(results, (r) => r.placement).map(([name, own]) => [name, titleOf(name, own.map((r) => r.placement))]);
   const choice = (name, all, values) => `<select id="f-${name}" aria-label="${all}"><option value="">${all}</option>
-    ${values.map((v) => `<option ${v === filters[name] ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
+    ${values.map(([v, text]) => `<option value="${esc(v)}" ${v === filters[name] ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select>`;
   return block(`<section class="card">
     <div class="filters"><input type="text" id="f-text" aria-label="Filtrer par nom" placeholder="Filtrer par nom" value="${esc(filters.text)}">
-      ${choice('category', 'Tous les types', CATEGORIES)}${choice('organisme', 'Tous les placements', organismes)}</div>
+      ${choice('category', 'Tous les types', CATEGORIES.map((c) => [c, c]))}${choice('organisme', 'Tous les placements', organismes)}</div>
     <div id="rows">${table()}</div>
     <p class="muted">${bulb(false)} à jour · ${bulb(true)} à mettre à jour (voir la cloche).</p>
     <p class="muted">Cliquez sur un organisme pour replier ses placements. Pour changer le type d’un placement ou le supprimer, ouvrez-le.</p></section>`, (root) => bindFilters(root, 'f', filters, '#rows', table));

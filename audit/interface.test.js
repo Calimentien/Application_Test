@@ -348,6 +348,21 @@ describe('usages', () => {
     await page.press('#libelle', 'Enter');
     await expect.poll(() => page.locator('h1').innerText()).toBe(name);
 
+    // Bienprêter n'est qu'un compte : le renommer change le titre, le menu et les cartes.
+    await show(page, '/#/organisme/Bienpr%C3%AAter');
+    await page.getByRole('button', { name: 'Renommer' }).click();
+    await page.fill('#libelle', 'Participatif');
+    await page.press('#libelle', 'Enter');
+    await expect.poll(() => page.locator('h1').innerText()).toBe('Participatif');
+    expect(await page.locator('#sidebar a', { hasText: 'Participatif (1)' }).count()).toBe(1);
+    await show(page, '/#/accueil');
+    expect(await page.locator('#view a.project', { hasText: 'Participatif' }).count()).toBe(1);
+    await page.locator('#sidebar a', { hasText: 'Participatif (1)' }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Renommer' }).click();
+    await page.fill('#libelle', '');
+    await page.press('#libelle', 'Enter');
+    await expect.poll(() => page.locator('#sidebar a', { hasText: 'Bienprêter (1)' }).count()).toBe(1);
+
     await show(page, '/#/prets');
     await page.locator('#view a', { hasText: 'Second prêt' }).click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Renommer' }).click();

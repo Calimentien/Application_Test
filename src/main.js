@@ -81,7 +81,7 @@ const FIXED = {
   },
   donnees() {
     $('part').hidden = !hasData();
-    $('part-choice').innerHTML = partChoices(organismesOf(state), state.loans ?? {});
+    $('part-choice').innerHTML = partChoices(state.placements, state.loans ?? {});
   },
 };
 

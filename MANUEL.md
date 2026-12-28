@@ -138,7 +138,8 @@ Faites un **clic droit** sur son nom (dans une liste, ou sur le titre de sa page
 
 ![Renommer par clic droit](manuel/renommer.png)
 
-Le nouveau nom apparaît partout. L'historique ne change pas, un nouvel import met toujours à jour le même placement ou
+Le nouveau nom apparaît partout. Pour un compte qui porte le nom de son organisme (Bienprêter, Swaper…), c'est le nom
+affiché dans le menu, sur l'accueil et dans les titres qui change. L'historique ne change pas, un nouvel import met toujours à jour le même placement ou
 prêt, et la règle brut ou net d'impôts suit le nom d'origine, qui reste indiqué sur la page. Laissez le champ vide pour
 reprendre ce nom d'origine. Un nom déjà utilisé est refusé.
 

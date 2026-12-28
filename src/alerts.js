@@ -1,5 +1,5 @@
 // Notifications : les placements dont les données sont trop anciennes. Partagé avec les pages du serveur.
-import { holderOf, organismesOf } from './banks.js';
+import { holderOf, organismeCounts, orgTitle } from './banks.js';
 import { addMonths, byDate } from './dates.js';
 import { day, esc, todayIso } from './format.js';
 import { memo } from './lists.js';
@@ -40,13 +40,13 @@ export const lastData = (state, organisme) => {
 };
 
 /** Pour la page d'import : jusqu'où va chaque organisme. */
-export const lastDataList = (state) => organismesOf(state)
-  .map((name) => `<li><a href="${orgPath(name)}">${esc(name)}</a> — ${lastData(state, name)}</li>`).join('');
+export const lastDataList = (state) => organismeCounts(state.placements)
+  .map(([name, , title]) => `<li><a href="${orgPath(name)}">${esc(title)}</a> — ${lastData(state, name)}</li>`).join('');
 
 /** Les organismes en retard, type par type (un organisme peut en avoir plusieurs), le plus ancien d'abord. */
 export function staleData(state, today = todayIso()) {
   return [...lastDates(state)]
-    .flatMap(([organisme, types]) => [...types].map(([type, date]) => ({ organisme, type, date, months: delayOf(state, type) })))
+    .flatMap(([organisme, types]) => [...types].map(([type, date]) => ({ organisme, title: orgTitle(state.placements, organisme), type, date, months: delayOf(state, type) })))
     .filter(({ date, months }) => date && today > addMonths(date, months))
     .sort(byDate);
 }
@@ -66,7 +66,7 @@ const BELL = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke
 /** La cloche de la barre du haut et sa liste. base : préfixe des liens (« / » depuis une page du serveur). */
 export function bell(alerts, base = '') {
   const count = alerts.length;
-  const items = alerts.map(({ organisme, type, date, months }) => `<li><a href="${base}${orgPath(organisme)}">${esc(organisme)}</a> (${esc(type)}) : dernière donnée le ${day(date)}, plus de ${months} mois</li>`);
+  const items = alerts.map(({ organisme, title, type, date, months }) => `<li><a href="${base}${orgPath(organisme)}">${esc(title)}</a> (${esc(type)}) : dernière donnée le ${day(date)}, plus de ${months} mois</li>`);
   return `<details class="alerts"><summary title="Notifications" aria-label="Notifications : ${count}">${BELL}${count ? `<span class="badge">${count}</span>` : ''}</summary>
     <div class="panel"><strong>Notifications</strong>
     ${count ? `<p>Données à mettre à jour :</p><ul>${items.join('')}</ul>` : '<p>Aucune notification.</p>'}</div></details>`;
