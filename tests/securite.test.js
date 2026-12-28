@@ -35,7 +35,7 @@ afterAll(async () => { server.close(); vi.restoreAllMocks(); await rm(dir, { rec
 
 describe('A01 contrôle d’accès', () => {
   it('sans connexion, aucune page ni donnée', async () => {
-    for (const [method, path] of [['GET', '/'], ['GET', '/admin'], ['GET', '/compte'], ['GET', '/api/me'], ['GET', '/api/state'],
+    for (const [method, path] of [['GET', '/'], ['GET', '/admin'], ['GET', '/activites'], ['GET', '/compte'], ['GET', '/api/me'], ['GET', '/api/state'],
       ['PUT', '/api/state'], ['POST', '/api/files?organisme=A&name=x'], ['GET', '/version.txt'], ['POST', '/deconnexion']]) {
       const res = await fetch(url + path, { method, redirect: 'manual', headers: { 'X-App': 'placements' } });
       expect([303, 401], `${method} ${path}`).toContain(res.status);
@@ -150,5 +150,30 @@ describe('données d’un prêt', () => {
       { x: { name: 'x', schedule: [[...row.slice(0, 5), '1']] } }, { x: { name: 1, schedule: [row] } }, JSON.parse('{"__proto__":{}}')]) {
       expect(isValidState(withLoans(loans))).toBe(false);
     }
+  });
+});
+
+describe('A09 page « Activités »', () => {
+  const sessionOf = async (user, ip) => (await login(user, password, ip)).headers.get('set-cookie').split(';')[0];
+  const activity = (cookie) => fetch(`${url}/activites`, { headers: { cookie }, redirect: 'manual' });
+
+  it('montre les connexions et les essais, sans mot de passe ni identifiant inconnu', async () => {
+    await setPassword(join(dir, 'data'), 'gardien', password);
+    await login('gardien', 'mauvais-mot-de-passe', '10.9.9.9');
+    await login('<script>alert(1)</script>', 'secret-tape-par-erreur', '10.9.9.8');
+    for (let i = 0; i < 8; i++) await login('gardien', 'mauvais-mot-de-passe', '10.9.9.7');
+    const res = await activity(await sessionOf('gardien', '10.9.9.6'));
+    const page = await res.text();
+    expect(res.status).toBe(200);
+    for (const text of ['Connexion refusée', 'Connexion bloquée', '10.9.9.9', 'gardien', 'inconnu']) expect(page).toContain(text);
+    expect(page.match(/>Connexion bloquée</g)).toHaveLength(1);
+    const stored = await readFile(join(dir, 'data', 'journal.json'), 'utf8');
+    for (const secret of [password, 'mauvais-mot-de-passe', 'secret-tape-par-erreur', '<script>']) expect(stored + page).not.toContain(secret === '<script>' ? '<script>alert' : secret);
+  });
+  it('réservée à l’administrateur', async () => {
+    const admin = await sessionOf('gardien', '10.9.9.5');
+    const csrf = /name="csrf" value="([a-f0-9]+)"/.exec(await (await fetch(`${url}/admin`, { headers: { cookie: admin } })).text())[1];
+    await fetch(`${url}/admin`, { method: 'POST', headers: { cookie: admin }, body: new URLSearchParams({ csrf, action: 'create', user: 'lecteur', password, role: 'lecteur' }) });
+    expect((await activity(await sessionOf('lecteur', '10.9.9.4'))).status).toBe(403);
   });
 });

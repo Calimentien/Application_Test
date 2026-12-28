@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { isValidState } from '../src/store.js';
 import { AccountError, createAuth } from './auth.js';
-import { accountPage, adminPage, loginPage, STATIC } from './pages.js';
+import { accountPage, activityPage, adminPage, loginPage, STATIC } from './pages.js';
 import { createStorage } from './storage.js';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
@@ -113,7 +113,7 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
       auth.logout(token);
       return send(303, '', { Location: '/login', 'Set-Cookie': cookie('', 0) });
     }
-    if (pathname === '/admin' || pathname === '/compte') return accountRoutes(req, send, pathname, me, token);
+    if (['/admin', '/compte', '/activites'].includes(pathname)) return accountRoutes(req, send, pathname, me, token);
     if (!isApi) return siteFile(pathname, send);
 
     // Un autre site ne peut pas ajouter cet en-tête : protection contre les requêtes forgées.
@@ -126,10 +126,10 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
   }
 
   async function accountRoutes(req, send, path, me, token) {
-    if (path === '/admin' && me.role !== 'admin') return send(403, 'Réservé à l’administrateur.', TEXT);
+    if (path !== '/compte' && me.role !== 'admin') return send(403, 'Réservé à l’administrateur.', TEXT);
     let messages = {};
     let status = 200;
-    if (req.method === 'POST') {
+    if (req.method === 'POST' && path !== '/activites') {
       const form = await formOf(req);
       // Jeton propre à la session : un autre site ne peut pas soumettre ces formulaires à votre place.
       if (form.get('csrf') !== me.csrf) return send(403, 'Formulaire périmé : rechargez la page.', TEXT);
@@ -145,9 +145,10 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
     const organismes = [...new Set(Object.values(state.placements).map((p) => p.organisme))].sort((a, b) => a.localeCompare(b, 'fr'));
     const version = await readFile(join(distDir, 'version.txt'), 'utf8').catch(() => '');
     const common = { csrf: me.csrf, organismes, prets: Object.keys(state.loans ?? {}), version, ...messages };
-    const page = path === '/admin'
-      ? adminPage({ users: await auth.list(), me: me.user, ...common })
-      : accountPage({ isAdmin: me.role === 'admin', ...common });
+    let page;
+    if (path === '/admin') page = adminPage({ users: await auth.list(), me: me.user, ...common });
+    else if (path === '/activites') page = activityPage({ entries: await auth.activity(), ...common });
+    else page = accountPage({ isAdmin: me.role === 'admin', ...common });
     return send(status, page, HTML);
   }
 

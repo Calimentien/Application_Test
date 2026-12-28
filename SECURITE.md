@@ -30,3 +30,5 @@ S'ils échouent sur `main`, la version n'est ni publiée ni installée sur le VP
 - La limite d’essais est par adresse : une attaque depuis de nombreuses adresses la contourne.
 - Personne n’est alerté automatiquement ; le journal doit être consulté.
 - Les actions GitHub et les images Docker sont désignées par étiquette, pas par empreinte.
+
+Page « Activités » (administrateur) : les 1 000 derniers événements sont conservés dans `data/journal.json`, avec les adresses IP ; jamais de mot de passe ni d’identifiant inconnu.

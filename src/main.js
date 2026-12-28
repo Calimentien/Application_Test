@@ -63,7 +63,7 @@ function sidebar(route) {
     ${fold('menu-organismes', 'Placements', organismes || none)}
     ${fold('menu-prets', 'Prêts', loans || none)}
     ${readOnly ? '' : fold('menu-gestion', 'Gestion des données', page('import') + page('donnees'))}
-    ${store.remote ? fold('menu-compte', 'Administration', `${role === 'admin' ? item('/admin', 'Gestion utilisateurs') : ''}${item('/compte', 'Mon mot de passe')}<button class="narrow" data-logout>Se déconnecter</button>`) : ''}
+    ${store.remote ? fold('menu-compte', 'Administration', `${role === 'admin' ? item('/admin', 'Gestion utilisateurs') + item('/activites', 'Activités') : ''}${item('/compte', 'Mon mot de passe')}<button class="narrow" data-logout>Se déconnecter</button>`) : ''}
     <form class="narrow" role="search"><input type="search" placeholder="Rechercher un placement" aria-label="Rechercher un placement"></form>`;
   bindFolds($('sidebar'));
 }

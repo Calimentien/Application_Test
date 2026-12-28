@@ -71,10 +71,41 @@ export async function setPassword(root, user, password) {
   await writeUsers(root, [...users.filter((u) => !sameName(u.user, user)), account]);
 }
 
-/** Journal des événements de sécurité (docker compose logs app). Jamais de mot de passe ni de saisie libre. */
-const journal = (event, details) => console.log(`[securite] ${new Date().toISOString()} ${event} ${JSON.stringify(details)}`);
+// Le journal conservé est borné : au-delà, les plus anciens événements sont oubliés.
+const JOURNAL_MAX = 1000;
+
+async function readJournal(root) {
+  try {
+    return JSON.parse(await readFile(join(root, 'journal.json'), 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+/**
+ * Journal des événements de sécurité : « docker compose logs app », et journal.json pour la page « Activités »
+ * (les journaux de Docker sont perdus à chaque mise à jour). Jamais de mot de passe ni de saisie libre.
+ */
+function createJournal(root) {
+  let queue = Promise.resolve();
+  return (event, details, keep = true) => {
+    const at = new Date().toISOString();
+    console.log(`[securite] ${at} ${event} ${JSON.stringify(details)}`);
+    if (!keep) return queue;
+    // Un journal impossible à écrire ne doit pas empêcher de se connecter.
+    queue = queue.then(async () => {
+      const entries = [...(await readJournal(root)), { at, event, ...details }].slice(-JOURNAL_MAX);
+      const path = join(root, 'journal.json');
+      await writeFile(`${path}.tmp`, JSON.stringify(entries), { mode: 0o600 });
+      await rename(`${path}.tmp`, path);
+    }).catch((error) => console.error(`[securite] journal non enregistré : ${error.message}`));
+    return queue;
+  };
+}
 
 export function createAuth(root) {
+  const journal = createJournal(root);
   const sessions = new Map(); // jeton → { user, hash, csrf, expires } ; un redémarrage déconnecte
   const failures = new Map();
   let lock = Promise.resolve();
@@ -98,6 +129,8 @@ export function createAuth(root) {
     if (!f || Date.now() - f.since >= WINDOW_MS) { f = { count: 0, since: Date.now() }; failures.set(key, f); }
     return ++f.count <= MAX_FAILURES;
   };
+  /** Seul le premier blocage est conservé : une rafale d'essais ne doit pas chasser le reste du journal. */
+  const firstBlock = (key) => failures.get(key).count === MAX_FAILURES + 1;
 
   /** Journalise une modification de compte une fois qu'elle a réussi. */
   const logged = (event, details, done) => done.then(() => journal(event, details));
@@ -106,12 +139,12 @@ export function createAuth(root) {
     configured: async () => (await readUsers(root)).length > 0,
     /** Renvoie un jeton de session, 'blocked', ou null. */
     async login(ip, user, password) {
-      if (!attempt(ip)) { journal('connexion bloquée', { ip }); return 'blocked'; }
+      if (!attempt(ip)) { await journal('connexion bloquée', { ip }, firstBlock(ip)); return 'blocked'; }
       let account = find(await readUsers(root), user);
       // Un identifiant inconnu n'est pas recopié : on y tape parfois son mot de passe par erreur.
-      if (!(await matches(account, password))) { journal('connexion refusée', { ip, user: account?.user ?? null }); return null; }
+      if (!(await matches(account, password))) { await journal('connexion refusée', { ip, user: account?.user ?? null }); return null; }
       failures.delete(ip);
-      journal('connexion', { ip, user: account.user });
+      await journal('connexion', { ip, user: account.user });
       if (!account.cost && password.length >= 12) {
         // Mot de passe enregistré avec les anciens réglages : on le renforce au passage.
         const secret = await secretOf(password);
@@ -164,6 +197,8 @@ export function createAuth(root) {
       failures.delete(`compte:${s.user}`);
       journal('mot de passe changé', { user: s.user });
     },
+    /** Les événements conservés, du plus récent au plus ancien. */
+    activity: async () => (await readJournal(root)).reverse(),
     maxAge: SESSION_MS / 1000,
   };
 }

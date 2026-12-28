@@ -26,7 +26,7 @@ const document = (title, style, body) => `<!doctype html><html lang="fr"><head><
 const shell = (title, content, current, { isAdmin, organismes, prets, csrf, version }) => {
   const item = (href, text) => `<a href="${href}" ${href === current ? 'aria-current="page"' : ''}>${esc(text)}</a>`;
   return document(`${title} — Mes placements`, `${APP}
-main{max-width:560px}h2{margin-top:20px}label{display:block;margin:8px 0}label>input:not([type=checkbox]),label>select{display:block;width:100%;margin-top:4px}fieldset{border:1px solid var(--border);border-radius:10px;margin:14px 0;padding:12px;background:var(--surface)}.ok{border-left:4px solid var(--good);padding-left:8px}.erreur{border-left:4px solid var(--bad);padding-left:8px}
+main{max-width:560px}main:has(.activite){max-width:900px}.activite td{white-space:normal;overflow-wrap:anywhere}h2{margin-top:20px}label{display:block;margin:8px 0}label>input:not([type=checkbox]),label>select{display:block;width:100%;margin-top:4px}fieldset{border:1px solid var(--border);border-radius:10px;margin:14px 0;padding:12px;background:var(--surface)}.ok{border-left:4px solid var(--good);padding-left:8px}.erreur{border-left:4px solid var(--bad);padding-left:8px}
 .sidebar form{margin:8px 10px}
 @media(max-width:800px){.layout{flex-direction:column;align-items:stretch}.sidebar{display:block;position:static;order:2;width:auto;height:auto;box-shadow:none;border-top:1px solid var(--border)}}`,
   `<header class="topbar"><a class="brand" href="/">📈 Mes placements${version ? `<small class="version" title="Version de l’application">${esc(version)}</small>` : ''}</a></header><div class="layout">
@@ -34,7 +34,7 @@ main{max-width:560px}h2{margin-top:20px}label{display:block;margin:8px 0}label>i
 <details data-fold="menu-global" open><summary class="group">Global</summary>${item('/#/synthese', 'Synthèse')}${item('/#/comparaison', 'Comparaison')}${item('/#/placements', 'Liste placements')}${item('/#/prets', 'Liste prêts')}</details>
 <details data-fold="menu-organismes" open><summary class="group">Placements</summary>${organismes.map((o) => item(`/#/organisme/${encodeURIComponent(o)}`, o)).join('')}</details>
 <details data-fold="menu-prets" open><summary class="group">Prêts</summary>${prets.map((n) => item(`/#/prets/${encodeURIComponent(n)}`, n)).join('')}</details>
-<details data-fold="menu-compte" open><summary class="group">Administration</summary>${isAdmin ? item('/admin', 'Gestion utilisateurs') : ''}${item('/compte', 'Mon mot de passe')}
+<details data-fold="menu-compte" open><summary class="group">Administration</summary>${isAdmin ? item('/admin', 'Gestion utilisateurs') + item('/activites', 'Activités') : ''}${item('/compte', 'Mon mot de passe')}
 ${form('/deconnexion', csrf, {}, '<button>Se déconnecter</button>')}</details></nav>
 <main><h1>${title}</h1>${content}</main></div><script src="/plis.js" defer></script><script src="/veille.js" defer></script>`);
 };
@@ -81,3 +81,20 @@ export function adminPage({ users, me, csrf, organismes, prets, version, ...mess
 export const accountPage = ({ csrf, isAdmin, organismes, prets, version, ...messages }) => shell('Mon mot de passe', `${notice(messages)}
 ${form('/compte', csrf, {}, `${password('current', 'Mot de passe actuel', 'required')}${password('password', 'Nouveau (12 caractères minimum)', 'required')}${password('again', 'Confirmation', 'required')}
 <button>Changer</button>`)}`, '/compte', { isAdmin, organismes, prets, csrf, version });
+
+const moment = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Paris' });
+const COLUMNS = ['Événement', 'Identifiant', 'Adresse IP'];
+
+/** Connexions et essais, les plus récents d'abord. */
+export function activityPage({ entries, csrf, organismes, prets, version }) {
+  const failed = (event) => event === 'connexion refusée' || event === 'connexion bloquée';
+  const rows = entries.map((e) => `<tr><td>${moment.format(new Date(e.at))}</td>${[
+    `<span${failed(e.event) ? ' class="neg"' : ''}>${esc(e.event[0].toUpperCase() + e.event.slice(1))}</span>`,
+    e.user ? esc(e.user) : '<span class="muted">inconnu</span>', e.ip ? esc(e.ip) : '—',
+  ].map((v, i) => `<td data-label="${COLUMNS[i]}">${v}</td>`).join('')}</tr>`).join('');
+  const failures = entries.filter((e) => failed(e.event)).length;
+  return shell('Activités', `<p class="muted">Connexions, essais refusés ou bloqués et changements de comptes : ${entries.length} événement(s), dont ${failures} échec(s).
+    Les 1 000 plus récents sont conservés. Un identifiant inconnu n’est pas recopié : on y tape parfois son mot de passe par erreur.</p>
+    ${entries.length ? `<div class="table-wrap"><table class="cards activite"><thead><tr>${['Date', ...COLUMNS].map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>` : '<p>Aucun événement enregistré.</p>'}`,
+  '/activites', { isAdmin: true, organismes, prets, csrf, version });
+}

@@ -16,7 +16,7 @@ import { readPeerBerry, readSwaper } from '../src/releve.js';
 const WIDTHS = [1280, 1100, 960, 900, 390, 320];
 const PAGES = ['/#/accueil', '/#/synthese', '/#/comparaison', '/#/placements', '/#/prets', '/#/prets/Pr%C3%AAt%20d%E2%80%99exemple', '/#/organisme/Exemple%20Vie',
   '/#/organisme/Bienpr%C3%AAter', '/#/organisme/Swaper', '/#/organisme/PeerBerry',
-  '/#/import', '/#/donnees', '/admin', '/compte'];
+  '/#/import', '/#/donnees', '/admin', '/activites', '/compte'];
 const password = 'mot-de-passe-d-audit';
 
 /** Données fictives : la démonstration et un compte de prêts aux chiffres inventés. */
