@@ -107,11 +107,10 @@ tr[hidden] { display: none !important; } /* les cartes sur téléphone imposent 
 #part-choice { max-width: 100%; min-width: 0; }
 /* En-têtes sur deux lignes plutôt qu’un tableau coupé sur les écrans moyens. */
 .cards th { white-space: normal; vertical-align: bottom; }
-/* Parties repliables de la synthèse et de la comparaison, séparées par un trait. */
-.part { margin-top: 12px; }
+/* Grandes parties repliables (accueil, synthèse, comparaison), chacune précédée d'un trait. */
 .part > summary { cursor: pointer; padding: 6px 0; }
 .part > summary h2 { display: inline; font-size: 1.25rem; }
-.part + .part { margin-top: 32px; padding-top: 20px; border-top: 3px solid var(--axis); }
+.part { margin-top: 32px; padding-top: 20px; border-top: 3px solid var(--axis); }
 /* Délais des notifications : un type par ligne, son réglage en face. */
 .delays { max-width: 560px; }
 .delay { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--grid); }
@@ -136,9 +135,6 @@ tr.in-bank td.lead + td, tr.in-group td.lead + td { padding-left: 24px; }
 .loan-progress.inline { display: inline-block; width: 90px; margin: 0 8px 0 0; vertical-align: middle; }
 .loans th, .loans td { padding-left: 5px; padding-right: 5px; } /* tableau large : resserré */
 .loans .loan-progress.inline { width: 50px; margin-right: 5px; }
-/* Accueil : chaque zone s'ouvre par un bandeau, pour les distinguer d'un coup d'œil. */
-.zone + .zone { margin-top: 40px; }
-.zone-title { background: #123a6b; color: #fff; font-size: 1.25rem; padding: 10px 16px; border-radius: 10px; margin: 14px 0 0; }
 .home h3 { font-size: 1.05rem; margin: 18px 0 10px; }
 .home .card h3 { margin: 0 0 4px; }
 /* Synthèse : les anneaux de répartition, côte à côte quand la place le permet. */

@@ -5,7 +5,7 @@ import { accountDetails } from './accountview.js';
 import { holderOf, knownBanks } from './banks.js';
 import { bindTips, measure } from './charts.js';
 import { allocation, comparison, history, typeChoice } from './comparison.js';
-import { bindFolds, isOpen } from './fold.js';
+import { PART_END, bindFolds, partStart } from './fold.js';
 import { day } from './format.js';
 import { home } from './home.js';
 import { loanComparison, loanSynthesis } from './loanoverview.js';
@@ -21,10 +21,7 @@ const NONE = emptyCard('Aucun placement ici pour le moment.');
 
 /** Synthèse et comparaison ont une partie « Placements » et une partie « Prêts », repliables. */
 function twoParts(page, placements, loans) {
-  const part = (key, title, content) => {
-    const fold = `partie:${page}:${key}`;
-    return stack(`<details class="part" data-fold="${fold}" ${isOpen(fold, true) ? 'open' : ''}><summary><h2>${title}</h2></summary>`, content, '</details>');
-  };
+  const part = (key, title, content) => stack(partStart(`partie:${page}:${key}`, title), content, PART_END);
   return stack(part('placements', 'Placements', placements), part('prets', 'Prêts', loans));
 }
 

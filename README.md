@@ -86,7 +86,7 @@ avec un point d’exclamation si une notification demande de les mettre à jour.
 
 ## Accueil et bandeau
 
-L’accueil présente trois zones : « Mes placements » et « Mes prêts » (synthèse, puis une carte par établissement),
+L’accueil présente trois parties repliables : « Mes placements » et « Mes prêts » (synthèse, puis une carte par établissement),
 puis « Activités ». La date et l’heure s’affichent au milieu du bandeau quand il y a la place ; sur un
 téléphone elle est masquée. Plus la fenêtre est étroite, plus la forme est courte : jusqu’à l’heure seule.
 

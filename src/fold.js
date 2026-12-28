@@ -4,6 +4,10 @@ export function isOpen(key, byDefault) {
   return saved === null ? byDefault : saved === '1';
 }
 
+/** Grande partie d'une page : un séparateur, puis son titre qui la replie. « content » la referme avec PART_END. */
+export const partStart = (key, title) => `<details class="part" data-fold="${key}" ${isOpen(key, true) ? 'open' : ''}><summary><h2>${title}</h2></summary>`;
+export const PART_END = '</details>';
+
 const remember = (key, open) => localStorage.setItem(`pli:${key}`, open ? '1' : '0');
 
 export function bindFolds(root) {

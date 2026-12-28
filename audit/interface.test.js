@@ -370,8 +370,8 @@ describe('usages', () => {
     await signIn(page);
     await show(page, '/#/accueil');
     expect(await page.locator('#view').innerText()).not.toContain('Bonjour');
-    expect(await page.locator('#view h2.zone-title').allInnerTexts()).toEqual(['Mes placements', 'Mes prêts', 'Activités']);
-    expect(await page.locator('#view .zone h3').allInnerTexts()).toEqual(['Synthèse des placements', 'Liste des placements',
+    expect(await page.locator('#view .part > summary h2').allInnerTexts()).toEqual(['Mes placements', 'Mes prêts', 'Activités']);
+    expect(await page.locator('#view .part h3').allInnerTexts()).toEqual(['Synthèse des placements', 'Liste des placements',
       'Synthèse des prêts', 'Liste des prêts', 'À faire', 'Activités récentes']);
     await page.locator('#view a.project', { hasText: 'Banque non précisée' }).click();
     await expect.poll(() => page.locator('h1').innerText()).toBe('Banque non précisée');

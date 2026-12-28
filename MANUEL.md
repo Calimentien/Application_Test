@@ -57,7 +57,7 @@ aussi la recherche et la déconnexion. La saisie manuelle se trouve alors sur la
 
 ## 3. L'accueil
 
-L'accueil est découpé en trois zones.
+L'accueil est découpé en trois parties, séparées par un trait et repliables d'un clic sur leur titre, comme dans la Synthèse.
 
 - **Mes placements** : la synthèse (valeur totale, capital investi, gain, rendement), puis une carte par organisme.
 - **Mes prêts** : la synthèse (restant dû, mensualités, intérêts à payer, part remboursée), puis une carte par banque.
