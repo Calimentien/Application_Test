@@ -162,7 +162,7 @@ describe('A09 page « Activités »', () => {
     await setPassword(join(dir, 'data'), 'gardien', password);
     await login('gardien', 'mauvais-mot-de-passe', '10.9.9.9');
     await login('<script>alert(1)</script>', 'secret-tape-par-erreur', '10.9.9.8');
-    for (let i = 0; i < 8; i++) await login('gardien', 'mauvais-mot-de-passe', '10.9.9.7');
+    for (let i = 0; i < 13; i++) await login('gardien', 'mauvais-mot-de-passe', '10.9.9.7');
     const res = await activity(await sessionOf('gardien', '10.9.9.6'));
     const page = await res.text();
     expect(res.status).toBe(200);

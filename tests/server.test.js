@@ -1,7 +1,8 @@
 import { mkdtemp, readdir, readFile, rm, stat, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createAttempts, networkOf } from '../server/attempts.js';
 import { createApp } from '../server/app.js';
 import { setPassword } from '../server/auth.js';
 import { createStorage, folderOf } from '../server/storage.js';
@@ -52,10 +53,30 @@ describe('contrôle d’accès', () => {
     cookie = header.split(';')[0];
     expect(await (await api('/')).text()).toBe('APPLICATION');
   });
-  it('bloque après cinq échecs, même simultanés', async () => {
-    const statuses = await Promise.all(Array.from({ length: 12 }, () => login('mauvais', '2.2.2.2').then((r) => r.status)));
-    expect(statuses.filter((s) => s === 401).length).toBeLessThanOrEqual(5);
-    expect((await login(password, '2.2.2.2')).status).toBe(429);
+  it('bloque après dix échecs, même simultanés', async () => {
+    const statuses = await Promise.all(Array.from({ length: 14 }, () => login('mauvais', '2.2.2.2').then((r) => r.status)));
+    expect([401, 429].map((code) => statuses.filter((s) => s === code).length)).toEqual([10, 4]);
+    const blocked = await login(password, '2.2.2.2');
+    expect([blocked.status, (await blocked.text()).includes('Réessayez dans 5 minutes')]).toEqual([429, true]);
+  });
+  it('compte ensemble les adresses IPv6 d’un même réseau', async () => {
+    const statuses = await Promise.all(Array.from({ length: 12 }, (_, i) => login('mauvais', `2001:db8::${i + 1}`).then((r) => r.status)));
+    expect(statuses.filter((s) => s === 429)).toHaveLength(2);
+    expect((await login('mauvais', '2001:db8:0:1::1')).status).toBe(401);
+    expect(['2001:DB8:0:0:1:2:3:4', '2001:db8::', '::1', 'fe80::1%eth0', '::ffff:1.2.3.4', '1.2.3.4', undefined].map(networkOf))
+      .toEqual(['2001:db8:0:0::/64', '2001:db8:0:0::/64', '0:0:0:0::/64', 'fe80:0:0:0::/64', '1.2.3.4', '1.2.3.4', undefined]);
+  });
+  it('rend dix essais après cinq minutes, sans que les essais refusés prolongent l’attente', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const attempts = createAttempts();
+      const series = (n) => Array.from({ length: n }, () => attempts.allow('a')).filter(Boolean).length;
+      expect(series(12)).toBe(10);
+      vi.advanceTimersByTime(4 * 60 * 1000 + 59 * 1000);
+      expect(series(3)).toBe(0);
+      vi.advanceTimersByTime(1000);
+      expect(series(12)).toBe(10);
+    } finally { vi.useRealTimers(); }
   });
   it('refuse une écriture sans l’en-tête de l’application', async () => {
     expect((await api('/api/state', { method: 'PUT', headers: { 'X-App': '' }, body: '{}' })).status).toBe(403);
