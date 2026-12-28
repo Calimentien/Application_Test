@@ -32,8 +32,9 @@ function section(loan, index, today, readOnly) {
     ${readOnly ? '' : `<p><button class="danger" data-remove-loan="${esc(loan.name)}">Supprimer ce prêt</button></p>`}`;
 }
 
-export function renderLoans(root, state, actions, readOnly) {
-  const loans = Object.values(state.loans ?? {});
+/** Un prêt choisi dans le menu (« name »), ou tous. */
+export function renderLoans(root, state, name, actions, readOnly) {
+  const loans = Object.values(state.loans ?? {}).filter((l) => !name || l.name === name);
   if (!loans.length) {
     root.innerHTML = `<div class="card empty"><p>Aucun prêt pour le moment.</p>
       ${readOnly ? '' : '<p class="muted">Importez un tableau d’amortissement (Excel ou CSV) avec le bouton « + Importer » : colonnes date, capital, intérêts et capital restant dû.</p>'}</div>`;

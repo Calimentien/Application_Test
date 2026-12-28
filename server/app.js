@@ -144,7 +144,7 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
     const { state } = await exclusive(() => storage.load());
     const organismes = [...new Set(Object.values(state.placements).map((p) => p.organisme))].sort((a, b) => a.localeCompare(b, 'fr'));
     const version = await readFile(join(distDir, 'version.txt'), 'utf8').catch(() => '');
-    const common = { csrf: me.csrf, organismes, version, ...messages };
+    const common = { csrf: me.csrf, organismes, prets: Object.keys(state.loans ?? {}), version, ...messages };
     const page = path === '/admin'
       ? adminPage({ users: await auth.list(), me: me.user, ...common })
       : accountPage({ isAdmin: me.role === 'admin', ...common });

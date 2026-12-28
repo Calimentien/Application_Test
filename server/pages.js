@@ -23,7 +23,7 @@ const document = (title, style, body) => `<!doctype html><html lang="fr"><head><
 <body>${body}</body></html>`;
 
 /** Pages d'un utilisateur connecté : mêmes style et menu que l'application. */
-const shell = (title, content, current, { isAdmin, organismes, csrf, version }) => {
+const shell = (title, content, current, { isAdmin, organismes, prets, csrf, version }) => {
   const item = (href, text) => `<a href="${href}" ${href === current ? 'aria-current="page"' : ''}>${esc(text)}</a>`;
   return document(`${title} — Mes placements`, `${APP}
 main{max-width:560px}h2{margin-top:20px}label{display:block;margin:8px 0}label>input:not([type=checkbox]),label>select{display:block;width:100%;margin-top:4px}fieldset{border:1px solid var(--border);border-radius:10px;margin:14px 0;padding:12px;background:var(--surface)}.ok{border-left:4px solid var(--good);padding-left:8px}.erreur{border-left:4px solid var(--bad);padding-left:8px}
@@ -31,8 +31,9 @@ main{max-width:560px}h2{margin-top:20px}label{display:block;margin:8px 0}label>i
 @media(max-width:800px){.layout{flex-direction:column;align-items:stretch}.sidebar{display:block;position:static;order:2;width:auto;height:auto;box-shadow:none;border-top:1px solid var(--border)}}`,
   `<header class="topbar"><a class="brand" href="/">📈 Mes placements${version ? `<small class="version" title="Version de l’application">${esc(version)}</small>` : ''}</a></header><div class="layout">
 <nav class="sidebar" aria-label="Menu principal">${item('/#/accueil', 'Accueil')}
-<details data-fold="menu-global" open><summary class="group">Global</summary>${item('/#/synthese', 'Synthèse')}${item('/#/comparaison', 'Comparaison')}${item('/#/placements', 'Placements')}${item('/#/prets', 'Prêts')}</details>
-<details data-fold="menu-organismes" open><summary class="group">Organismes</summary>${organismes.map((o) => item(`/#/organisme/${encodeURIComponent(o)}`, o)).join('')}</details>
+<details data-fold="menu-global" open><summary class="group">Global</summary>${item('/#/synthese', 'Synthèse')}${item('/#/comparaison', 'Comparaison')}${item('/#/placements', 'Placements')}</details>
+<details data-fold="menu-organismes" open><summary class="group">Placements</summary>${organismes.map((o) => item(`/#/organisme/${encodeURIComponent(o)}`, o)).join('')}</details>
+<details data-fold="menu-prets" open><summary class="group">Prêts</summary>${prets.map((n) => item(`/#/prets/${encodeURIComponent(n)}`, n)).join('')}</details>
 <details data-fold="menu-compte" open><summary class="group">Administration</summary>${isAdmin ? item('/admin', 'Gestion utilisateurs') : ''}${item('/compte', 'Mon mot de passe')}
 ${form('/deconnexion', csrf, {}, '<button>Se déconnecter</button>')}</details></nav>
 <main><h1>${title}</h1>${content}</main></div><script src="/plis.js" defer></script><script src="/veille.js" defer></script>`);
@@ -58,7 +59,7 @@ export const loginPage = (message) => layout('Mes placements', `${notice({ error
 <label for="mdp">Mot de passe</label><div class="mdp"><input id="mdp" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
 <button type="button" class="oeil" title="Afficher le mot de passe" aria-label="Afficher le mot de passe" aria-pressed="false" hidden>${EYE}</button></div><button>Se connecter</button></form><script src="/oeil.js" defer></script>`);
 
-export function adminPage({ users, me, csrf, organismes, version, ...messages }) {
+export function adminPage({ users, me, csrf, organismes, prets, version, ...messages }) {
   const cards = users.map(({ user, role }) => {
     const self = user === me;
     return `<fieldset><legend><strong>${esc(user)}</strong>${self ? ' (vous)' : ''} — ${ROLES[role]}</legend>
@@ -74,9 +75,9 @@ export function adminPage({ users, me, csrf, organismes, version, ...messages })
       ${roleSelect('lecteur')}
       <p>« Lecture seule » : voit tous les placements, sans pouvoir les modifier.</p>
       <button>Créer</button>`)}
-    <h2>Utilisateurs</h2>${cards}`, '/admin', { isAdmin: true, organismes, csrf, version });
+    <h2>Utilisateurs</h2>${cards}`, '/admin', { isAdmin: true, organismes, prets, csrf, version });
 }
 
-export const accountPage = ({ csrf, isAdmin, organismes, version, ...messages }) => shell('Mon mot de passe', `${notice(messages)}
+export const accountPage = ({ csrf, isAdmin, organismes, prets, version, ...messages }) => shell('Mon mot de passe', `${notice(messages)}
 ${form('/compte', csrf, {}, `${password('current', 'Mot de passe actuel', 'required')}${password('password', 'Nouveau (12 caractères minimum)', 'required')}${password('again', 'Confirmation', 'required')}
-<button>Changer</button>`)}`, '/compte', { isAdmin, organismes, csrf, version });
+<button>Changer</button>`)}`, '/compte', { isAdmin, organismes, prets, csrf, version });

@@ -14,7 +14,7 @@ import { emptyState, merge, setLoan } from '../src/store.js';
 import { readSwaper } from '../src/swaper.js';
 
 const WIDTHS = [1280, 900, 390, 320];
-const PAGES = ['/#/accueil', '/#/synthese', '/#/comparaison', '/#/placements', '/#/prets', '/#/organisme/Exemple%20Vie',
+const PAGES = ['/#/accueil', '/#/synthese', '/#/comparaison', '/#/placements', '/#/prets', '/#/prets/Pr%C3%AAt%20d%E2%80%99exemple', '/#/organisme/Exemple%20Vie',
   '/#/organisme/Bienpr%C3%AAter', '/#/organisme/Swaper',
   '/#/import', '/#/donnees', '/admin', '/compte'];
 const password = 'mot-de-passe-d-audit';

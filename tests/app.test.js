@@ -244,6 +244,9 @@ describe('gain sur une période', () => {
 });
 
 describe('prêt', () => {
+  it('a sa propre adresse', () => {
+    expect(routeOf('#/prets/Maison%20neuve')).toEqual({ page: 'prets', name: 'Maison neuve' });
+  });
   const rows = [['Mon prêt'], ['Échéance', 'N°', 'Mensualité', 'Capital', 'Intérêts', 'Assurance', 'Capital restant dû'],
     ['05/11/2025', 1, 1015, 1000, 10, 5, 2000], ['05/12/2025', 2, 1012, 1000, 7, 5, 1000], ['05/01/2026', 3, 1008, 1000, 3, 5, 0],
     ['Total', null, 3035, 3000, 20, 15, null]];

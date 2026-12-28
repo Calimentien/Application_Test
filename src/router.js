@@ -11,7 +11,7 @@ export const PAGES = {
 
 export function routeOf(hash) {
   const [page, ...rest] = hash.replace(/^#\/?/, '').split('/');
-  if (page === 'organisme' && rest.length) {
+  if ((page === 'organisme' || page === 'prets') && rest.length) {
     try { return { page, name: decodeURIComponent(rest.join('/')) }; } catch { return { page: 'accueil' }; }
   }
   return { page: Object.hasOwn(PAGES, page) ? page : 'accueil' };

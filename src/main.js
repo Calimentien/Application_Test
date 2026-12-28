@@ -55,10 +55,13 @@ function sidebar(route) {
   const page = (id) => item(`#/${id}`, PAGES[id], route.page === id);
   const organismes = organismesOf(state).map((o) => item(orgLink(o), o, route.page === 'organisme' && route.name === o)).join('');
   const fold = (key, title, content) => `<details data-fold="${key}" ${isOpen(key, true) ? 'open' : ''}><summary class="group">${title}</summary>${content}</details>`;
+  const loans = Object.keys(state.loans ?? {}).map((n) => item(`#/prets/${encodeURIComponent(n)}`, n, route.page === 'prets' && route.name === n)).join('');
+  const none = '<span class="muted">&nbsp;&nbsp;Aucun</span>';
   $('sidebar').innerHTML = `${page('accueil')}
-    ${fold('menu-global', 'Global', ['synthese', 'comparaison', 'placements', 'prets'].map(page).join(''))}
-    ${fold('menu-organismes', 'Organismes', organismes || '<span class="muted">&nbsp;&nbsp;Aucun</span>')}
-    ${readOnly ? '' : fold('menu-gestion', 'Gestion données', page('import') + page('donnees'))}
+    ${fold('menu-global', 'Global', ['synthese', 'comparaison', 'placements'].map(page).join(''))}
+    ${fold('menu-organismes', 'Placements', organismes || none)}
+    ${fold('menu-prets', 'Prêts', loans || none)}
+    ${readOnly ? '' : fold('menu-gestion', 'Gestion des données', page('import') + page('donnees'))}
     ${store.remote ? fold('menu-compte', 'Administration', `${role === 'admin' ? item('/admin', 'Gestion utilisateurs') : ''}${item('/compte', 'Mon mot de passe')}<button class="narrow" data-logout>Se déconnecter</button>`) : ''}
     <form class="narrow" role="search"><input type="search" placeholder="Rechercher un placement" aria-label="Rechercher un placement"></form>`;
   bindFolds($('sidebar'));
@@ -67,9 +70,9 @@ function sidebar(route) {
 function render() {
   let route = routeOf(location.hash);
   if (readOnly && ['import', 'donnees'].includes(route.page)) route = { page: 'accueil' };
-  const title = route.page === 'organisme' ? route.name : PAGES[route.page];
+  const title = route.name ?? PAGES[route.page];
   $('title').textContent = title;
-  $('crumbs').textContent = route.page === 'accueil' ? '' : `Accueil / ${route.page === 'organisme' ? 'Organismes / ' : ''}${title}`;
+  $('crumbs').textContent = route.page === 'accueil' ? '' : `Accueil / ${route.page === 'organisme' ? 'Placements / ' : route.name ? 'Prêts / ' : ''}${title}`;
   document.title = `${title} — Mes placements`;
   sidebar(route);
   for (const id of ['import-button', 'manual']) $(id).hidden = readOnly;
@@ -78,7 +81,7 @@ function render() {
   $('last-data-list').innerHTML = lastDataList(state);
   const view = $('view');
   view.hidden = ['import', 'donnees'].includes(route.page);
-  if (route.page === 'prets') renderLoans(view, state, actions, readOnly);
+  if (route.page === 'prets') renderLoans(view, state, route.name, actions, readOnly);
   else if (!view.hidden) renderView(view, state, route, actions, readOnly);
   if (route.page === 'prets') bindFolds(view);
 }
