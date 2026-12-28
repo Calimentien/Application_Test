@@ -12,7 +12,7 @@ S'ils échouent sur `main`, la version n'est ni publiée ni installée sur le VP
 | A04 Cryptographie | Mots de passe hachés (scrypt), cookie `Secure`, `HttpOnly`, `SameSite=Strict`. |
 | A05 Injection | Saisies échappées à l’affichage, politique CSP sans script en ligne. |
 | A06 Conception | Cinq essais de connexion par quart d’heure et par adresse. |
-| A07 Authentification | 12 caractères minimum, session de 12 h, fermée si le compte change. |
+| A07 Authentification | 12 caractères minimum, session de 12 h au plus, fermée après 15 minutes d’inactivité ou si le compte change. |
 | A08 Intégrité | Sauvegardes et envois vérifiés champ par champ ; le VPS n’installe que `valide`. |
 | A09 Journalisation | Connexions et changements de comptes : `docker compose logs app \| grep securite`. |
 | A10 Erreurs | Une erreur ne renvoie aucun détail ; un fichier abîmé n’est jamais écrasé par du vide. |

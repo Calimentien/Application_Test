@@ -8,6 +8,7 @@ export const STATIC = {
   '/fond.svg': asset('./fond.svg', 'image/svg+xml', 'public, max-age=86400'),
   '/oeil.js': asset('./oeil.js', 'text/javascript; charset=utf-8'),
   '/plis.js': asset('./plis.js', 'text/javascript; charset=utf-8'),
+  '/veille.js': asset('./veille.js', 'text/javascript; charset=utf-8'),
 };
 
 // Même barre et même menu que l'application.
@@ -34,7 +35,7 @@ main{max-width:560px}h2{margin-top:20px}label{display:block;margin:8px 0}label>i
 <details data-fold="menu-organismes" open><summary class="group">Organismes</summary>${organismes.map((o) => item(`/#/organisme/${encodeURIComponent(o)}`, o)).join('')}</details>
 <details data-fold="menu-compte" open><summary class="group">Administration</summary>${isAdmin ? item('/admin', 'Gestion utilisateurs') : ''}${item('/compte', 'Mon mot de passe')}
 ${form('/deconnexion', csrf, {}, '<button>Se déconnecter</button>')}</details></nav>
-<main><h1>${title}</h1>${content}</main></div><script src="/plis.js" defer></script>`);
+<main><h1>${title}</h1>${content}</main></div><script src="/plis.js" defer></script><script src="/veille.js" defer></script>`);
 };
 
 const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="barre" d="M4 3l16 18"/></svg>';

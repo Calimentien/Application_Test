@@ -178,6 +178,7 @@ window.addEventListener('resize', () => {
 });
 
 render();
+if (import.meta.env.MODE === 'server') import('../server/veille.js'); // déconnexion après inactivité
 if (store.remote) {
   $('storage-note').textContent = 'Vos données sont enregistrées sur votre serveur, classées par organisme.';
   $('logout').hidden = false;

@@ -6,6 +6,8 @@ import { promisify } from 'node:util';
 
 const derive = promisify(scrypt);
 const SESSION_MS = 12 * 3600 * 1000;
+// 15 minutes côté navigateur, plus une de marge : il ne signale son activité qu'une fois par minute.
+const IDLE_MS = 16 * 60 * 1000;
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILURES = 5;
 // Paramètres scrypt recommandés par l'OWASP (N=2^15, r=8, p=3). Les comptes plus anciens n'en portent pas.
@@ -117,15 +119,18 @@ export function createAuth(root) {
         account = { ...account, ...secret };
       }
       const token = randomBytes(32).toString('hex');
-      sessions.set(token, { user: account.user, hash: account.hash, csrf: randomBytes(32).toString('hex'), expires: Date.now() + SESSION_MS });
+      sessions.set(token, { user: account.user, hash: account.hash, csrf: randomBytes(32).toString('hex'), expires: Date.now() + SESSION_MS, seen: Date.now() });
       return token;
     },
-    /** La session tombe à l'expiration, si le compte est supprimé ou si son mot de passe change. */
+    /** La session tombe à l'expiration, après un temps d'inactivité, si le compte est supprimé ou si son mot de passe change. */
     async session(token) {
       const s = sessions.get(token);
       if (!s) return null;
       const account = find(await readUsers(root), s.user);
-      if (s.expires > Date.now() && account?.hash === s.hash) return { user: account.user, role: account.role, csrf: s.csrf };
+      if (s.expires > Date.now() && Date.now() - s.seen < IDLE_MS && account?.hash === s.hash) {
+        s.seen = Date.now();
+        return { user: account.user, role: account.role, csrf: s.csrf };
+      }
       sessions.delete(token);
       return null;
     },

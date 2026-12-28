@@ -83,6 +83,20 @@ describe('A04 et A07 mots de passe et sessions', () => {
   });
 });
 
+describe('A07 inactivité', () => {
+  it('la session tombe sans activité, et se prolonge sinon', async () => {
+    await setPassword(join(dir, 'data'), 'chef', password);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const cookie = (await login('chef', password, '10.0.0.3')).headers.get('set-cookie').split(';')[0];
+    const after = async (minutes) => {
+      vi.setSystemTime(Date.now() + minutes * 60000);
+      return (await fetch(`${url}/api/me`, { headers: { cookie } })).status;
+    };
+    expect([await after(10), await after(10), await after(17)]).toEqual([200, 200, 401]);
+    vi.useRealTimers();
+  });
+});
+
 describe('A09 journal', () => {
   it('trace les échecs sans recopier les saisies', async () => {
     logs.length = 0;

@@ -50,7 +50,7 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
   async function login(req, send, ip) {
     const page = (status, message) => send(status, loginPage(message), HTML);
     if (!(await auth.configured())) return page(503, 'Aucun mot de passe défini sur le serveur.');
-    if (req.method !== 'POST') return page(200);
+    if (req.method !== 'POST') return page(200, req.url.endsWith('?inactif') ? 'Déconnecté après 15 minutes d’inactivité.' : undefined);
     const form = await formOf(req);
     const created = await auth.login(ip, form.get('user') ?? '', form.get('password') ?? '');
     if (created === 'blocked') return page(429, 'Trop d’essais. Réessayez dans 15 minutes.');
