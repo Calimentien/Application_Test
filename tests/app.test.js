@@ -10,6 +10,7 @@ import { analyseAll } from '../src/perf.js';
 import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/formats/releve.js';
 import { isLivret, readLivret } from '../src/formats/livret.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
+import { byBank } from '../src/banks.js';
 import { bell, bulb, isStale, lastDataOf, staleData } from '../src/alerts.js';
 import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
@@ -98,6 +99,14 @@ describe('performance', () => {
     const r = analyse({}, [value('2026-01-01', 500)], []);
     expect(r.gain).toBeNull();
     expect(totals([r])).toMatchObject({ value: 500, gain: null, unmeasured: 1 });
+  });
+});
+
+describe('prêts par banque', () => {
+  it('regroupe les prêts, ceux sans banque en dernier', () => {
+    const loans = [{ name: 'c' }, { name: 'a', organisme: 'Zeta' }, { name: 'b', organisme: 'Alpha' }, { name: 'd', organisme: 'Zeta' }];
+    expect(byBank(loans).map(([bank, own]) => [bank, own.map((l) => l.name)]))
+      .toEqual([['Alpha', ['b']], ['Zeta', ['a', 'd']], ['Banque non précisée', ['c']]]);
   });
 });
 
@@ -285,6 +294,8 @@ describe('gain sur une période', () => {
 describe('prêt', () => {
   it('a sa propre adresse', () => {
     expect(routeOf('#/prets/Maison%20neuve')).toEqual({ page: 'prets', name: 'Maison neuve' });
+    expect(routeOf('#/banque/Ma%20Banque')).toEqual({ page: 'banque', name: 'Ma Banque' });
+    expect(routeOf('#/banque')).toEqual({ page: 'accueil' });
   });
   const rows = [['Mon prêt'], ['Échéance', 'N°', 'Mensualité', 'Capital', 'Intérêts', 'Assurance', 'Capital restant dû'],
     ['05/11/2025', 1, 1015, 1000, 10, 5, 2000], ['05/12/2025', 2, 1012, 1000, 7, 5, 1000], ['05/01/2026', 3, 1008, 1000, 3, 5, 0],

@@ -1,6 +1,7 @@
 // Le menu latéral, commun à l'application et aux pages du serveur.
 import { esc } from './format.js';
-import { PAGES, loanPath, orgPath } from './router.js';
+import { byBank } from './banks.js';
+import { PAGES, bankPath, orgPath } from './router.js';
 
 /**
  * base : préfixe des liens de l'application (« / » depuis une page du serveur) ; current : le lien de la page affichée ;
@@ -15,7 +16,7 @@ export function menu({ base = '', current, organismes, prets, canWrite, remote, 
     page('accueil'),
     fold('menu-global', 'Global', ['synthese', 'comparaison', 'placements', 'prets'].map(page).join('')),
     fold('menu-organismes', 'Placements', list(organismes.map((o) => item(base + orgPath(o), o)))),
-    fold('menu-prets', 'Prêts', list(prets.map((n) => item(base + loanPath(n), n)))),
+    fold('menu-prets', 'Prêts', list(byBank(Object.values(prets)).map(([bank, loans]) => item(base + bankPath(bank), `${bank} (${loans.length})`)))),
     canWrite ? fold('menu-gestion', 'Gestion des données', page('import') + page('donnees')) : '',
     remote || canWrite ? fold('menu-compte', 'Administration', [
       admin && remote ? item('/admin', 'Gestion utilisateurs') + item('/activites', 'Activités') : '',

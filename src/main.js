@@ -9,8 +9,9 @@ import { bindFolds, isOpen } from './fold.js';
 import { esc, todayIso } from './format.js';
 import { menu } from './menu.js';
 import { readImport } from './importer.js';
-import { renderLoans } from './loanviews.js';
-import { PAGES, loanPath, orgPath, routeOf } from './router.js';
+import { bankOf } from './banks.js';
+import { renderBank, renderLoans } from './loanviews.js';
+import { PAGES, bankPath, orgPath, routeOf } from './router.js';
 import { setSearch } from './placementviews.js';
 import { emptyState, extract, isValidState, merge, removeLoan, removePlacement, restorePart, setLoan } from './store.js';
 import { localStore, serverStore } from './stores.js';
@@ -58,9 +59,11 @@ const actions = {
 };
 
 function sidebar(route) {
-  const current = route.name ? (route.page === 'organisme' ? orgPath : loanPath)(route.name) : `#/${route.page}`;
+  // Dans le menu, un prêt est rangé sous sa banque.
+  const loan = route.page === 'prets' && state.loans?.[route.name];
+  const current = loan ? bankPath(bankOf(loan)) : route.name ? (route.page === 'banque' ? bankPath : orgPath)(route.name) : `#/${route.page}`;
   $('sidebar').innerHTML = `${menu({
-    current, organismes: organismesOf(state), prets: Object.keys(state.loans ?? {}), canWrite: !readOnly,
+    current, organismes: organismesOf(state), prets: state.loans ?? {}, canWrite: !readOnly,
     remote: !!store.remote, admin: role === 'admin', logout: '<button class="narrow" data-logout>Se déconnecter</button>', isOpen,
   })}
     <form class="narrow" role="search"><input type="search" placeholder="Rechercher un placement" aria-label="Rechercher un placement"></form>`;
@@ -72,7 +75,7 @@ function render() {
   if (readOnly && ['import', 'donnees', 'notifications'].includes(route.page)) route = { page: 'accueil' };
   const title = route.name ?? PAGES[route.page];
   $('title').textContent = title;
-  $('crumbs').textContent = route.page === 'accueil' ? '' : `Accueil / ${route.page === 'organisme' ? 'Placements / ' : route.name ? 'Prêts / ' : ''}${title}`;
+  $('crumbs').textContent = route.page === 'accueil' ? '' : `Accueil / ${route.page === 'organisme' ? 'Placements / ' : route.name ? 'Prêts / ' : ''}${route.page === 'prets' && state.loans?.[title] ? `${bankOf(state.loans[title])} / ` : ''}${title}`;
   document.title = `${title} — Mes placements`;
   sidebar(route);
   $('alerts').innerHTML = bell(staleData(state));
@@ -86,6 +89,7 @@ function render() {
   const view = $('view');
   view.hidden = ['import', 'donnees'].includes(route.page);
   if (route.page === 'prets') renderLoans(view, state, route.name, actions, readOnly);
+  else if (route.page === 'banque') renderBank(view, state, route.name);
   else if (route.page === 'notifications') renderAlertSettings(view, state, actions.delay);
   else if (!view.hidden) renderView(view, state, route, actions, readOnly);
   if (route.page === 'prets') bindFolds(view);

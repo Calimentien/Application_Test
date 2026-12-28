@@ -49,6 +49,10 @@ Chaque prêt apparaît dans la catégorie « Prêts » du menu ; sa page montre 
 l’assurance payés et à venir. Un prêt est une dette : il ne compte jamais dans les placements.
 Réimporter sous le même nom remplace l’échéancier.
 
+Les prêts sont rangés par banque (l’« organisme prêteur » indiqué sur la page du prêt) : une entrée
+par banque dans le menu « Prêts », avec ses totaux, et un regroupement repliable dans « Liste prêts ».
+Chaque prêt garde son propre échéancier.
+
 ## Exporter / Restaurer
 
 La sauvegarde complète remplace toutes les données à la restauration. On peut aussi sauvegarder un seul

@@ -1,6 +1,7 @@
 // Page « Prêts ».
+import { byBank } from './banks.js';
 import { barChart, lineChart } from './charts.js';
-import { isOpen } from './fold.js';
+import { bindFolds, isOpen } from './fold.js';
 import { day, esc, eur, euros, todayIso } from './format.js';
 import { normalize } from './import.js';
 import { loanPath } from './router.js';
@@ -56,28 +57,75 @@ const summaries = (state) => loansOf(state).map((loan) => ({ loan, ...loanSummar
 const share = (part, whole) => `${Math.round((part / (whole || 1)) * 100)} %`;
 const NONE = '<div class="card empty"><p>Aucun prêt pour le moment.</p></div>';
 
-/** Liste des prêts. La colonne de l'assurance dit si elle est comprise dans la mensualité. */
-function loanTable(list) {
-  const rows = list.map((s) => ({
-    ...s, payment: s.next?.[1] ?? 0, premium: s.next?.[4] ?? 0, included: s.next ? insuranceIncluded(s.next) : true,
-  }));
+/** Ce qui se paie chaque mois, d'après la prochaine échéance. */
+const monthly = (list) => list.map((s) => ({
+  ...s, payment: s.next?.[1] ?? 0, premium: s.next?.[4] ?? 0, included: s.next ? insuranceIncluded(s.next) : true,
+}));
+
+function totalOf(rows) {
+  const sum = (key) => rows.reduce((t, s) => t + s[key], 0);
+  return { borrowed: sum('borrowed'), remaining: sum('remaining'), repaid: sum('repaid'), interestDue: sum('interestDue'),
+    payment: sum('payment'), premium: sum('premium'), included: null, end: rows.reduce((m, s) => (s.end > m ? s.end : m), '') };
+}
+
+/** La colonne de l'assurance dit si elle est comprise dans la mensualité. */
+function insuranceColumn(rows) {
   // Même situation pour tous les prêts assurés : le titre de la colonne suffit. Sinon chaque ligne le précise.
   const cases = new Set(rows.filter((s) => s.premium).map((s) => s.included));
   const mixed = cases.size > 1;
-  const insurance = mixed ? 'Assurance / mois' : cases.has(false) ? 'Assurance en plus' : 'dont assurance';
-  const columns = ['Emprunté', 'Restant dû', 'Remboursé', 'Mensualité', insurance, 'Intérêts à payer', 'Fin'];
-  const premium = (s) => (s.premium ? `${euros(s.premium)}${mixed && s.included !== null ? ` (${s.included ? 'incluse' : 'en plus'})` : ''}` : '—');
+  return {
+    mixed, included: !cases.has(false),
+    title: mixed ? 'Assurance / mois' : cases.has(false) ? 'Assurance en plus' : 'dont assurance',
+    text: (s) => (s.premium ? `${euros(s.premium)}${mixed && s.included !== null ? ` (${s.included ? 'incluse' : 'en plus'})` : ''}` : '—'),
+  };
+}
+
+const loanLink = (s) => `<a href="${loanPath(s.loan.name)}">${esc(s.loan.name)}</a>`;
+const paymentText = (s) => (s.payment ? euros(s.payment) : '—');
+const totalLine = (line, total) => ({ attrs: 'class="total"', ...line('Total', total) });
+
+/** Liste des prêts ; « grouped » : une ligne par banque avec ses totaux, ses prêts repliables en dessous. */
+function loanTable(list, { grouped = false } = {}) {
+  const rows = monthly(list);
+  const insurance = insuranceColumn(rows);
   const line = (name, s) => ({
-    name: `${name}${s.loan?.organisme ? `<div class="muted">${esc(s.loan.organisme)}</div>` : ''}`,
-    cells: [euros(s.borrowed), euros(s.remaining), share(s.repaid, s.borrowed), s.payment ? euros(s.payment) : '—',
-      premium(s), euros(s.interestDue), day(s.end)].map((v) => [v]),
+    name,
+    cells: [euros(s.borrowed), euros(s.remaining), share(s.repaid, s.borrowed), paymentText(s), insurance.text(s), euros(s.interestDue), day(s.end)].map((v) => [v]),
   });
-  const sum = (key) => rows.reduce((t, s) => t + s[key], 0);
-  const total = { borrowed: sum('borrowed'), remaining: sum('remaining'), repaid: sum('repaid'), interestDue: sum('interestDue'),
-    payment: sum('payment'), premium: sum('premium'), included: null, end: rows.reduce((m, s) => (s.end > m ? s.end : m), '') };
-  const lines = rows.map((s) => line(`<a href="${loanPath(s.loan.name)}">${esc(s.loan.name)}</a>`, s));
-  if (rows.length > 1) lines.push({ attrs: 'class="total"', ...line('Total', total) });
-  return cardTable(['Prêt', ...columns], lines);
+  const under = (s) => (s.loan.organisme ? `<div class="muted">${esc(s.loan.organisme)}</div>` : '');
+  const lines = grouped ? byBank(rows, (s) => s.loan).flatMap(([bank, own]) => {
+    const key = `banque:${bank}`;
+    const open = isOpen(key, true);
+    return [{ attrs: 'class="type"', ...line(`<button class="toggle" data-fold="${esc(key)}" aria-expanded="${open}">${esc(bank)} (${own.length})</button>`, totalOf(own)) },
+      ...own.map((s) => ({ attrs: `class="in-bank" data-group="${esc(key)}" ${open ? '' : 'hidden'}`, ...line(loanLink(s), s) }))];
+  }) : rows.map((s) => line(`${loanLink(s)}${under(s)}`, s));
+  if (rows.length > 1) lines.push(totalLine(line, totalOf(rows)));
+  return cardTable(['Prêt', 'Emprunté', 'Restant dû', 'Remboursé', 'Mensualité', insurance.title, 'Intérêts à payer', 'Fin'], lines);
+}
+
+/** Page d'une banque : ses totaux, puis un prêt par ligne. */
+export function renderBank(root, state, bank) {
+  const rows = monthly(byBank(summaries(state), (s) => s.loan).find(([name]) => name === bank)?.[1] ?? []);
+  if (!rows.length) { root.innerHTML = NONE; return; }
+  const total = totalOf(rows);
+  const insurance = insuranceColumn(rows);
+  const insured = insurance.mixed ? 'assurance' : insurance.included ? 'dont assurance' : 'assurance en plus';
+  const progress = (s) => {
+    const value = Math.round((s.repaid / (s.borrowed || 1)) * 100);
+    return `<span><progress class="loan-progress inline" max="100" value="${value}" aria-label="Capital remboursé : ${value} %"></progress>${value} %</span>`;
+  };
+  const line = (name, s) => ({ name, cells: [paymentText(s), insurance.text(s), euros(s.remaining), progress(s), day(s.end)].map((v) => [v]) });
+  const lines = rows.map((s) => line(loanLink(s), s));
+  if (rows.length > 1) lines.push(totalLine(line, total));
+  root.innerHTML = `${tileRow([
+    ['Capital restant dû', euros(total.remaining), '', `sur ${euros(total.borrowed)} empruntés`],
+    ['Mensualités par mois', euros(total.payment), '', total.premium ? `${insured} : ${euros(total.premium)}` : ''],
+    ['Intérêts restant à payer', euros(total.interestDue)],
+    [rows.length > 1 ? 'Fin du dernier prêt' : 'Fin du prêt', day(total.end)],
+  ])}
+    <section class="card"><h2>Mes prêts dans cette banque</h2>
+      ${cardTable(['Prêt', 'Mensualité', insurance.title, 'Restant dû', 'Avancement', 'Fin'], lines)}
+      <p class="muted">Ouvrez un prêt pour voir son échéancier, ses courbes et le coût du crédit.</p></section>`;
 }
 
 const filters = { text: '', loan: '' };
@@ -89,16 +137,21 @@ function renderList(root, state) {
   const list = summaries(state);
   const loans = list.map((s) => s.loan).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   if (!loans.some((l) => l.name === filters.loan)) filters.loan = '';
-  const table = () => (matching(list).length ? loanTable(matching(list)) : '<p class="muted">Aucun prêt ne correspond.</p>');
+  const table = () => (matching(list).length ? loanTable(matching(list), { grouped: true }) : '<p class="muted">Aucun prêt ne correspond.</p>');
   root.innerHTML = `<section class="card">
     <div class="filters"><input type="text" id="p-text" aria-label="Filtrer par nom" placeholder="Filtrer par nom" value="${esc(filters.text)}">
       <select id="p-loan" aria-label="Tous les prêts"><option value="">Tous les prêts</option>
         ${loans.map((l) => `<option value="${esc(l.name)}" ${l.name === filters.loan ? 'selected' : ''}>${esc(l.name)}${l.organisme ? ` (${esc(l.organisme)})` : ''}</option>`).join('')}</select></div>
     <div id="loan-rows">${table()}</div>
-    <p class="muted">Ouvrez un prêt pour voir son détail, indiquer son organisme ou le supprimer.</p></section>`;
+    <p class="muted">Cliquez sur une banque pour replier ses prêts. Ouvrez un prêt pour voir son détail, indiquer son organisme ou le supprimer.</p></section>`;
   for (const key of ['text', 'loan']) {
     const control = root.querySelector(`#p-${key}`);
-    control.oninput = () => { filters[key] = control.value; root.querySelector('#loan-rows').innerHTML = table(); };
+    control.oninput = () => {
+      filters[key] = control.value;
+      const zone = root.querySelector('#loan-rows');
+      zone.innerHTML = table();
+      bindFolds(zone); // les banques restent repliables après un filtrage
+    };
   }
 }
 

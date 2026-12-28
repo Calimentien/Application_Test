@@ -16,7 +16,8 @@ import { emptyState, merge, setLoan } from '../src/store.js';
 import { readPeerBerry, readSwaper } from '../src/formats/releve.js';
 
 const WIDTHS = [1280, 1100, 960, 900, 390, 320];
-const PAGES = ['/#/accueil', '/#/synthese', '/#/comparaison', '/#/placements', '/#/prets', '/#/prets/Pr%C3%AAt%20d%E2%80%99exemple', '/#/organisme/Exemple%20Vie',
+const PAGES = ['/#/accueil', '/#/synthese', '/#/comparaison', '/#/placements', '/#/prets', '/#/prets/Pr%C3%AAt%20d%E2%80%99exemple', '/#/banque/Banque%20d%E2%80%99exemple%20au%20nom%20assez%20long', '/#/banque/Banque%20non%20pr%C3%A9cis%C3%A9e',
+  '/#/organisme/Exemple%20Vie',
   '/#/organisme/Bienpr%C3%AAter', '/#/organisme/Swaper', '/#/organisme/PeerBerry', '/#/organisme/BoursoBank',
   '/#/import', '/#/donnees', '/#/notifications', '/admin', '/activites', '/compte'];
 const password = 'mot-de-passe-d-audit';
@@ -249,6 +250,26 @@ describe('usages', () => {
     expect(await row.locator('.bulb').getAttribute('aria-label')).toBe('Données à mettre à jour');
     await page.fill('#f-text', 'Swaper');
     expect(await row.locator('.bulb.neg').count()).toBe(1);
+    expect(errors).toEqual([]);
+  }, 60000);
+
+  it('les prêts sont rangés par banque, dans le menu et dans la liste', async () => {
+    const { page, errors } = await open('light');
+    await signIn(page);
+    await show(page, '/#/prets');
+    const loan = page.locator('#loan-rows tr.in-bank', { hasText: 'Second prêt' });
+    const bank = page.locator('#loan-rows button.toggle', { hasText: 'Banque non précisée' });
+    await bank.click();
+    await expect.poll(() => loan.isVisible()).toBe(false);
+    await page.fill('#p-text', 'Second');
+    expect(await loan.isVisible()).toBe(false);
+    await bank.click();
+    await expect.poll(() => loan.isVisible()).toBe(true);
+    await page.locator('#sidebar a', { hasText: 'Banque non précisée (1)' }).click();
+    await expect.poll(() => page.locator('h1').innerText()).toBe('Banque non précisée');
+    await page.locator('#view a', { hasText: 'Second prêt' }).click();
+    await expect.poll(() => page.locator('#crumbs').innerText()).toContain('Banque non précisée / Second prêt');
+    expect(await page.locator('#sidebar a[aria-current=page]').innerText()).toBe('Banque non précisée (1)');
     expect(errors).toEqual([]);
   }, 60000);
 
