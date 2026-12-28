@@ -90,7 +90,7 @@ button.toggle { border: 0; background: none; padding: 4px 0; font-weight: inheri
 button.toggle::before { content: '▸'; display: inline-block; width: 1.1em; }
 button.toggle[aria-expanded=true]::before { content: '▾'; }
 tr[hidden] { display: none !important; } /* les cartes sur téléphone imposent sinon « display: block » */
-.loan-progress { width: 100%; height: 12px; accent-color: var(--s1); }
+.loan-progress { display: block; margin: 4px 0; width: 100%; height: 12px; accent-color: var(--s1); }
 #part-choice { max-width: 100%; min-width: 0; }
 /* En-têtes sur deux lignes plutôt qu’un tableau coupé sur les écrans moyens. */
 .cards th { white-space: normal; vertical-align: bottom; }

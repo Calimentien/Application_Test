@@ -35,14 +35,10 @@ function section(loan, index, today, readOnly) {
   const s = loanSummary(loan, today);
   const progress = Math.round((s.repaid / (s.borrowed || 1)) * 100);
   return `<h2 class="section">${esc(loan.name)}</h2>
-    <section class="card"><h2>Avancement du remboursement au ${day(today)}</h2>
-      <div class="tile-value">${progress} %</div>
-      <progress class="loan-progress" max="100" value="${progress}" aria-label="Capital remboursé : ${progress} %"></progress>
-      <div class="muted">du capital remboursé · ${s.paidCount} échéance(s) passée(s) sur ${s.count} (${Math.round((s.paidCount / s.count) * 100)} %)</div></section>
     <div class="tiles">${[
+      ['Avancement du remboursement', `${progress} %`, `<progress class="loan-progress" max="100" value="${progress}" aria-label="Capital remboursé : ${progress} %"></progress>${euros(s.repaid)} remboursés<br>${s.paidCount} échéances sur ${s.count}`],
       ['Capital restant dû', euros(s.remaining), `sur ${euros(s.borrowed)} empruntés`],
       ['Prochaine échéance', s.next ? euros(s.next[1]) : '—', s.next ? `le ${day(s.next[0])}` : 'prêt soldé'],
-      ['Capital remboursé', euros(s.repaid)],
       ['Fin du prêt', day(s.end)],
     ].map(tile).join('')}</div>
     <section class="card"><h2>Capital restant dû</h2><div data-loan-chart="${index}"></div></section>
