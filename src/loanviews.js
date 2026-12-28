@@ -116,7 +116,7 @@ export function renderBank(root, state, bank) {
     return `<span><progress class="loan-progress inline" max="100" value="${value}" aria-label="Capital remboursé : ${value} %"></progress>${value} %</span>`;
   };
   const line = (name, s) => ({ name, cells: [paymentText(s), insurance.text(s), euros(s.remaining), progress(s), day(s.end)].map((v) => [v]) });
-  const lines = rows.map((s) => line(loanLink(s), s));
+  const lines = rows.map((s) => ({ lead: bulb(false), ...line(loanLink(s), s) }));
   if (rows.length > 1) lines.push(totalLine(line, total));
   root.innerHTML = `${tileRow([
     ['Capital restant dû', euros(total.remaining), '', `sur ${euros(total.borrowed)} empruntés`],
@@ -125,7 +125,7 @@ export function renderBank(root, state, bank) {
     [rows.length > 1 ? 'Fin du dernier prêt' : 'Fin du prêt', day(total.end)],
   ])}
     <section class="card"><h2>Mes prêts dans cette banque</h2>
-      ${cardTable(['Prêt', 'Mensualité', insurance.title, 'Restant dû', 'Avancement', 'Fin'], lines)}
+      ${cardTable(['Prêt', 'Mensualité', insurance.title, 'Restant dû', 'Avancement', 'Fin'], lines, { lead: 'État' })}
       <p class="muted">Ouvrez un prêt pour voir son échéancier, ses courbes et le coût du crédit.</p></section>`;
 }
 

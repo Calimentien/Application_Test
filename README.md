@@ -66,6 +66,12 @@ La page « Synthèse » compare les types de placement et leurs organismes. Le r
 (sur cette page et sur celle de chaque organisme) ignore l’effet des versements et retraits ;
 entre deux relevés éloignés, le gain est réparti régulièrement sur la période.
 
+## Placements par organisme
+
+Comme les prêts par banque : le menu indique le nombre de placements de chaque organisme, « Liste
+placements » les regroupe sous une ligne repliable avec leurs totaux, et la page d’un organisme qui en a
+plusieurs les résume ; chacun a sa propre page (détail, type, suppression).
+
 ## Notifications
 
 La cloche de la barre du haut signale les organismes dont la dernière donnée est trop ancienne. Le

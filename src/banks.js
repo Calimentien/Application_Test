@@ -1,4 +1,4 @@
-// Les prêts regroupés par banque. Sans dépendance : le menu du serveur s'en sert aussi.
+// Prêts regroupés par banque et placements par organisme. Sans dépendance : le menu du serveur s’en sert aussi.
 
 /** La banque d'un prêt : son organisme, quand il a été indiqué. */
 export const NO_BANK = 'Banque non précisée';
@@ -13,4 +13,11 @@ export function byBank(items, loan = (item) => item) {
     banks.get(bank).push(item);
   }
   return [...banks].sort(([a], [b]) => (a === NO_BANK) - (b === NO_BANK) || a.localeCompare(b, 'fr'));
+}
+
+/** [[organisme, nombre de placements]] par ordre alphabétique. */
+export function organismeCounts(placements) {
+  const counts = new Map();
+  for (const { organisme } of Object.values(placements)) counts.set(organisme, (counts.get(organisme) ?? 0) + 1);
+  return [...counts].sort(([a], [b]) => a.localeCompare(b, 'fr'));
 }

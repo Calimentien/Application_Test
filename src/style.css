@@ -132,5 +132,5 @@ th.lead + th { text-align: left; }
   .cards td.lead ~ td + td { clear: left; }
 }
 /* Prêts regroupés par banque : les prêts en retrait sous leur banque, l'avancement en petite jauge. */
-tr.in-bank td.lead + td { padding-left: 24px; }
+tr.in-bank td.lead + td, tr.in-group td.lead + td { padding-left: 24px; }
 .loan-progress.inline { display: inline-block; width: 90px; margin: 0 8px 0 0; vertical-align: middle; }

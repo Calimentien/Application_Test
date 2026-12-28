@@ -10,7 +10,7 @@ import { analyseAll } from '../src/perf.js';
 import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/formats/releve.js';
 import { isLivret, readLivret } from '../src/formats/livret.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
-import { byBank } from '../src/banks.js';
+import { byBank, organismeCounts } from '../src/banks.js';
 import { bell, bulb, isStale, lastDataOf, staleData } from '../src/alerts.js';
 import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
@@ -107,6 +107,13 @@ describe('prêts par banque', () => {
     const loans = [{ name: 'c' }, { name: 'a', organisme: 'Zeta' }, { name: 'b', organisme: 'Alpha' }, { name: 'd', organisme: 'Zeta' }];
     expect(byBank(loans).map(([bank, own]) => [bank, own.map((l) => l.name)]))
       .toEqual([['Alpha', ['b']], ['Zeta', ['a', 'd']], ['Banque non précisée', ['c']]]);
+  });
+});
+
+describe('placements par organisme', () => {
+  it('compte les placements de chaque organisme', () => {
+    const placements = { a: { organisme: 'Zeta' }, b: { organisme: 'Alpha' }, c: { organisme: 'Zeta' } };
+    expect(organismeCounts(placements)).toEqual([['Alpha', 1], ['Zeta', 2]]);
   });
 });
 
@@ -296,6 +303,7 @@ describe('prêt', () => {
     expect(routeOf('#/prets/Maison%20neuve')).toEqual({ page: 'prets', name: 'Maison neuve' });
     expect(routeOf('#/banque/Ma%20Banque')).toEqual({ page: 'banque', name: 'Ma Banque' });
     expect(routeOf('#/banque')).toEqual({ page: 'accueil' });
+    expect(routeOf(`#/placement/${encodeURIComponent('Banque|Livret A')}`)).toEqual({ page: 'placement', name: 'Banque|Livret A' });
   });
   const rows = [['Mon prêt'], ['Échéance', 'N°', 'Mensualité', 'Capital', 'Intérêts', 'Assurance', 'Capital restant dû'],
     ['05/11/2025', 1, 1015, 1000, 10, 5, 2000], ['05/12/2025', 2, 1012, 1000, 7, 5, 1000], ['05/01/2026', 3, 1008, 1000, 3, 5, 0],

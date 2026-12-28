@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { staleData } from '../src/alerts.js';
+import { organismeCounts } from '../src/banks.js';
 import { isValidState } from '../src/store.js';
 import { AccountError, createAuth } from './auth.js';
 import { accountPage, activityPage, adminPage, loginPage, STATIC } from './pages.js';
@@ -146,7 +147,7 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
       }
     }
     const { state } = await exclusive(() => storage.load());
-    const organismes = [...new Set(Object.values(state.placements).map((p) => p.organisme))].sort((a, b) => a.localeCompare(b, 'fr'));
+    const organismes = organismeCounts(state.placements);
     const version = await appVersion();
     const common = { csrf: me.csrf, organismes, prets: state.loans ?? {}, alerts: staleData(state), version, ...messages };
     let page;

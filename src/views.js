@@ -151,13 +151,30 @@ function allocation(results) {
   })))}</section>`;
 }
 
+/* ---------- Un organisme, ou l'un de ses placements ---------- */
+
+/** Comme pour une banque et ses prêts : avec plusieurs placements, l'organisme les résume et chacun a sa page. */
+function establishment(state, { page, name }, own, view, readOnly) {
+  const several = page === 'organisme' && own.length > 1;
+  const dated = page === 'placement' ? `dernière donnée : ${own[0].date ? day(own[0].date) : '—'}` : lastData(state, name);
+  const table = (title, note) => `<section class="card"><h2>${title}</h2>${placementTable(own, staleData(state), { short: true })}${note}</section>`;
+  const curves = `${history()}${monthlySection(own)}${comparison(own, view)}`;
+  const intro = `<p class="muted">${dated[0].toUpperCase()}${dated.slice(1)}</p>${tiles(own)}`;
+  if (several) {
+    return `${intro}${table('Mes placements dans cet établissement', '<p class="muted">Ouvrez un placement pour voir son détail, changer son type ou le supprimer.</p>')}${curves}`;
+  }
+  return `${intro}${own.map((r) => accountDetails(r.placement)).join('')}${curves}
+    ${page === 'organisme' ? table('Placements', '') : ''}${readOnly ? '' : placementSettings(own)}`;
+}
+
 /* ---------- Rendu ---------- */
 
 export function renderView(root, state, route, actions, readOnly = false) {
   const results = analyseAll(state);
   const compared = route.page === 'comparaison' ? typeChoice(results) : null;
   const own = compared ? results.filter((r) => r.placement.category === compared.type)
-    : route.page === 'organisme' ? results.filter((r) => r.placement.organisme === route.name) : results;
+    : route.page === 'organisme' ? results.filter((r) => r.placement.organisme === route.name)
+      : route.page === 'placement' ? results.filter((r) => r.placement.id === route.name) : results;
   const rerender = () => renderView(root, state, route, actions, readOnly);
   const view = settingsOf(compared ? `type:${compared.type}` : route.name ?? '', own.filter((r) => r.value !== null));
   const empty = '<div class="card empty"><p>Aucun placement ici pour le moment.</p></div>';
@@ -175,11 +192,7 @@ export function renderView(root, state, route, actions, readOnly = false) {
     root.innerHTML = parts(own.length ? compared.select + comparison(own, view) + history() + allocation(own) : empty, loanComparison(state));
   } else if (!own.length) root.innerHTML = empty;
   else if (route.page === 'placements') root.innerHTML = placementList(organismesOf(state), own, staleData(state));
-  else {
-    const dated = lastData(state, route.name);
-    root.innerHTML = `<p class="muted">${dated[0].toUpperCase()}${dated.slice(1)}</p>${tiles(own)}${own.map((r) => accountDetails(r.placement)).join('')}${history()}${monthlySection(own)}${comparison(own, view)}
-      <section class="card"><h2>Placements</h2>${placementTable(own)}</section>${readOnly ? '' : placementSettings(own)}`;
-  }
+  else root.innerHTML = establishment(state, route, own, view, readOnly);
 
   bindFolds(root);
   const typeSelect = root.querySelector('#compared-type');

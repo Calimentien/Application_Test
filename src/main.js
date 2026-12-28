@@ -4,16 +4,16 @@ import { renderAlertSettings } from './alertview.js';
 import { hideTip } from './charts.js';
 import { demoData } from './demo.js';
 import { askValue } from './dialogs.js';
-import { toCsv } from './export.js';
 import { bindFolds, isOpen } from './fold.js';
 import { esc, todayIso } from './format.js';
 import { menu } from './menu.js';
 import { readImport } from './importer.js';
-import { bankOf } from './banks.js';
+import { bindBackup, partChoices } from './backup.js';
+import { bankOf, organismeCounts } from './banks.js';
 import { renderBank, renderLoans } from './loanviews.js';
 import { PAGES, bankPath, orgPath, routeOf } from './router.js';
 import { setSearch } from './placementviews.js';
-import { emptyState, extract, isValidState, merge, removeLoan, removePlacement, restorePart, setLoan } from './store.js';
+import { emptyState, merge, removeLoan, removePlacement, setLoan } from './store.js';
 import { localStore, serverStore } from './stores.js';
 import { lastDataList, organismesOf, renderView } from './views.js';
 
@@ -61,21 +61,35 @@ const actions = {
 function sidebar(route) {
   // Dans le menu, un prêt est rangé sous sa banque.
   const loan = route.page === 'prets' && state.loans?.[route.name];
-  const current = loan ? bankPath(bankOf(loan)) : route.name ? (route.page === 'banque' ? bankPath : orgPath)(route.name) : `#/${route.page}`;
+  const placement = route.page === 'placement' && state.placements[route.name];
+  const current = loan ? bankPath(bankOf(loan)) : placement ? orgPath(placement.organisme)
+    : route.name ? (route.page === 'banque' ? bankPath : orgPath)(route.name) : `#/${route.page}`;
   $('sidebar').innerHTML = `${menu({
-    current, organismes: organismesOf(state), prets: state.loans ?? {}, canWrite: !readOnly,
+    current, organismes: organismeCounts(state.placements), prets: state.loans ?? {}, canWrite: !readOnly,
     remote: !!store.remote, admin: role === 'admin', logout: '<button class="narrow" data-logout>Se déconnecter</button>', isOpen,
   })}
     <form class="narrow" role="search"><input type="search" placeholder="Rechercher un placement" aria-label="Rechercher un placement"></form>`;
   bindFolds($('sidebar'));
 }
 
+/** Le titre de la page et le chemin qui y mène. */
+function heading({ page, name }) {
+  if (!name) return { title: PAGES[page], trail: [] };
+  if (page === 'organisme') return { title: name, trail: ['Placements'] };
+  if (page === 'placement') {
+    const p = state.placements[name];
+    return p ? { title: p.name, trail: ['Placements', p.organisme] } : { title: 'Placement', trail: ['Placements'] };
+  }
+  const loan = page === 'prets' && state.loans?.[name];
+  return { title: name, trail: ['Prêts', ...(loan ? [bankOf(loan)] : [])] };
+}
+
 function render() {
   let route = routeOf(location.hash);
   if (readOnly && ['import', 'donnees', 'notifications'].includes(route.page)) route = { page: 'accueil' };
-  const title = route.name ?? PAGES[route.page];
+  const { title, trail } = heading(route);
   $('title').textContent = title;
-  $('crumbs').textContent = route.page === 'accueil' ? '' : `Accueil / ${route.page === 'organisme' ? 'Placements / ' : route.name ? 'Prêts / ' : ''}${route.page === 'prets' && state.loans?.[title] ? `${bankOf(state.loans[title])} / ` : ''}${title}`;
+  $('crumbs').textContent = route.page === 'accueil' ? '' : ['Accueil', ...trail, title].join(' / ');
   document.title = `${title} — Mes placements`;
   sidebar(route);
   $('alerts').innerHTML = bell(staleData(state));
@@ -83,9 +97,8 @@ function render() {
   for (const id of ['import', 'donnees']) $(`page-${id}`).hidden = route.page !== id;
   $('last-data').hidden = !organismesOf(state).length;
   $('last-data-list').innerHTML = lastDataList(state);
-  const choices = (title, kind, names) => (names.length ? `<optgroup label="${title}">${names.map((n) => `<option value="${esc(`${kind}:${n}`)}">${esc(n)}</option>`).join('')}</optgroup>` : '');
   $('part').hidden = !hasData();
-  $('part-choice').innerHTML = choices('Placements', 'organisme', organismesOf(state)) + choices('Prêts', 'loan', Object.keys(state.loans ?? {}));
+  $('part-choice').innerHTML = partChoices(organismesOf(state), Object.keys(state.loans ?? {}));
   const view = $('view');
   view.hidden = ['import', 'donnees'].includes(route.page);
   if (route.page === 'prets') renderLoans(view, state, route.name, actions, readOnly);
@@ -148,40 +161,7 @@ window.addEventListener('drop', (e) => { e.preventDefault(); over(false); import
 
 /* ---------- Page « Exporter / Restaurer » ---------- */
 
-function download(data, name, format = 'json') {
-  const link = document.createElement('a');
-  const content = format === 'csv' ? toCsv(data) : JSON.stringify(data);
-  link.href = URL.createObjectURL(new Blob([content], { type: format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json' }));
-  link.download = `${name}-${todayIso()}.${format}`;
-  link.click();
-  URL.revokeObjectURL(link.href);
-}
-
-$('backup').onclick = () => download(state, 'placements');
-$('backup-part').onclick = () => {
-  const [kind, ...rest] = $('part-choice').value.split(':');
-  const name = rest.join(':');
-  download(extract(state, { [kind]: name }), `${kind === 'loan' ? 'pret' : 'placement'}-${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_')}`, $('part-format').value);
-};
-
-onFiles('restore', async ([file]) => {
-  if (!file) return;
-  try {
-    const data = JSON.parse(await file.text());
-    if (!isValidState(data)) throw new Error();
-    if (data.partial) {
-      const names = [...organismesOf(data), ...Object.keys(data.loans ?? {})];
-      const existing = names.filter((n) => organismesOf(state).includes(n) || Object.hasOwn(state.loans ?? {}, n));
-      if (!existing.length || confirm(`Remplacer les données de ${existing.join(', ')} par cette sauvegarde ?`)) {
-        saveWithUndo(restorePart(state, data), `Restauré : ${names.join(', ')}.`);
-      }
-      return;
-    }
-    if (!hasData() || confirm('Remplacer les données actuelles par cette sauvegarde ?')) save(data);
-  } catch {
-    notify('Ce fichier n’est pas une sauvegarde valide.');
-  }
-});
+bindBackup({ state: () => state, save, saveWithUndo, notify, hasData }, organismesOf);
 
 $('demo').onclick = () => {
   if (hasData()) { notify('Les données d’exemple ne s’ajoutent qu’à une application vide.'); return; }

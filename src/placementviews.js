@@ -1,9 +1,11 @@
 // Placements : la liste (« Liste placements » et page d'un organisme) et leurs réglages.
 import { bulb, isStale } from './alerts.js';
+import { organismeCounts } from './banks.js';
+import { bindFolds, isOpen } from './fold.js';
 import { day, esc, eur, sign } from './format.js';
 import { CATEGORIES, normalize } from './import.js';
 import { totals } from './perf.js';
-import { orgPath } from './router.js';
+import { placementPath } from './router.js';
 import { basisOf, knownTaxes, rateHtml, taxesOf } from './taxes.js';
 import { cardTable } from './ui.js';
 
@@ -14,23 +16,44 @@ export const latestOf = (results) => results.reduce((m, r) => (r.date > m ? r.da
 
 const COLUMNS = ['Type', 'Valeur', 'Gain', 'Rendement / an', 'Investi net', 'Dernière donnée'];
 
-/** Une ligne par placement, puis leur total. Avec les notifications, une ampoule dit si chacun est à jour. */
-export function placementTable(results, alerts) {
+/**
+ * Une ligne par placement, puis leur total. Avec les notifications, une ampoule dit si chacun est à jour.
+ * « grouped » : une ligne par organisme avec ses totaux, ses placements repliables en dessous ;
+ * « short » : la page d'un organisme, où son nom est inutile devant chaque placement.
+ */
+export function placementTable(results, alerts, { grouped = false, short = false } = {}) {
   const row = (name, r, type, basis) => ({
     name,
     cells: [[esc(type)], [eur(r.value)], [eur(r.gain), sign(r.gain)], [rateHtml(r.rate, basis), sign(r.rate)],
       [eur(r.gain == null ? null : r.invested)], [r.date ? day(r.date) : '—']],
   });
-  const rows = results.map((r) => row(`<a href="${orgPath(r.placement.organisme)}">${esc(label(r.placement))}</a>${
-    r.pending ? ' <span class="badge" title="Opérations postérieures à la dernière valeur">à actualiser</span>' : ''}`, r, r.placement.category, basisOf([r])));
-  if (alerts) results.forEach((r, i) => { rows[i].lead = bulb(isStale(alerts, r.placement)); });
-  if (results.length > 1) {
-    const types = new Set(results.map((r) => r.placement.category));
-    rows.push({ attrs: 'class="total"', ...row('Total', { ...totals(results), date: latestOf(results.filter((r) => r.date)) },
-      types.size === 1 ? [...types][0] : '—', basisOf(results.filter((r) => r.rate != null))) });
-  }
+  const sumRow = (name, list) => {
+    const types = new Set(list.map((r) => r.placement.category));
+    return row(name, { ...totals(list), date: latestOf(list.filter((r) => r.date)) },
+      types.size === 1 ? [...types][0] : '—', basisOf(list.filter((r) => r.rate != null)));
+  };
+  const one = (r, extra = {}) => ({
+    ...(alerts && { lead: bulb(isStale(alerts, r.placement)) }),
+    ...row(`<a href="${placementPath(r.placement.id)}">${esc(grouped || short ? r.placement.name : label(r.placement))}</a>${
+      r.pending ? ' <span class="badge" title="Opérations postérieures à la dernière valeur">à actualiser</span>' : ''}`, r, r.placement.category, basisOf([r])),
+    ...extra,
+  });
+  const rows = grouped ? byOrganisme(results).flatMap(([organisme, own]) => {
+    const key = `etab:${organisme}`;
+    const open = isOpen(key, true) || filters.text !== ''; // une recherche montre ce qu'elle trouve
+    // Repliée ou non, la ligne de l'organisme signale un retard parmi ses placements.
+    const late = alerts && own.some((r) => isStale(alerts, r.placement));
+    return [{ attrs: 'class="type"', ...(late && { lead: bulb(true) }),
+      ...sumRow(`<button class="toggle" data-fold="${esc(key)}" aria-expanded="${open}">${esc(organisme)} (${own.length})</button>`, own) },
+    ...own.map((r) => one(r, { attrs: `class="in-group" data-group="${esc(key)}" ${open ? '' : 'hidden'}` }))];
+  }) : results.map((r) => one(r));
+  if (results.length > 1) rows.push({ attrs: 'class="total"', ...sumRow('Total', results) });
   return cardTable(['Placement', ...COLUMNS], rows, { empty: 'Aucun placement ne correspond.', lead: alerts && 'État' });
 }
+
+/** [[organisme, résultats]] par ordre alphabétique. */
+const byOrganisme = (results) => organismeCounts(results.map((r) => r.placement))
+  .map(([organisme]) => [organisme, results.filter((r) => r.placement.organisme === organisme)]);
 
 export const placementSettings = (results) => `<section class="card"><h2>Réglages des placements</h2>
   ${results.map((r) => {
@@ -53,15 +76,20 @@ export function placementList(organismes, results, alerts) {
   return `<section class="card">
     <div class="filters"><input type="text" id="f-text" aria-label="Filtrer par nom" placeholder="Filtrer par nom" value="${esc(filters.text)}">
       ${choice('category', 'Tous les types', CATEGORIES)}${choice('organisme', 'Tous les placements', organismes)}</div>
-    <div id="rows">${placementTable(matching(results), alerts)}</div>
+    <div id="rows">${placementTable(matching(results), alerts, { grouped: true })}</div>
     <p class="muted">${bulb(false)} à jour · ${bulb(true)} à mettre à jour (voir la cloche).</p>
-    <p class="muted">Pour changer le type d’un placement ou le supprimer, ouvrez-le.</p></section>`;
+    <p class="muted">Cliquez sur un organisme pour replier ses placements. Pour changer le type d’un placement ou le supprimer, ouvrez-le.</p></section>`;
 }
 
 /** Seul le tableau est redessiné pendant la saisie. */
 export function bindPlacementFilters(root, results, alerts) {
   for (const name of ['text', 'organisme', 'category']) {
     const control = root.querySelector(`#f-${name}`);
-    if (control) control.oninput = () => { filters[name] = control.value; root.querySelector('#rows').innerHTML = placementTable(matching(results), alerts); };
+    if (control) control.oninput = () => {
+      filters[name] = control.value;
+      const zone = root.querySelector('#rows');
+      zone.innerHTML = placementTable(matching(results), alerts, { grouped: true });
+      bindFolds(zone); // les organismes restent repliables après un filtrage
+    };
   }
 }

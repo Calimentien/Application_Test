@@ -19,6 +19,7 @@ const WIDTHS = [1280, 1100, 960, 900, 390, 320];
 const PAGES = ['/#/accueil', '/#/synthese', '/#/comparaison', '/#/placements', '/#/prets', '/#/prets/Pr%C3%AAt%20d%E2%80%99exemple', '/#/banque/Banque%20d%E2%80%99exemple%20au%20nom%20assez%20long', '/#/banque/Banque%20non%20pr%C3%A9cis%C3%A9e',
   '/#/organisme/Exemple%20Vie',
   '/#/organisme/Bienpr%C3%AAter', '/#/organisme/Swaper', '/#/organisme/PeerBerry', '/#/organisme/BoursoBank',
+  '/#/placement/BoursoBank%7CLivret%20A%20au%20nom%20assez%20long',
   '/#/import', '/#/donnees', '/#/notifications', '/admin', '/activites', '/compte'];
 const password = 'mot-de-passe-d-audit';
 
@@ -180,7 +181,7 @@ describe('usages', () => {
     await page.click('#menu');
     await page.fill('#sidebar input[type=search]', 'Vie');
     await page.press('#sidebar input[type=search]', 'Enter');
-    await expect.poll(() => page.locator('#rows tbody tr').count()).toBe(1);
+    await expect.poll(() => page.locator('#rows tr.in-group').count()).toBe(1);
     await page.click('#menu');
     await page.click('[data-logout]');
     await page.waitForURL('**/login');
@@ -246,7 +247,7 @@ describe('usages', () => {
     const { page, errors } = await open('light');
     await signIn(page);
     await show(page, '/#/placements');
-    const row = page.locator('#rows tbody tr', { hasText: 'Swaper' });
+    const row = page.locator('#rows tr.in-group', { hasText: 'Swaper' });
     expect(await row.locator('.bulb').getAttribute('aria-label')).toBe('Données à mettre à jour');
     await page.fill('#f-text', 'Swaper');
     expect(await row.locator('.bulb.neg').count()).toBe(1);
@@ -282,6 +283,29 @@ describe('usages', () => {
     expect(await page.locator('#view h2.section').allInnerTexts()).toEqual(['Placements', 'Prêts', 'Mes placements', 'Mes prêts']);
     await page.locator('#view a.project', { hasText: 'Banque non précisée' }).click();
     await expect.poll(() => page.locator('h1').innerText()).toBe('Banque non précisée');
+    expect(errors).toEqual([]);
+  }, 60000);
+
+  it('les placements sont rangés par organisme, comme les prêts par banque', async () => {
+    const { page, errors } = await open('light');
+    await signIn(page);
+    await show(page, '/#/placements');
+    expect(await page.locator('#sidebar a', { hasText: 'BoursoBank (2)' }).count()).toBe(1);
+    const line = page.locator('#rows tr.in-group', { hasText: 'Livret A au nom' });
+    const group = page.locator('#rows button.toggle', { hasText: 'BoursoBank (2)' });
+    await group.click();
+    await expect.poll(() => line.isVisible()).toBe(false);
+    await page.fill('#f-text', 'Livret');
+    await expect.poll(() => line.isVisible()).toBe(true);
+    await page.fill('#f-text', '');
+    await group.click();
+    await expect.poll(() => line.isVisible()).toBe(true);
+    await page.locator('#sidebar a', { hasText: 'BoursoBank (2)' }).click();
+    await expect.poll(() => page.locator('#view .setting').count()).toBe(0);
+    await page.locator('#view a', { hasText: 'Livret A au nom' }).click();
+    await expect.poll(() => page.locator('#crumbs').innerText()).toContain('Placements / BoursoBank / Livret A');
+    expect(await page.locator('#view .setting').count()).toBe(1);
+    expect(await page.locator('#sidebar a[aria-current=page]').innerText()).toBe('BoursoBank (2)');
     expect(errors).toEqual([]);
   }, 60000);
 
