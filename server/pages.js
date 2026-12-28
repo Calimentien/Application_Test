@@ -5,6 +5,7 @@ import { esc } from '../src/format.js';
 import { menu } from '../src/menu.js';
 import { cardTable } from '../src/ui.js';
 import { ROLES } from './auth.js';
+import { EVENTS_MAX, FAILURES_MAX, isFailure } from './journal.js';
 
 const asset = (name, type, cache) => [readFileSync(new URL(name, import.meta.url)), { 'Content-Type': type, ...(cache && { 'Cache-Control': cache }) }];
 /** Servis sans connexion : paysage original (dessin vectoriel) et bouton « œil ». */
@@ -88,14 +89,13 @@ const COLUMNS = ['Événement', 'Identifiant', 'Adresse IP'];
 
 /** Connexions et essais, les plus récents d'abord. */
 export function activityPage({ entries, csrf, organismes, prets, version, alerts }) {
-  const failed = (event) => event === 'connexion refusée' || event === 'connexion bloquée';
   const rows = entries.map((e) => ({ name: moment.format(new Date(e.at)), cells: [
-    `<span${failed(e.event) ? ' class="neg"' : ''}>${esc(e.event[0].toUpperCase() + e.event.slice(1))}</span>`,
+    `<span${isFailure(e) ? ' class="neg"' : ''}>${esc(e.event[0].toUpperCase() + e.event.slice(1))}</span>`,
     e.user ? esc(e.user) : '<span class="muted">inconnu</span>', e.ip ? esc(e.ip) : '—',
   ].map((v) => [v]) }));
-  const failures = entries.filter((e) => failed(e.event)).length;
+  const failures = entries.filter(isFailure).length;
   return shell('Activités', `<p class="muted">Connexions, essais refusés ou bloqués et changements de comptes : ${entries.length} événement(s), dont ${failures} échec(s).
-    Les 1 000 plus récents sont conservés. Un identifiant inconnu n’est pas recopié : on y tape parfois son mot de passe par erreur.</p>
+    Sont conservés les ${EVENTS_MAX.toLocaleString('fr')} derniers événements et, à part, les ${FAILURES_MAX} derniers échecs. Un identifiant inconnu n’est pas recopié : on y tape parfois son mot de passe par erreur.</p>
     ${entries.length ? cardTable(['Date', ...COLUMNS], rows, { className: 'activite' }) : '<p>Aucun événement enregistré.</p>'}`,
   '/activites', { isAdmin: true, organismes, prets, csrf, version, alerts });
 }

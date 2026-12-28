@@ -1,3 +1,8 @@
+# Journaux bornés : au plus 3 fichiers de 10 Mo par conteneur, les plus anciens sont effacés.
+x-journaux: &journaux
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
 services:
   app:
     build:
@@ -5,6 +10,7 @@ services:
       args:
         VERSION_DATE: ${VERSION_DATE:-}
     restart: unless-stopped
+    logging: *journaux
     volumes:
       - ./data:/data
     # L'application n'écrit que dans /data et n'a besoin d'aucun privilège système.
@@ -15,6 +21,7 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *journaux
     ports: ["80:80", "443:443"]
     environment:
       DOMAINE: ${DOMAINE:?Indiquez DOMAINE dans le fichier .env}

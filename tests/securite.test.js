@@ -2,11 +2,13 @@
 import { execFileSync } from 'node:child_process';
 import { scryptSync } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app.js';
 import { setPassword } from '../server/auth.js';
+import { BLOCKED, REFUSED, createJournal, isFailure } from '../server/journal.js';
 import { demoData } from '../src/demo.js';
 import { emptyState, merge } from '../src/store.js';
 import { isValidState } from '../src/validate.js';
@@ -154,6 +156,29 @@ describe('données d’un prêt', () => {
   });
 });
 
+describe('A09 journal', () => {
+  it('garde les événements importants malgré une rafale d’échecs, et reprend l’ancien journal', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'journal-'));
+    const old = (event, i) => ({ at: new Date(i * 1000).toISOString(), event });
+    await writeFile(join(root, 'journal.json'), JSON.stringify(Array.from({ length: 1000 }, (_, i) => old(i % 2 ? REFUSED : 'connexion', i))));
+    const journal = createJournal(root);
+    for (let i = 0; i < 520; i++) journal.record(i % 10 ? REFUSED : BLOCKED, { ip: '1.1.1.1' });
+    await journal.record('compte créé', { user: 'a' });
+    const list = await journal.list();
+    expect([list.filter(isFailure).length, list.filter((e) => e.event === 'connexion').length, list[0].event]).toEqual([500, 500, 'compte créé']);
+    expect(list.every((e, i) => !i || e.at <= list[i - 1].at)).toBe(true);
+    expect(await readFile(join(root, 'journal.json'), 'utf8')).not.toContain(REFUSED);
+    await rm(root, { recursive: true, force: true });
+  });
+  it('refuse une adresse mal formée sans erreur interne ni trace', async () => {
+    const errors = vi.spyOn(console, 'error');
+    const { port } = new URL(url);
+    const status = await new Promise((done, fail) => { request({ port, path: '//' }, (res) => { res.resume(); done(res.statusCode); }).on('error', fail).end(); });
+    expect([status, errors.mock.calls.length]).toEqual([400, 0]);
+    errors.mockRestore();
+  });
+});
+
 describe('A09 page « Activités »', () => {
   const sessionOf = async (user, ip) => (await login(user, password, ip)).headers.get('set-cookie').split(';')[0];
   const activity = (cookie) => fetch(`${url}/activites`, { headers: { cookie }, redirect: 'manual' });
@@ -168,7 +193,7 @@ describe('A09 page « Activités »', () => {
     expect(res.status).toBe(200);
     for (const text of ['Connexion refusée', 'Connexion bloquée', '10.9.9.9', 'gardien', 'inconnu']) expect(page).toContain(text);
     expect(page.match(/>Connexion bloquée</g)).toHaveLength(1);
-    const stored = await readFile(join(dir, 'data', 'journal.json'), 'utf8');
+    const stored = (await Promise.all(['journal.json', 'essais.json'].map((f) => readFile(join(dir, 'data', f), 'utf8')))).join();
     for (const secret of [password, 'mauvais-mot-de-passe', 'secret-tape-par-erreur', '<script>']) expect(stored + page).not.toContain(secret === '<script>' ? '<script>alert' : secret);
   });
   it('réservée à l’administrateur', async () => {

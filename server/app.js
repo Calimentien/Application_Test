@@ -92,6 +92,8 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
   }
 
   function contextOf(req, res) {
+    // Adresse mal formée, comme « // » : refusée sans rien écrire dans le journal.
+    if (!URL.canParse(req.url, 'http://localhost')) throw Object.assign(new Error('Adresse invalide'), { status: 400 });
     const url = new URL(req.url, 'http://localhost');
     return {
       req, url, pathname: url.pathname, ...responder(req, res),

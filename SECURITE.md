@@ -14,7 +14,7 @@ S'ils échouent sur `main`, la version n'est ni publiée ni installée sur le VP
 | A06 Conception | Dix essais de mot de passe, puis cinq minutes d’attente, par adresse (par réseau /64 en IPv6). |
 | A07 Authentification | 12 caractères minimum, session de 12 h au plus, fermée après 15 minutes d’inactivité ou si le compte change. |
 | A08 Intégrité | Sauvegardes et envois vérifiés champ par champ ; le VPS n’installe que `valide`. |
-| A09 Journalisation | Connexions et changements de comptes : `docker compose logs app \| grep securite`. |
+| A09 Journalisation | Connexions et changements de comptes, journaux de taille limitée : `docker compose logs app \| grep securite`. |
 | A10 Erreurs | Une erreur ne renvoie aucun détail ; un fichier abîmé n’est jamais écrasé par du vide. |
 
 ## Ce qui dépend de vous
@@ -31,4 +31,4 @@ S'ils échouent sur `main`, la version n'est ni publiée ni installée sur le VP
 - Personne n’est alerté automatiquement ; le journal doit être consulté.
 - Les actions GitHub et les images Docker sont désignées par étiquette, pas par empreinte.
 
-Page « Activités » (administrateur) : les 1 000 derniers événements sont conservés dans `data/journal.json`, avec les adresses IP ; jamais de mot de passe ni d’identifiant inconnu.
+Page « Activités » (administrateur) : les 1 000 derniers événements sont conservés dans `data/journal.json` et, à part, les 500 derniers essais refusés ou bloqués dans `data/essais.json`, avec les adresses IP. Des essais en masse ne peuvent donc pas effacer le reste ; jamais de mot de passe ni d’identifiant inconnu.
