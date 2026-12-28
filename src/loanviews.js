@@ -83,6 +83,11 @@ function insuranceColumn(rows) {
 
 const loanLink = (s) => `<a href="${loanPath(s.loan.name)}">${esc(s.loan.name)}</a>`;
 const paymentText = (s) => (s.payment ? euros(s.payment) : '—');
+/** La part du capital remboursé, en jauge et en chiffres. */
+const progress = (s) => {
+  const value = Math.round((s.repaid / (s.borrowed || 1)) * 100);
+  return `<span><progress class="loan-progress inline" max="100" value="${value}" aria-label="Capital remboursé : ${value} %"></progress>${value} %</span>`;
+};
 const totalLine = (line, total) => ({ attrs: 'class="total"', ...line('Total', total) });
 
 /** Liste des prêts ; « grouped » : une ligne par banque avec ses totaux, ses prêts repliables en dessous. */
@@ -91,7 +96,7 @@ function loanTable(list, { grouped = false } = {}) {
   const insurance = insuranceColumn(rows);
   const line = (name, s) => ({
     name,
-    cells: [euros(s.borrowed), euros(s.remaining), share(s.repaid, s.borrowed), paymentText(s), insurance.text(s), euros(s.interestDue), day(s.end)].map((v) => [v]),
+    cells: [euros(s.borrowed), euros(s.remaining), progress(s), paymentText(s), insurance.text(s), euros(s.interestDue), day(s.end)].map((v) => [v]),
   });
   const under = (s) => (s.loan.organisme ? `<div class="muted">${esc(s.loan.organisme)}</div>` : '');
   const lines = grouped ? byBank(rows, (s) => s.loan).flatMap(([bank, own]) => {
@@ -101,7 +106,7 @@ function loanTable(list, { grouped = false } = {}) {
       ...own.map((s) => ({ attrs: `class="in-bank" data-group="${esc(key)}" ${open ? '' : 'hidden'}`, lead: bulb(false), ...line(loanLink(s), s) }))];
   }) : rows.map((s) => line(`${loanLink(s)}${under(s)}`, s));
   if (rows.length > 1) lines.push(totalLine(line, totalOf(rows)));
-  return cardTable(['Prêt', 'Emprunté', 'Restant dû', 'Remboursé', 'Mensualité', insurance.title, 'Intérêts à payer', 'Fin'], lines, { lead: grouped && 'État' });
+  return cardTable(['Prêt', 'Emprunté', 'Restant dû', 'Avancement', 'Mensualité', insurance.title, 'Intérêts à payer', 'Fin'], lines, { lead: grouped && 'État', className: 'loans' });
 }
 
 /** Page d'une banque : ses totaux, puis un prêt par ligne. */
@@ -111,10 +116,6 @@ export function renderBank(root, state, bank) {
   const total = totalOf(rows);
   const insurance = insuranceColumn(rows);
   const insured = insurance.mixed ? 'assurance' : insurance.included ? 'dont assurance' : 'assurance en plus';
-  const progress = (s) => {
-    const value = Math.round((s.repaid / (s.borrowed || 1)) * 100);
-    return `<span><progress class="loan-progress inline" max="100" value="${value}" aria-label="Capital remboursé : ${value} %"></progress>${value} %</span>`;
-  };
   const line = (name, s) => ({ name, cells: [paymentText(s), insurance.text(s), euros(s.remaining), progress(s), day(s.end)].map((v) => [v]) });
   const lines = rows.map((s) => ({ lead: bulb(false), ...line(loanLink(s), s) }));
   if (rows.length > 1) lines.push(totalLine(line, total));

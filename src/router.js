@@ -2,7 +2,7 @@
 export const PAGES = {
   accueil: 'Accueil',
   synthese: 'Synthèse',
-  comparaison: 'Comparaison',
+  comparaison: 'Compare placements',
   placements: 'Liste placements',
   prets: 'Liste prêts',
   import: 'Importer',

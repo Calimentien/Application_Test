@@ -43,7 +43,7 @@ Pour essayer : « Voir avec des données d'exemple », ou importez `exemples/exe
 
 Importez le tableau d’amortissement (Excel ou CSV) avec « + Importer » : il est reconnu à ses colonnes
 date (ou « Échéance »), capital, intérêts et capital restant dû ; mensualité et assurance sont
-facultatives. « Liste prêts » les récapitule, et « Synthèse » comme « Comparaison » ont une partie « Prêts ».
+facultatives. « Liste prêts » les récapitule, et « Synthèse » comme « Compare placements » ont une partie « Prêts ».
 On peut indiquer l’organisme prêteur (à l’import ou sur la page du prêt) et filtrer « Liste prêts » par nom ou organisme.
 Chaque prêt apparaît dans la catégorie « Prêts » du menu ; sa page montre le capital restant dû, la prochaine échéance, les intérêts et
 l’assurance payés et à venir. Un prêt est une dette : il ne compte jamais dans les placements.
