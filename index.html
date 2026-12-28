@@ -32,11 +32,12 @@
           <div class="card" id="last-data"><h2>Dernières données par organisme</h2><ul id="last-data-list"></ul></div>
         </section>
         <section id="page-donnees" hidden>
-          <div class="card"><h2>Sauvegarde</h2><p class="muted" id="storage-note">Vos fichiers sont lus et conservés uniquement dans ce navigateur. Rien n’est envoyé sur Internet.</p>
+          <div class="card"><h2>Sauvegarde et Restauration</h2><p class="muted" id="storage-note">Vos fichiers sont lus et conservés uniquement dans ce navigateur. Rien n’est envoyé sur Internet.</p>
             <div class="actions">
               <button id="backup">Sauvegarder mes données</button>
               <label class="button">Restaurer une sauvegarde<input id="restore" type="file" accept=".json" hidden /></label>
-            </div></div>
+            </div>
+            <p class="muted">Seul un fichier au format JSON peut être restauré, pas un fichier CSV.</p></div>
           <div class="card" id="part"><h2>Sauvegarder un seul placement ou prêt</h2>
             <p class="muted">La restauration d’un fichier JSON ne remplace que ce placement ou ce prêt. Le CSV s’ouvre dans Excel.</p>
             <div class="actions"><select id="part-choice" aria-label="Placement ou prêt à sauvegarder"></select><select id="part-format" aria-label="Format du fichier"><option value="json">JSON (restaurable)</option><option value="csv">CSV (Excel)</option></select><button id="backup-part">Sauvegarder</button></div></div>
