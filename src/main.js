@@ -46,6 +46,7 @@ function saveWithUndo(next, message) {
 
 const actions = {
   update: (id, patch) => save({ ...state, placements: { ...state.placements, [id]: { ...state.placements[id], ...patch } } }),
+  lender: (name, organisme) => save(setLoan(state, name, state.loans[name].schedule, organisme)),
   removeLoan: (name) => { if (confirm('Supprimer ce prêt et son échéancier ?')) save(removeLoan(state, name)); },
   remove: (id) => { if (confirm('Supprimer ce placement et tout son historique ?')) save(removePlacement(state, id)); },
 };
@@ -95,8 +96,8 @@ async function importFile(file) {
   const read = await readImport(file, state);
   if (!read) return;
   if (read.loan) {
-    const { name, schedule } = read.loan;
-    const next = setLoan(state, name, schedule);
+    const { name, schedule, organisme } = read.loan;
+    const next = setLoan(state, name, schedule, organisme);
     (next.imports ??= []).push({ file: file.name, organisme: 'Prêts', at: new Date().toISOString() });
     saveWithUndo(next, `${file.name} : ${schedule.length} échéances enregistrées pour « ${name} » (page Prêts).`);
     store.upload('Prêts', file);

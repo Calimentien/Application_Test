@@ -108,12 +108,14 @@ export function askSheet(fileName, names) {
     () => +dialog().querySelector('#sheet').value);
 }
 
-export function askLoanName(fileName, suggestion) {
+export function askLoan(fileName, suggestion, organisme = '') {
   return open(`<h2>${esc(fileName)}</h2><p class="muted">Échéancier de prêt reconnu. Un prêt déjà enregistré sous ce nom sera remplacé.</p>
-    ${field('Nom du prêt', `<input type="text" id="loan" maxlength="60" value="${esc(suggestion)}">`)}`,
+    ${field('Nom du prêt', `<input type="text" id="loan" maxlength="60" value="${esc(suggestion)}">`)}
+    ${field('Organisme prêteur (facultatif)', `<input type="text" id="lender" maxlength="60" value="${esc(organisme)}">`)}`,
   () => {
     const name = dialog().querySelector('#loan').value.trim();
-    return name && name !== '__proto__' ? { name } : 'Donnez un nom à ce prêt.';
+    const lender = dialog().querySelector('#lender').value.trim();
+    return name && name !== '__proto__' ? { name, organisme: lender || undefined } : 'Donnez un nom à ce prêt.';
   });
 }
 

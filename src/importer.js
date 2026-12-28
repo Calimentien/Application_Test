@@ -1,7 +1,7 @@
 // Lecture d'un fichier déposé : quel format, et quelles questions poser.
 import readExcelFile from 'read-excel-file/browser';
 import { isBienPreter, readBienPreter, ORGANISME as BIENPRETER } from './bienpreter.js';
-import { askKnown, askLoanName, askProfile, askSheet } from './dialogs.js';
+import { askKnown, askLoan, askProfile, askSheet } from './dialogs.js';
 import { extractRecords, headersOf, signatureOf } from './import.js';
 import { decodeText, parseCsv } from './parse.js';
 import { isSchedule, readSchedule } from './loans.js';
@@ -28,8 +28,9 @@ export async function readImport(file, state) {
   if (isSchedule(rows)) {
     const schedule = readSchedule(rows);
     const known = Object.keys(state.loans ?? {});
-    const answer = await askLoanName(file.name, known.length === 1 ? known[0] : 'Prêt immobilier');
-    return answer && { loan: { name: answer.name, schedule } };
+    const suggestion = known.length === 1 ? known[0] : 'Prêt immobilier';
+    const answer = await askLoan(file.name, suggestion, state.loans?.[suggestion]?.organisme);
+    return answer && { loan: { ...answer, schedule } };
   }
   // Format reconnu d'office : aucune question à poser.
   if (isBienPreter(rows)) return { result: readBienPreter(rows), organisme: BIENPRETER, category: 'Crowdlending' };

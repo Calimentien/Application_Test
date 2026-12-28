@@ -43,7 +43,7 @@ function fakeState() {
   for (const [id, category] of Object.entries(demo.categories)) state.placements[id].category = category;
   // Prêt inventé, assez long pour remplir la page.
   const schedule = Array.from({ length: 240 }, (_, i) => [new Date(Date.UTC(2020, i, 5)).toISOString().slice(0, 10), 1070, 1000, 50, 20, 240000 - 1000 * (i + 1)]);
-  return setLoan(setLoan(state, 'Prêt d’exemple', schedule), 'Second prêt au nom assez long', schedule.slice(0, 120));
+  return setLoan(setLoan(state, 'Prêt d’exemple', schedule, 'Banque d’exemple au nom assez long'), 'Second prêt au nom assez long', schedule.slice(0, 120));
 }
 
 /** Exécuté dans la page. Renvoie la liste des défauts visibles. */

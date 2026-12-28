@@ -269,6 +269,13 @@ describe('prêt', () => {
     expect(loanCurves(loan).map((c) => [c.remaining, c.capital, c.interest, c.insurance, c.cost]))
       .toEqual([[2000, 1000, 10, 5, 15], [1000, 1000, 17, 10, 27], [0, 1000, 20, 15, 35]]);
   });
+  it('garde l’organisme prêteur quand l’échéancier est réimporté', () => {
+    const once = setLoan(emptyState(), 'Prêt', loan.schedule, 'Banque X');
+    expect(setLoan(once, 'Prêt', loan.schedule).loans['Prêt'].organisme).toBe('Banque X');
+    expect(setLoan(once, 'Prêt', loan.schedule, '').loans['Prêt'].organisme).toBeUndefined();
+    expect(isValidState(once)).toBe(true);
+    expect(isValidState({ ...once, loans: { x: { name: 'x', organisme: 1, schedule: loan.schedule } } })).toBe(false);
+  });
   it('reconnaît une assurance comprise ou non dans la mensualité', () => {
     expect(insuranceIncluded(['2025-01-05', 1015, 1000, 10, 5, 0])).toBe(true);
     expect(insuranceIncluded(['2025-01-05', 1010, 1000, 10, 5, 0])).toBe(false);

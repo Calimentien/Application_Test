@@ -76,6 +76,7 @@ a { color: var(--link); }
 .list li { margin: 6px 0; }
 .badge { font-size: .75rem; padding: 1px 6px; border-radius: 4px; background: rgba(251,179,21,.25); }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.filters > * { max-width: 100%; min-width: 0; }
 .empty { text-align: center; }
 @media (max-width: 800px) { main { padding: 12px; } }
 input[type=checkbox] { width: 20px; height: 20px; flex: none; }

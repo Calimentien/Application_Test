@@ -49,10 +49,11 @@ export function removePlacement(state, id) {
   return next;
 }
 
-/** Un nouvel échéancier du même nom remplace l'ancien. */
-export function setLoan(state, name, schedule) {
+/** Un nouvel échéancier du même nom remplace l'ancien ; sans organisme indiqué, on garde le précédent. */
+export function setLoan(state, name, schedule, organisme) {
   const next = structuredClone(state);
-  next.loans = { ...next.loans, [name]: { name, schedule } };
+  const bank = organisme ?? next.loans?.[name]?.organisme;
+  next.loans = { ...next.loans, [name]: { name, ...(bank && { organisme: bank }), schedule } };
   return next;
 }
 
@@ -103,7 +104,7 @@ const isDetails = (d) => isObject(d) && Object.entries(d).every(([key, v]) => {
 });
 
 // Prêt : des échéances [date, mensualité, capital, intérêts, assurance, restant dû].
-const isLoan = (l) => isObject(l) && isText(l.name) && Array.isArray(l.schedule) && l.schedule.length > 0
+const isLoan = (l) => isObject(l) && isText(l.name) && (l.organisme === undefined || isText(l.organisme)) && Array.isArray(l.schedule) && l.schedule.length > 0
   && l.schedule.every((r) => Array.isArray(r) && r.length === 6 && isDate(r[0]) && r.slice(1).every((x) => Number.isFinite(x)));
 
 /** Une sauvegarde restaurée ou un envoi au serveur sont des données non fiables : tout est vérifié. */
