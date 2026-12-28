@@ -44,7 +44,7 @@ const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke=
 /** Écran de connexion : le formulaire posé sur un paysage. */
 const layout = (title, content) => document(title, `:root{color-scheme:light dark;--card:rgba(255,255,255,.9);--ink:#191919}@media(prefers-color-scheme:dark){:root{--card:rgba(20,24,30,.86);--ink:#efefef}}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font:16px system-ui,sans-serif;background:#2b5f94 url(/fond.svg) center/cover no-repeat fixed;color:var(--ink)}
-main{width:100%;max-width:340px;padding:8px 26px 18px;border-radius:14px;background:var(--card);box-shadow:0 12px 40px rgba(0,0,0,.35)}button{width:100%;margin-top:6px}label>input{margin-bottom:10px}.mdp{position:relative;margin:4px 0 10px}.mdp input{width:100%;margin:0;padding-right:44px}.mdp .oeil{position:absolute;right:0;top:0;bottom:0;width:42px;margin:0;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:0;color:inherit;cursor:pointer}.mdp .oeil[hidden]{display:none}.oeil[aria-pressed=false] .barre{display:none}${FORMS}`, `<main><h1>${title}</h1>${content}</main>`);
+main{width:100%;max-width:340px;padding:8px 26px 18px;border-radius:14px;background:var(--card);box-shadow:0 12px 40px rgba(0,0,0,.35)}button{width:100%;margin-top:6px}label>input{margin-bottom:10px}h1{margin-bottom:0}.version{margin:0 0 14px;font-size:.75rem}.mdp{position:relative;margin:4px 0 10px}.mdp input{width:100%;margin:0;padding-right:44px}.mdp .oeil{position:absolute;right:0;top:0;bottom:0;width:42px;margin:0;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:0;color:inherit;cursor:pointer}.mdp .oeil[hidden]{display:none}.oeil[aria-pressed=false] .barre{display:none}${FORMS}`, `<main><h1>${title}</h1>${content}</main>`);
 
 const notice = ({ error, done }) => (error ? `<p class="erreur" role="alert">${esc(error)}</p>` : done ? `<p class="ok" role="status">${esc(done)}</p>` : '');
 const hidden = (name, value) => `<input type="hidden" name="${name}" value="${esc(value)}">`;
@@ -54,7 +54,7 @@ ${content}</form>`;
 const roleSelect = (selected) => `<label>Rôle<select name="role">${Object.entries(ROLES)
   .map(([v, t]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
 
-export const loginPage = (message) => layout('Mes placements', `${notice({ error: message })}
+export const loginPage = (message, version) => layout('Mes placements', `${version ? `<p class="version" title="Version de l’application">${esc(version)}</p>` : ''}${notice({ error: message })}
 <form method="post" action="/login"><label>Identifiant<input name="user" autocomplete="username" required></label>
 <label for="mdp">Mot de passe</label><div class="mdp"><input id="mdp" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
 <button type="button" class="oeil" title="Afficher le mot de passe" aria-label="Afficher le mot de passe" aria-pressed="false" hidden>${EYE}</button></div><button>Se connecter</button></form><script src="/oeil.js" defer></script>`);

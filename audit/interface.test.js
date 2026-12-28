@@ -153,6 +153,7 @@ describe.each(['light', 'dark'])('thème %s', (scheme) => {
       await page.setViewportSize({ width, height: 800 });
       await check(`/login à ${width} px`);
     }
+    expect(await page.locator('main .version').innerText()).toMatch(/^\d{4}\.\d{2}\.\d{2}_\d{2}h\d{2}$/);
     await signIn(page);
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 800 });

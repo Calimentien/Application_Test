@@ -48,8 +48,11 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
 
   const formOf = async (req) => new URLSearchParams((await body(req, 4096)).toString());
 
+  const appVersion = () => readFile(join(distDir, 'version.txt'), 'utf8').catch(() => '');
+
   async function login(req, send, ip) {
-    const page = (status, message) => send(status, loginPage(message), HTML);
+    const version = await appVersion();
+    const page = (status, message) => send(status, loginPage(message, version), HTML);
     if (!(await auth.configured())) return page(503, 'Aucun mot de passe défini sur le serveur.');
     if (req.method !== 'POST') return page(200, req.url.endsWith('?inactif') ? 'Déconnecté après 15 minutes d’inactivité.' : undefined);
     const form = await formOf(req);
@@ -144,7 +147,7 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
     }
     const { state } = await exclusive(() => storage.load());
     const organismes = [...new Set(Object.values(state.placements).map((p) => p.organisme))].sort((a, b) => a.localeCompare(b, 'fr'));
-    const version = await readFile(join(distDir, 'version.txt'), 'utf8').catch(() => '');
+    const version = await appVersion();
     const common = { csrf: me.csrf, organismes, prets: Object.keys(state.loans ?? {}), alerts: staleData(state), version, ...messages };
     let page;
     if (path === '/admin') page = adminPage({ users: await auth.list(), me: me.user, ...common });
