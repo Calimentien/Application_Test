@@ -61,6 +61,12 @@ La page « Synthèse » compare les types de placement et leurs organismes. Le r
 (sur cette page et sur celle de chaque organisme) ignore l’effet des versements et retraits ;
 entre deux relevés éloignés, le gain est réparti régulièrement sur la période.
 
+## Notifications
+
+La cloche de la barre du haut signale les organismes dont la dernière donnée a plus de trois mois.
+Le nombre affiché est celui des organismes à mettre à jour ; la liste mène à chacun d’eux. Les prêts,
+suivis par leur échéancier, ne sont pas concernés.
+
 ## Version
 
 Le bandeau indique la version « Année.Mois.Jour_Heure » (heure de Paris) du dernier changement du code.

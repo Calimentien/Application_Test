@@ -8,6 +8,14 @@
 .topbar button, .topbar .button { white-space: nowrap; background: transparent; border-color: #6f8fbb; color: #fff; }
 .topbar .button.primary { background: #fff; border-color: #fff; color: #123a6b; font-weight: 600; }
 .layout { display: flex; align-items: flex-start; }
+/* Cloche des notifications : la liste s'ouvre sous la barre, sans déborder sur téléphone. */
+.alerts summary { display: flex; align-items: center; justify-content: center; position: relative; width: 40px; height: 40px; cursor: pointer; list-style: none; border-radius: 7px; }
+.alerts summary::-webkit-details-marker { display: none; }
+.alerts .badge { position: absolute; top: 2px; right: 1px; min-width: 17px; padding: 0 3px; box-sizing: border-box; border-radius: 9px; background: #b3261e; color: #fff; font-size: .68rem; font-weight: 700; line-height: 17px; text-align: center; }
+.alerts .panel { position: absolute; top: 58px; right: 8px; width: 320px; max-width: calc(100vw - 16px); max-height: calc(100vh - 80px); overflow-y: auto; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.alerts .panel p { margin: 6px 0; }
+.alerts .panel ul { margin: 0; padding-left: 18px; }
+.topbar .alerts .panel a { color: var(--ink); font-weight: 600; }
 /* Fonds « paysage » en CSS seul (la politique de sécurité interdit les images intégrées).
    background-color reprend la teinte la moins lisible : c'est sur elle que l'audit mesure le contraste. */
 :root {

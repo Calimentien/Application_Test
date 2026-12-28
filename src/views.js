@@ -1,5 +1,6 @@
 // Les pages de l'application : accueil, comparaison, placements, organismes.
 import { CATEGORIES } from './import.js';
+import { lastDataOf } from './alerts.js';
 import { analyseAll, days, totalSeries, totals } from './perf.js';
 import { barChart, hideTip, lineChart, showTip } from './charts.js';
 import { day, esc, eur, pct, sign, todayIso } from './format.js';
@@ -22,9 +23,6 @@ export const organismesOf = (state) => [...new Set(Object.values(state.placement
 
 const sum = (list) => list.reduce((s, r) => s + (r.value ?? 0), 0);
 
-/** Date de la dernière valeur ou opération connue d'un organisme, ou '' s'il n'y en a pas. */
-export const lastDataOf = (state, organisme) => [...state.values, ...state.flows]
-  .reduce((m, r) => (r.date > m && state.placements[r.id]?.organisme === organisme ? r.date : m), '');
 const lastData = (state, name) => { const date = lastDataOf(state, name); return date ? `dernière donnée : ${day(date)}` : 'aucune donnée'; };
 
 /** Pour la page d'import : jusqu'où va chaque organisme. */

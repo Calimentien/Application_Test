@@ -1,4 +1,5 @@
 import './style.css';
+import { bell, staleData } from './alerts.js';
 import { hideTip } from './charts.js';
 import { demoData } from './demo.js';
 import { askValue } from './dialogs.js';
@@ -72,6 +73,7 @@ function render() {
   $('crumbs').textContent = route.page === 'accueil' ? '' : `Accueil / ${route.page === 'organisme' ? 'Placements / ' : route.name ? 'Prêts / ' : ''}${title}`;
   document.title = `${title} — Mes placements`;
   sidebar(route);
+  $('alerts').innerHTML = bell(staleData(state));
   for (const id of ['import-button', 'manual']) $(id).hidden = readOnly;
   for (const id of ['import', 'donnees']) $(`page-${id}`).hidden = route.page !== id;
   $('last-data').hidden = !organismesOf(state).length;
@@ -199,6 +201,10 @@ function search(e) {
 $('search').onsubmit = search;
 $('sidebar').addEventListener('submit', search);
 $('menu').onclick = () => $('sidebar').classList.toggle('open');
+// La liste des notifications se referme quand on clique ailleurs, ou avec Échap.
+const closeAlerts = (e) => { const open = $('alerts').querySelector('details[open]'); if (open && (e.type === 'keydown' || !open.contains(e.target))) open.open = false; };
+document.addEventListener('click', closeAlerts);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAlerts(e); });
 window.addEventListener('hashchange', () => {
   $('sidebar').classList.remove('open');
   $('notice').replaceChildren();

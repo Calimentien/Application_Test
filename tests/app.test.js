@@ -10,7 +10,7 @@ import { analyseAll } from '../src/perf.js';
 import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/formats/releve.js';
 import { isLivret, readLivret } from '../src/formats/livret.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
-import { lastDataOf } from '../src/views.js';
+import { bell, lastDataOf, staleData } from '../src/alerts.js';
 import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
 import { toCsv } from '../src/export.js';
@@ -98,6 +98,22 @@ describe('performance', () => {
     const r = analyse({}, [value('2026-01-01', 500)], []);
     expect(r.gain).toBeNull();
     expect(totals([r])).toMatchObject({ value: 500, gain: null, unmeasured: 1 });
+  });
+});
+
+describe('notifications', () => {
+  const state = (date) => ({ placements: { a: { organisme: 'Exemple' } }, values: [{ id: 'a', date, value: 1 }], flows: [] });
+  it('signale une dernière donnée de plus de trois mois, pas avant', () => {
+    expect(staleData(state('2026-12-23'), '2027-03-23')).toEqual([]);
+    expect(staleData(state('2026-12-23'), '2027-03-24')).toEqual([{ organisme: 'Exemple', date: '2026-12-23' }]);
+  });
+  it('compte en mois même en fin de mois', () => {
+    expect(staleData(state('2026-11-30'), '2027-02-28')).toEqual([]);
+    expect(staleData(state('2026-11-30'), '2027-03-01')).toHaveLength(1);
+  });
+  it('affiche leur nombre sur la cloche', () => {
+    expect(bell([{ organisme: 'A & B', date: '2026-01-02' }])).toContain('Notifications : 1');
+    expect(bell([])).toContain('Aucune notification.');
   });
 });
 

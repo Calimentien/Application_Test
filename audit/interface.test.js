@@ -198,6 +198,29 @@ describe('usages', () => {
     expect(errors).toEqual([]);
   }, 60000);
 
+  it('la cloche liste les données de plus de trois mois, sur téléphone aussi', async () => {
+    const { page, errors } = await open('light');
+    await page.setViewportSize({ width: 320, height: 800 });
+    await signIn(page);
+    for (const path of ['/#/accueil', '/compte']) {
+      await show(page, path);
+      await page.click('.alerts summary');
+      await page.locator('.alerts .panel').waitFor();
+      expect(await page.locator('.alerts .panel li').count()).toBeGreaterThan(0);
+      expect(await page.evaluate(inspect)).toEqual([]);
+      await page.click('.alerts summary');
+    }
+    await show(page, '/#/accueil');
+    await page.click('.alerts summary');
+    await page.press('body', 'Escape');
+    await expect.poll(() => page.locator('.alerts .panel').isVisible()).toBe(false);
+    await page.click('.alerts summary');
+    await page.locator('.alerts li a', { hasText: 'Bienprêter' }).click();
+    await expect.poll(() => page.locator('h1').innerText()).toBe('Bienprêter');
+    expect(await page.locator('.alerts .panel').isVisible()).toBe(false);
+    expect(errors).toEqual([]);
+  }, 60000);
+
   it('le PER n’est importé qu’avec ses deux fichiers', async () => {
     const { page, errors } = await open('light');
     await signIn(page);

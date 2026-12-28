@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
+import { staleData } from '../src/alerts.js';
 import { isValidState } from '../src/store.js';
 import { AccountError, createAuth } from './auth.js';
 import { accountPage, activityPage, adminPage, loginPage, STATIC } from './pages.js';
@@ -144,7 +145,7 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
     const { state } = await exclusive(() => storage.load());
     const organismes = [...new Set(Object.values(state.placements).map((p) => p.organisme))].sort((a, b) => a.localeCompare(b, 'fr'));
     const version = await readFile(join(distDir, 'version.txt'), 'utf8').catch(() => '');
-    const common = { csrf: me.csrf, organismes, prets: Object.keys(state.loans ?? {}), version, ...messages };
+    const common = { csrf: me.csrf, organismes, prets: Object.keys(state.loans ?? {}), alerts: staleData(state), version, ...messages };
     let page;
     if (path === '/admin') page = adminPage({ users: await auth.list(), me: me.user, ...common });
     else if (path === '/activites') page = activityPage({ entries: await auth.activity(), ...common });

@@ -1,5 +1,6 @@
 // Pages rendues par le serveur : connexion, administration, mot de passe. Scripts : œil du mot de passe et menu repliable.
 import { readFileSync } from 'node:fs';
+import { bell } from '../src/alerts.js';
 import { esc } from '../src/format.js';
 import { menu } from '../src/menu.js';
 import { cardTable } from '../src/ui.js';
@@ -25,12 +26,12 @@ const document = (title, style, body) => `<!doctype html><html lang="fr"><head><
 <body>${body}</body></html>`;
 
 /** Pages d'un utilisateur connecté : mêmes style et menu que l'application. */
-const shell = (title, content, current, { isAdmin, organismes, prets, csrf, version }) => {
+const shell = (title, content, current, { isAdmin, organismes, prets, csrf, version, alerts }) => {
   return document(`${title} — Mes placements`, `${APP}
 main{max-width:560px}main:has(.activite){max-width:900px}.activite td{white-space:normal;overflow-wrap:anywhere}h2{margin-top:20px}label{display:block;margin:8px 0}label>input:not([type=checkbox]),label>select{display:block;width:100%;margin-top:4px}fieldset{border:1px solid var(--border);border-radius:10px;margin:14px 0;padding:12px;background:var(--surface)}.ok{border-left:4px solid var(--good);padding-left:8px}.erreur{border-left:4px solid var(--bad);padding-left:8px}
 .sidebar form{margin:8px 10px}
 @media(max-width:800px){.layout{flex-direction:column;align-items:stretch}.sidebar{display:block;position:static;order:2;width:auto;height:auto;box-shadow:none;border-top:1px solid var(--border)}}`,
-  `<header class="topbar"><a class="brand" href="/">📈 Mes placements${version ? `<small class="version" title="Version de l’application">${esc(version)}</small>` : ''}</a></header><div class="layout">
+  `<header class="topbar"><a class="brand" href="/">📈 Mes placements${version ? `<small class="version" title="Version de l’application">${esc(version)}</small>` : ''}</a><span class="spacer"></span>${bell(alerts, '/')}</header><div class="layout">
 <nav class="sidebar" aria-label="Menu principal">${menu({
     base: '/', current, organismes, prets, canWrite: isAdmin, remote: true, admin: isAdmin,
     logout: form('/deconnexion', csrf, {}, '<button>Se déconnecter</button>'),
@@ -58,7 +59,7 @@ export const loginPage = (message) => layout('Mes placements', `${notice({ error
 <label for="mdp">Mot de passe</label><div class="mdp"><input id="mdp" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
 <button type="button" class="oeil" title="Afficher le mot de passe" aria-label="Afficher le mot de passe" aria-pressed="false" hidden>${EYE}</button></div><button>Se connecter</button></form><script src="/oeil.js" defer></script>`);
 
-export function adminPage({ users, me, csrf, organismes, prets, version, ...messages }) {
+export function adminPage({ users, me, csrf, organismes, prets, version, alerts, ...messages }) {
   const cards = users.map(({ user, role }) => {
     const self = user === me;
     return `<fieldset><legend><strong>${esc(user)}</strong>${self ? ' (vous)' : ''} — ${ROLES[role]}</legend>
@@ -74,18 +75,18 @@ export function adminPage({ users, me, csrf, organismes, prets, version, ...mess
       ${roleSelect('lecteur')}
       <p>« Lecture seule » : voit tous les placements, sans pouvoir les modifier.</p>
       <button>Créer</button>`)}
-    <h2>Utilisateurs</h2>${cards}`, '/admin', { isAdmin: true, organismes, prets, csrf, version });
+    <h2>Utilisateurs</h2>${cards}`, '/admin', { isAdmin: true, organismes, prets, csrf, version, alerts });
 }
 
-export const accountPage = ({ csrf, isAdmin, organismes, prets, version, ...messages }) => shell('Mon mot de passe', `${notice(messages)}
+export const accountPage = ({ csrf, isAdmin, organismes, prets, version, alerts, ...messages }) => shell('Mon mot de passe', `${notice(messages)}
 ${form('/compte', csrf, {}, `${password('current', 'Mot de passe actuel', 'required')}${password('password', 'Nouveau (12 caractères minimum)', 'required')}${password('again', 'Confirmation', 'required')}
-<button>Changer</button>`)}`, '/compte', { isAdmin, organismes, prets, csrf, version });
+<button>Changer</button>`)}`, '/compte', { isAdmin, organismes, prets, csrf, version, alerts });
 
 const moment = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Paris' });
 const COLUMNS = ['Événement', 'Identifiant', 'Adresse IP'];
 
 /** Connexions et essais, les plus récents d'abord. */
-export function activityPage({ entries, csrf, organismes, prets, version }) {
+export function activityPage({ entries, csrf, organismes, prets, version, alerts }) {
   const failed = (event) => event === 'connexion refusée' || event === 'connexion bloquée';
   const rows = entries.map((e) => ({ name: moment.format(new Date(e.at)), cells: [
     `<span${failed(e.event) ? ' class="neg"' : ''}>${esc(e.event[0].toUpperCase() + e.event.slice(1))}</span>`,
@@ -95,5 +96,5 @@ export function activityPage({ entries, csrf, organismes, prets, version }) {
   return shell('Activités', `<p class="muted">Connexions, essais refusés ou bloqués et changements de comptes : ${entries.length} événement(s), dont ${failures} échec(s).
     Les 1 000 plus récents sont conservés. Un identifiant inconnu n’est pas recopié : on y tape parfois son mot de passe par erreur.</p>
     ${entries.length ? cardTable(['Date', ...COLUMNS], rows, { className: 'activite' }) : '<p>Aucun événement enregistré.</p>'}`,
-  '/activites', { isAdmin: true, organismes, prets, csrf, version });
+  '/activites', { isAdmin: true, organismes, prets, csrf, version, alerts });
 }
