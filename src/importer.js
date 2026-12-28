@@ -1,6 +1,7 @@
 // Lecture d'un fichier déposé : quel format, et quelles questions poser.
 import readExcelFile from 'read-excel-file/browser';
 import { isBienPreter, readBienPreter, ORGANISME as BIENPRETER } from './bienpreter.js';
+import { isPremiereBrique, readPremiereBrique, ORGANISME as BRIQUE } from './premierebrique.js';
 import { askKnown, askLoan, askProfile, askSheet } from './dialogs.js';
 import { extractRecords, headersOf, signatureOf } from './import.js';
 import { decodeText, parseCsv } from './parse.js';
@@ -11,6 +12,8 @@ async function readRows(file) {
   const buffer = await file.arrayBuffer();
   if (/\.xlsx$/i.test(file.name)) {
     const sheets = await readExcelFile(buffer, { worker: false });
+    // La Première Brique se lit sur plusieurs feuilles à la fois.
+    if (isPremiereBrique(sheets)) return { workbook: sheets };
     // Un classeur de prêt a aussi des feuilles de synthèse : celle de l'échéancier se reconnaît seule.
     const schedule = sheets.find((s) => isSchedule(s.data));
     if (schedule) return schedule.data;
@@ -25,6 +28,7 @@ async function readRows(file) {
 export async function readImport(file, state) {
   const rows = await readRows(file);
   if (!rows) return;
+  if (rows.workbook) return { result: readPremiereBrique(rows.workbook), organisme: BRIQUE, category: 'Crowdfunding' };
   if (isSchedule(rows)) {
     const schedule = readSchedule(rows);
     const known = Object.keys(state.loans ?? {});

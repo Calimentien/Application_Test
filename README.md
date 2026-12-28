@@ -20,6 +20,10 @@ déjà importée). Hive5 ne distingue pas capital et intérêts dans ses rembour
 couvre la mise restante la solde et le surplus compte en intérêts ; un petit montant (20 % de la mise au
 plus) est compté en intérêts.
 
+**La Première Brique** est aussi reconnue (classeur « Mes prêts » et « Mes revenus ») : chaque investissement
+compte en versement à sa signature, le capital rendu en retrait, les intérêts, bonus et pénalités en revenus.
+L'export ne donne pas les liquidités du compte.
+
 Pour essayer : « Voir avec des données d'exemple », ou importez `exemples/exemple-crowdlending.csv`.
 
 ## Ce qui est calculé

@@ -4,6 +4,8 @@ import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/i
 import { emptyState, extract, isValidState, merge, removeLoan, restorePart, setLoan } from '../src/store.js';
 import { byYear, insuranceIncluded, isSchedule, loanCurves, loanRate, loanSummary, readSchedule } from '../src/loans.js';
 import { isBienPreter, readBienPreter } from '../src/bienpreter.js';
+import { isPremiereBrique, readPremiereBrique } from '../src/premierebrique.js';
+import { analyseAll } from '../src/perf.js';
 import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/releve.js';
 import { lastDataOf } from '../src/views.js';
 import { formatVersion } from '../version.js';
@@ -333,6 +335,26 @@ describe('Hive5', () => {
   });
   it('refuse un remboursement dont le placement manque', () => {
     expect(() => readHive5([...file, row('2025-03-01', 9, 'Repayment', 99, 5)])).toThrow('incomplet');
+  });
+});
+
+describe('La Première Brique', () => {
+  // Projets et chiffres inventés, avec la note qui précède les titres comme dans l'export.
+  const sheets = [
+    { sheet: 'Mes prêts', data: [['Note'], ['Date de collecte (JJ/MM/AAAA)', 'Nom du projet', 'Statut', 'Montant investi (€)', 'Date de signature (JJ/MM/AAAA)'],
+      ['01/01/2025', 'Projet A', 'Remboursée', 1000, '02/01/2025'], ['01/02/2025', 'Projet B', 'Finalisée', 500, null]] },
+    { sheet: 'Mes revenus', data: [['Projet', 'Statut', 'Montant à payer (€)', 'Part du capital (€)', 'Date de paiement (JJ/MM/AAAA)'],
+      ['Projet A', 'Payée', 1100, 1000, '01/06/2025'], ['Projet B', 'Payée', 5, 0, '01/06/2025'], ['Projet B', 'Programmée', 0, 0, null]] },
+  ];
+  it('suit l’argent placé et ce que les projets rendent', () => {
+    expect(isPremiereBrique(sheets)).toBe(true);
+    expect(isPremiereBrique([sheets[1]])).toBe(false);
+    const r = readPremiereBrique(sheets);
+    expect(r.values.map((v) => [v.date, v.value])).toEqual([['2025-01-02', 1000], ['2025-02-01', 1500], ['2025-06-01', 500]]);
+    expect(r.flows.map((f) => [f.kind, f.amount])).toEqual([['versement', 1000], ['versement', 500], ['retrait', 1000], ['revenu', 100], ['revenu', 5]]);
+    const [p] = analyseAll(merge(emptyState(), r, 'Crowdfunding').state);
+    expect([p.gain, p.invested]).toEqual([105, 500]);
+    expect(merge(merge(emptyState(), r).state, r).added).toBe(0);
   });
 });
 

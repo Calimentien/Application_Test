@@ -56,7 +56,7 @@ function loanDetails({ id, details: d }) {
   return `<h2 class="section">Détail des prêts au ${day(d.date)}</h2>
     ${tileRow([
       ['Capital en cours de prêt', euros(d.lent), '', `${d.openLoans} prêt(s) en cours, ${d.closedLoans} remboursé(s)`],
-      ['Liquidités sur le compte', euros(d.cash)],
+      ...(d.cash === undefined ? [] : [['Liquidités sur le compte', euros(d.cash)]]),
       ['Intérêts bruts reçus', euros(d.interest)],
       ...(taxed ? [
         ['Prélèvements fiscaux et sociaux', euros(d.tax)],
