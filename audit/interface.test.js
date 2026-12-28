@@ -18,7 +18,7 @@ import { readPeerBerry, readSwaper } from '../src/formats/releve.js';
 const WIDTHS = [1280, 1100, 960, 900, 390, 320];
 const PAGES = ['/#/accueil', '/#/synthese', '/#/comparaison', '/#/placements', '/#/prets', '/#/prets/Pr%C3%AAt%20d%E2%80%99exemple', '/#/organisme/Exemple%20Vie',
   '/#/organisme/Bienpr%C3%AAter', '/#/organisme/Swaper', '/#/organisme/PeerBerry', '/#/organisme/BoursoBank',
-  '/#/import', '/#/donnees', '/admin', '/activites', '/compte'];
+  '/#/import', '/#/donnees', '/#/notifications', '/admin', '/activites', '/compte'];
 const password = 'mot-de-passe-d-audit';
 
 /** Données fictives : la démonstration et un compte de prêts aux chiffres inventés. */
@@ -218,6 +218,25 @@ describe('usages', () => {
     await page.locator('.alerts li a', { hasText: 'Bienprêter' }).click();
     await expect.poll(() => page.locator('h1').innerText()).toBe('Bienprêter');
     expect(await page.locator('.alerts .panel').isVisible()).toBe(false);
+    expect(errors).toEqual([]);
+  }, 60000);
+
+  it('le délai d’un type de placement se règle et agit sur la cloche', async () => {
+    const { page, errors } = await open('light');
+    await signIn(page);
+    await show(page, '/#/notifications');
+    const count = () => page.locator('.alerts li').count();
+    const before = await count();
+    const livrets = page.locator('select[data-type="Livrets"]');
+    expect(await livrets.inputValue()).toBe('3');
+    expect(await livrets.locator('option').count()).toBe(18);
+    await livrets.selectOption('18');
+    await expect.poll(() => page.locator('.alerts li', { hasText: '(Livrets)' }).count()).toBe(1);
+    await expect.poll(() => page.locator('.alerts li', { hasText: 'plus de 18 mois' }).count()).toBe(1);
+    await page.reload();
+    await expect.poll(() => livrets.inputValue()).toBe('18');
+    await livrets.selectOption('3');
+    await expect.poll(count).toBe(before);
     expect(errors).toEqual([]);
   }, 60000);
 

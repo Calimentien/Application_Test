@@ -7,6 +7,7 @@ export const PAGES = {
   prets: 'Liste prêts',
   import: 'Importer',
   donnees: 'Exporter / Restaurer',
+  notifications: 'Notifications',
 };
 
 export function routeOf(hash) {

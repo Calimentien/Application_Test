@@ -1,4 +1,5 @@
 // État de l'application et fusion des imports (sans doublons).
+import { MAX_MONTHS } from './alerts.js';
 
 export const emptyState = () => ({ version: 1, placements: {}, values: [], flows: [], profiles: {}, imports: [] });
 
@@ -96,6 +97,8 @@ const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const isText = (v) => typeof v === 'string';
 const isDate = (v) => isText(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isRecord = (r) => isObject(r) && isText(r.id) && isDate(r.date);
+// Délais des notifications, par type de placement : des mois entiers, de 1 à 18.
+const isDelays = (d) => isObject(d) && !Object.hasOwn(d, '__proto__') && Object.values(d).every((m) => Number.isInteger(m) && m >= 1 && m <= MAX_MONTHS);
 const isKind = (k) => ['versement', 'retrait', 'revenu'].includes(k);
 const isPlacement = (p) => isObject(p) && isText(p.organisme) && isText(p.name) && (p.category === undefined || isText(p.category))
   && (p.taxes === undefined || ['', 'brut', 'net'].includes(p.taxes))
@@ -121,5 +124,6 @@ export function isValidState(s) {
     && Array.isArray(s.flows) && s.flows.every((r) => isRecord(r) && isKind(r.kind) && Number.isFinite(r.amount))
     && isObject(s.profiles) && !Object.hasOwn(s.profiles, '__proto__') && Object.values(s.profiles).every(isObject)
     && (s.loans === undefined || (isObject(s.loans) && !Object.hasOwn(s.loans, '__proto__') && Object.values(s.loans).every(isLoan)))
+    && (s.delays === undefined || isDelays(s.delays))
     && (s.imports === undefined || (Array.isArray(s.imports) && s.imports.every((e) => isObject(e) && isText(e.file) && isText(e.at))));
 }

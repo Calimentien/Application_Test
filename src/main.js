@@ -1,5 +1,6 @@
 import './style.css';
 import { bell, staleData } from './alerts.js';
+import { renderAlertSettings } from './alertview.js';
 import { hideTip } from './charts.js';
 import { demoData } from './demo.js';
 import { askValue } from './dialogs.js';
@@ -49,6 +50,7 @@ function saveWithUndo(next, message) {
 }
 
 const actions = {
+  delay: (type, months) => save({ ...state, delays: { ...state.delays, [type]: months } }),
   update: (id, patch) => save({ ...state, placements: { ...state.placements, [id]: { ...state.placements[id], ...patch } } }),
   lender: (name, organisme) => save(setLoan(state, name, state.loans[name].schedule, organisme)),
   removeLoan: (name) => { if (confirm('Supprimer ce prêt et son échéancier ?')) save(removeLoan(state, name)); },
@@ -67,7 +69,7 @@ function sidebar(route) {
 
 function render() {
   let route = routeOf(location.hash);
-  if (readOnly && ['import', 'donnees'].includes(route.page)) route = { page: 'accueil' };
+  if (readOnly && ['import', 'donnees', 'notifications'].includes(route.page)) route = { page: 'accueil' };
   const title = route.name ?? PAGES[route.page];
   $('title').textContent = title;
   $('crumbs').textContent = route.page === 'accueil' ? '' : `Accueil / ${route.page === 'organisme' ? 'Placements / ' : route.name ? 'Prêts / ' : ''}${title}`;
@@ -84,6 +86,7 @@ function render() {
   const view = $('view');
   view.hidden = ['import', 'donnees'].includes(route.page);
   if (route.page === 'prets') renderLoans(view, state, route.name, actions, readOnly);
+  else if (route.page === 'notifications') renderAlertSettings(view, state, actions.delay);
   else if (!view.hidden) renderView(view, state, route, actions, readOnly);
   if (route.page === 'prets') bindFolds(view);
 }

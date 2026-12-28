@@ -63,9 +63,10 @@ entre deux relevés éloignés, le gain est réparti régulièrement sur la pér
 
 ## Notifications
 
-La cloche de la barre du haut signale les organismes dont la dernière donnée a plus de trois mois.
-Le nombre affiché est celui des organismes à mettre à jour ; la liste mène à chacun d’eux. Les prêts,
-suivis par leur échéancier, ne sont pas concernés.
+La cloche de la barre du haut signale les organismes dont la dernière donnée est trop ancienne. Le
+délai se règle par type de placement (Livrets, Crowdlending…) dans « Administration / Notifications »,
+de 1 à 18 mois ; il est de 3 mois tant qu’il n’a pas été changé. Un organisme qui a plusieurs types est
+suivi séparément pour chacun. Les prêts, suivis par leur échéancier, ne sont pas concernés.
 
 ## Version
 

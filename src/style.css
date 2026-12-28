@@ -111,3 +111,9 @@ tr[hidden] { display: none !important; } /* les cartes sur téléphone imposent 
 .part > summary { cursor: pointer; padding: 6px 0; }
 .part > summary h2 { display: inline; font-size: 1.25rem; }
 .part + .part { margin-top: 32px; padding-top: 20px; border-top: 3px solid var(--axis); }
+/* Délais des notifications : un type par ligne, son réglage en face. */
+.delays { max-width: 560px; }
+.delay { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--grid); }
+.delay > span { min-width: 0; overflow-wrap: anywhere; }
+.delay .muted { display: block; margin: 0; }
+.delay select { flex: none; }

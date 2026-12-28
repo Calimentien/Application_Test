@@ -159,6 +159,10 @@ describe('rangement des prêts', () => {
     expect((await storage.load()).state.loans).toEqual(loans);
     await storage.save({ ...empty, loans: {} });
     expect((await storage.load()).state.loans).toBeUndefined();
+    await storage.save({ ...empty, delays: { Livrets: 12 } });
+    expect((await storage.load()).state.delays).toEqual({ Livrets: 12 });
+    await storage.save(empty);
+    expect((await storage.load()).state.delays).toBeUndefined();
     await rm(dir, { recursive: true, force: true });
   });
 });

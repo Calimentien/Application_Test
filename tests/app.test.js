@@ -105,14 +105,24 @@ describe('notifications', () => {
   const state = (date) => ({ placements: { a: { organisme: 'Exemple' } }, values: [{ id: 'a', date, value: 1 }], flows: [] });
   it('signale une dernière donnée de plus de trois mois, pas avant', () => {
     expect(staleData(state('2026-12-23'), '2027-03-23')).toEqual([]);
-    expect(staleData(state('2026-12-23'), '2027-03-24')).toEqual([{ organisme: 'Exemple', date: '2026-12-23' }]);
+    expect(staleData(state('2026-12-23'), '2027-03-24')).toEqual([{ organisme: 'Exemple', type: 'Autre', date: '2026-12-23', months: 3 }]);
   });
   it('compte en mois même en fin de mois', () => {
     expect(staleData(state('2026-11-30'), '2027-02-28')).toEqual([]);
     expect(staleData(state('2026-11-30'), '2027-03-01')).toHaveLength(1);
   });
+  it('applique le délai réglé pour chaque type de placement', () => {
+    const two = { placements: { a: { organisme: 'Banque', category: 'Livrets' }, b: { organisme: 'Banque', category: 'Crypto' } },
+      values: [{ id: 'a', date: '2026-01-01', value: 1 }, { id: 'b', date: '2026-01-01', value: 1 }], flows: [], delays: { Livrets: 12 } };
+    expect(staleData(two, '2026-06-01').map((a) => a.type)).toEqual(['Crypto']);
+    expect(staleData(two, '2027-01-02').map((a) => a.type).sort()).toEqual(['Crypto', 'Livrets']);
+  });
+  it('refuse un délai hors de 1 à 18 mois entiers', () => {
+    for (const months of [1, 18]) expect(isValidState({ ...emptyState(), delays: { Livrets: months } })).toBe(true);
+    for (const months of [0, 19, 1.5, -3, '3']) expect(isValidState({ ...emptyState(), delays: { Livrets: months } })).toBe(false);
+  });
   it('affiche leur nombre sur la cloche', () => {
-    expect(bell([{ organisme: 'A & B', date: '2026-01-02' }])).toContain('Notifications : 1');
+    expect(bell([{ organisme: 'A & B', type: 'Autre', date: '2026-01-02', months: 3 }])).toContain('Notifications : 1');
     expect(bell([])).toContain('Aucune notification.');
   });
 });

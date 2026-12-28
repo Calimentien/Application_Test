@@ -17,7 +17,10 @@ export function menu({ base = '', current, organismes, prets, canWrite, remote, 
     fold('menu-organismes', 'Placements', list(organismes.map((o) => item(base + orgPath(o), o)))),
     fold('menu-prets', 'Prêts', list(prets.map((n) => item(base + loanPath(n), n)))),
     canWrite ? fold('menu-gestion', 'Gestion des données', page('import') + page('donnees')) : '',
-    remote ? fold('menu-compte', 'Administration',
-      `${admin ? item('/admin', 'Gestion utilisateurs') + item('/activites', 'Activités') : ''}${item('/compte', 'Mon mot de passe')}${logout}`) : '',
+    remote || canWrite ? fold('menu-compte', 'Administration', [
+      admin && remote ? item('/admin', 'Gestion utilisateurs') + item('/activites', 'Activités') : '',
+      canWrite ? page('notifications') : '',
+      remote ? item('/compte', 'Mon mot de passe') + logout : '',
+    ].join('')) : '',
   ].join('\n');
 }
