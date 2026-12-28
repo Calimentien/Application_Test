@@ -56,7 +56,7 @@ function ticks(min, max) {
  * series : [{name, color, points: [{date, y}], hidden?}] ; une série « hidden » n'est pas tracée,
  * mais figure dans la bulle et le tableau des chiffres. today : date marquée d'un trait rouge.
  */
-export function lineChart(container, series, format, { today } = {}) {
+export function lineChart(container, series, format, { today, axis = format } = {}) {
   const W = width();
   const H = 320;
   const m = { l: 70, r: 16, t: 10, b: 26 };
@@ -71,7 +71,7 @@ export function lineChart(container, series, format, { today } = {}) {
   const y = (v) => m.t + (1 - (v - yt[0]) / (yt[yt.length - 1] - yt[0] || 1)) * (H - m.t - m.b);
   const month = (t) => new Date(t).toLocaleDateString('fr-FR', { month: 'short', year: '2-digit', timeZone: 'UTC' });
   const grid = yt.map((v) => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
-    <text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${esc(format(v))}</text>`).join('');
+    <text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${esc(axis(v))}</text>`).join('');
   const marks = W < 600 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1];
   const xLabels = marks.map((f, i) =>
     `<text x="${m.l + f * (W - m.l - m.r)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === marks.length - 1 ? 'end' : 'middle'}">${month(t0 + f * (t1 - t0))}</text>`).join('');

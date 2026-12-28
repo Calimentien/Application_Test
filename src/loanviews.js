@@ -57,7 +57,7 @@ export function renderLoans(root, state, name, actions, readOnly) {
       serie('Capital restant dû', 'remaining', { color: 'var(--s1)' }),
       serie('Intérêts restant dus', 'interestDue', { color: 'var(--s2)' }),
       serie('Capital remboursé ce mois', 'capital', { hidden: true }),
-    ], euros, { today });
+    ], euros, { today, axis: eur });
   });
   for (const el of root.querySelectorAll('[data-remove-loan]')) el.onclick = () => actions.removeLoan(el.dataset.removeLoan);
 }
