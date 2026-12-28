@@ -72,7 +72,7 @@ const PAGES = {
   notifications: ({ state, actions }) => alertSettings(state, actions.delay),
 };
 
-/** context : { state, route, actions, readOnly, user } */
+/** context : { state, route, actions, readOnly } */
 export function renderView(root, context) {
   const rerender = () => renderView(root, context);
   measure(root);

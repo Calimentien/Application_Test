@@ -1,4 +1,4 @@
-// Accueil : salut, totaux et cartes par établissement, ce qu'il reste à faire.
+// Accueil : les placements, les prêts puis les activités, chacun dans sa zone.
 import { lastData } from './alerts.js';
 import { byOrganisme } from './banks.js';
 import { days } from './dates.js';
@@ -37,21 +37,27 @@ function todoList(results) {
 const activity = (imports = []) => imports.slice(-RECENT).reverse().map(({ file, organisme, at }) => `<li><strong>${esc(file)}</strong>
   <span class="muted">${organisme ? `${esc(organisme)} · ` : ''}${new Date(at).toLocaleDateString('fr-FR')}</span></li>`);
 
-const listCard = (title, items, none) => `<section class="card"><h2>${title}</h2>${
+const listCard = (title, items, none) => `<section class="card"><h3>${title}</h3>${
   items.length ? `<ul class="list">${items.join('')}</ul>` : `<p class="muted">${none}</p>`}</section>`;
 
-/** Une catégorie : ses vignettes de totaux, puis ses cartes. */
-const category = (title, tiles, cards) => `<h2 class="section">${title}</h2>${tiles}<div class="projects">${cards}</div>`;
+/** Une zone de l'accueil : son bandeau, puis ses parties. */
+const zone = (title, content) => `<section class="zone"><h2 class="zone-title">${title}</h2>${content}</section>`;
+
+/** Placements ou prêts : la synthèse (vignettes de totaux), puis la liste (cartes). */
+const category = (title, what, tiles, cards) => zone(title, `<h3>Synthèse des ${what}</h3>${tiles}
+  <h3>Liste des ${what}</h3><div class="projects">${cards}</div>`);
+
+const activities = (state, results) => zone('Activités', `<div class="columns">${listCard('À faire', todoList(results), 'Tout est à jour.')}
+  ${listCard('Activités récentes', activity(state.imports), 'Aucun fichier importé.')}</div>`);
 
 const welcome = (readOnly) => `<div class="card empty"><h2>Bienvenue</h2><p>Aucun placement pour le moment.</p>
   ${readOnly ? '' : '<p><a class="button primary" href="#/import">Importer un premier fichier</a> <a class="button" href="#/donnees">Voir des données d’exemple</a></p>'}</div>`;
 
-export function home({ state, results, readOnly, user }) {
+export function home({ state, results, readOnly }) {
   const loans = loanHome(state);
   const content = !results.length && !loans ? welcome(readOnly) : `
-    ${results.length ? category('Mes placements', placementTiles(results), placementCards(state, results)) : ''}
-    ${loans ? category('Mes prêts', loans.tiles, loans.cards) : ''}
-    <div class="columns">${listCard('À faire', todoList(results), 'Tout est à jour.')}
-      ${listCard('Activité récente', activity(state.imports), 'Aucun fichier importé.')}</div>`;
-  return `<div class="home"><p class="greeting">Bonjour${user ? ` ${esc(user)}` : ''}</p>${content}</div>`;
+    ${results.length ? category('Mes placements', 'placements', placementTiles(results), placementCards(state, results)) : ''}
+    ${loans ? category('Mes prêts', 'prêts', loans.tiles, loans.cards) : ''}
+    ${activities(state, results)}`;
+  return `<div class="home">${content}</div>`;
 }

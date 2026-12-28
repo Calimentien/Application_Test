@@ -27,7 +27,6 @@ const store = (import.meta.env.MODE === 'server' ? serverStore : localStore)((me
 let { state } = store;
 let role = store.remote ? null : 'admin'; // inconnu tant que le serveur n'a pas répondu
 let readOnly = !role;
-let user = ''; // connu sur le serveur seulement
 
 function save(next) {
   state = next;
@@ -97,7 +96,7 @@ function render() {
   const view = $('view');
   const fixed = FIXED[route.page];
   view.hidden = !!fixed;
-  if (fixed) { view.replaceChildren(); fixed(); } else renderView(view, { state, route, actions, readOnly, user });
+  if (fixed) { view.replaceChildren(); fixed(); } else renderView(view, { state, route, actions, readOnly });
 }
 
 /* ---------- Import et saisie ---------- */
@@ -215,7 +214,7 @@ if (store.remote) {
   $('sidebar').addEventListener('click', (e) => { if (e.target.matches('[data-logout]')) store.logout(); });
   // Les commandes de modification n'apparaissent que pour un administrateur (le serveur vérifie aussi).
   store.open().then(([me, loaded]) => {
-    ({ role, user } = me);
+    ({ role } = me);
     readOnly = role !== 'admin';
     $('who').textContent = readOnly ? `${me.user} (lecture seule)` : me.user;
     state = loaded;
