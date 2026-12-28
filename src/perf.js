@@ -60,6 +60,7 @@ export function analyse(placement, values, flows) {
     value: last.value, invested, revenue, gain, rate,
     cash: known ? cash : [],
     pending: flows.filter((f) => f.date > last.date).length,
+    flows,
     index: indexSeries(complete, values, flows),
   };
 }
