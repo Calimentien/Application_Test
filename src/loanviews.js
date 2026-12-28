@@ -42,8 +42,8 @@ function section(loan, index, today, readOnly) {
       ['Prochaine échéance', s.next ? euros(s.next[1]) : '—', s.next ? `le ${day(s.next[0])}` : 'prêt soldé'],
       ['Fin du prêt', day(s.end)],
     ].map(tile).join('')}</div>
-    <section class="card"><h2>Capital restant dû</h2><div data-loan-chart="${index}"></div></section>
     ${costSection(s, index)}
+    <section class="card"><h2>Capital restant dû</h2><div data-loan-chart="${index}"></div></section>
     ${folded(`annees:${loan.name}`, 'Par année', ['Année', 'Échéances', ...MONEY], byYear(loan).map((y) => [y.year, y.count,
       ...[y.payment, y.capital, y.interest, y.insurance, y.remaining].map(euros)]))}
     ${folded(`echeances:${loan.name}`, 'Toutes les échéances', ['Date', ...MONEY], loan.schedule.map(([date, ...amounts]) => [day(date), ...amounts.map(euros)]))}
