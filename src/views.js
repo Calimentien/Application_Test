@@ -183,15 +183,25 @@ function allocation(results) {
 /* ---------- Tableau des placements ---------- */
 
 // Sur écran étroit, chaque ligne devient une carte : « data-label » sert alors d'en-tête.
-const COLUMNS = ['Valeur', 'Gain', 'Rendement / an', 'Investi net'];
-const table = (results) => `<div class="table-wrap"><table class="cards">
-  <thead><tr>${['Placement', ...COLUMNS].map((c) => `<th>${c}</th>`).join('')}</tr></thead>
-  <tbody>${results.map((r) => {
-    const cells = [[eur(r.value)], [eur(r.gain), sign(r.gain)], [rateHtml(r.rate, basisOf([r])), sign(r.rate)], [eur(r.gain == null ? null : r.invested)]];
-    return `<tr><td><a href="${orgLink(r.placement.organisme)}">${esc(label(r.placement))}</a>${r.pending ? ' <span class="badge" title="Opérations postérieures à la dernière valeur">à actualiser</span>' : ''}
-        <div class="muted">${esc(r.placement.category)}${r.date ? ` · au ${day(r.date)}` : ''}</div></td>
-      ${cells.map(([text, tone = ''], i) => `<td data-label="${COLUMNS[i]}" class="${tone}">${text}</td>`).join('')}</tr>`;
-  }).join('') || '<tr><td colspan="5">Aucun placement ne correspond.</td></tr>'}</tbody></table></div>`;
+const COLUMNS = ['Type', 'Valeur', 'Gain', 'Rendement / an', 'Investi net', 'Dernière donnée'];
+
+/** Une ligne par placement, sur une seule hauteur comme la liste des prêts, puis leur total. */
+function table(results) {
+  const row = (name, r, type, basis) => {
+    const cells = [[esc(type)], [eur(r.value)], [eur(r.gain), sign(r.gain)], [rateHtml(r.rate, basis), sign(r.rate)],
+      [eur(r.gain == null ? null : r.invested)], [r.date ? day(r.date) : '—']];
+    return `<tr><td>${name}</td>${cells.map(([text, tone = ''], i) => `<td data-label="${COLUMNS[i]}" class="${tone}">${text}</td>`).join('')}</tr>`;
+  };
+  const rows = results.map((r) => row(`<a href="${orgLink(r.placement.organisme)}">${esc(label(r.placement))}</a>${
+    r.pending ? ' <span class="badge" title="Opérations postérieures à la dernière valeur">à actualiser</span>' : ''}`, r, r.placement.category, basisOf([r])));
+  if (results.length > 1) {
+    const types = new Set(results.map((r) => r.placement.category));
+    rows.push(row('<strong>Total</strong>', { ...totals(results), date: latestOf(results.filter((r) => r.date)) },
+      types.size === 1 ? [...types][0] : '—', basisOf(results.filter((r) => r.rate != null))));
+  }
+  return `<div class="table-wrap"><table class="cards"><thead><tr>${['Placement', ...COLUMNS].map((c) => `<th>${c}</th>`).join('')}</tr></thead>
+    <tbody>${rows.join('') || `<tr><td colspan="${COLUMNS.length + 1}">Aucun placement ne correspond.</td></tr>`}</tbody></table></div>`;
+}
 
 const settings = (results) => `<section class="card"><h2>Réglages des placements</h2>
   ${results.map((r) => {
