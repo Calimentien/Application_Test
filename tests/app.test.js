@@ -7,7 +7,7 @@ import { isSwaper, readSwaper } from '../src/swaper.js';
 import { lastDataOf } from '../src/views.js';
 import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
-import { analyse, averageReturn, monthlyReturns, periodReturn, totals, xirr } from '../src/perf.js';
+import { analyse, averageReturn, monthlyReturns, periodGain, periodReturn, totals, xirr } from '../src/perf.js';
 
 const rows = parseCsv('Export du compte\n\nDate;Libellé;Type;Montant;Solde\n01/01/2025;Prêts;Dépôt;1 000,00 €;1 000,00\n01/01/2026;Prêts;Intérêts;"85,00";1 100,00\n');
 const profile = {
@@ -226,5 +226,18 @@ describe('rendement sur une période', () => {
     const months = [...Array(7)].map((_, i) => ({ rate: i ? 0.01 : 0.5, partial: false })).concat({ rate: 0.9, partial: true });
     expect(periodReturn(months, 6)).toBeCloseTo(1.01 ** 6 - 1, 10);
     expect(periodReturn(months.slice(0, 5), 6)).toBeNull();
+  });
+});
+
+describe('gain sur une période', () => {
+  const dates = [...Array(15)].map((_, i) => new Date(Date.UTC(2025, i, 0)).toISOString().slice(0, 10));
+  const flows = [{ id: 'x', date: dates[0], kind: 'versement', amount: 1000 }, { id: 'x', date: dates[10], kind: 'versement', amount: 500 }];
+  const values = dates.map((date, i) => ({ id: 'x', date, value: 1000 + 10 * i + (i >= 10 ? 500 : 0) }));
+
+  it('compte les gains des douze derniers mois complets, sans les versements', () => {
+    const r = analyse({ id: 'x' }, values, flows);
+    expect(r.gain).toBe(140);
+    expect(periodGain([r], 12)).toBeCloseTo(120, 8);
+    expect(periodGain([analyse({ id: 'x' }, values.slice(0, 6), flows.slice(0, 1))], 12)).toBeNull();
   });
 });

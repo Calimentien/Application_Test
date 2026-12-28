@@ -202,3 +202,38 @@ export function periodReturn(months, count) {
   const full = months.filter((m) => !m.partial).slice(-count);
   return full.length < count ? null : full.reduce((product, m) => product * (1 + m.rate), 1) - 1;
 }
+
+/** Gain en euros cumulé depuis le départ, à chaque date de valeur d'un placement. */
+function gainPoints({ index, flows, complete }) {
+  const first = index[0];
+  return index.map((point, i) => {
+    // Point d'ouverture, avant le premier versement.
+    if (i === 0 && (!complete || point.value === 0)) return { date: point.date, gain: 0 };
+    const counted = flows.filter((f) => f.date <= point.date && (complete || f.date > first.date));
+    const gain = point.value - (complete ? 0 : first.value) + counted.reduce((s, f) => s + income(f) - capital(f), 0);
+    return { date: point.date, gain };
+  });
+}
+
+function gainAt(points, date) {
+  const after = points.findIndex((p) => p.date > date);
+  if (after < 0) return points.at(-1).gain;
+  if (after === 0) return points[0].gain;
+  const [a, b] = [points[after - 1], points[after]];
+  return a.gain + (b.gain - a.gain) * (days(a.date, date) / days(a.date, b.date));
+}
+
+/**
+ * Gain en euros des `count` derniers mois complets (la même période que periodReturn) ; null s'il n'y en a pas assez.
+ * Entre deux relevés éloignés, le gain est réparti régulièrement.
+ */
+export function periodGain(results, count) {
+  const full = monthlyReturns(results).filter((m) => !m.partial).slice(-count);
+  if (full.length < count) return null;
+  const from = new Date(Date.parse(`${full[0].month}-01`) - DAY).toISOString().slice(0, 10);
+  const to = monthEnd(full.at(-1).month);
+  return results.filter((r) => r.gain !== null && r.index?.length > 1).reduce((total, r) => {
+    const points = gainPoints(r);
+    return total + gainAt(points, to) - gainAt(points, from);
+  }, 0);
+}
