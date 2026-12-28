@@ -8,6 +8,7 @@ import { isPeerBerry, isSwaper, readPeerBerry, readSwaper } from '../src/releve.
 import { lastDataOf } from '../src/views.js';
 import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
+import { toCsv } from '../src/export.js';
 import { analyse, averageReturn, monthlyReturns, periodGain, periodReturn, totals, xirr } from '../src/perf.js';
 
 const rows = parseCsv('Export du compte\n\nDate;Libellé;Type;Montant;Solde\n01/01/2025;Prêts;Dépôt;1 000,00 €;1 000,00\n01/01/2026;Prêts;Intérêts;"85,00";1 100,00\n');
@@ -329,5 +330,22 @@ describe('sauvegarde d’un seul placement ou prêt', () => {
     expect(back.values.map((v) => [v.id, v.value]).sort()).toEqual([['A', 10], ['B', 20]]);
     expect(back.loans).toEqual(state.loans);
     expect(restorePart(emptyState(), extract(state, { loan: 'Maison' })).loans).toEqual(state.loans);
+  });
+});
+
+describe('extraction CSV', () => {
+  it('opérations et valeurs d’un placement, sans formule exécutable', () => {
+    const state = merge(emptyState(), {
+      values: [{ id: 'a', organisme: '=Banque;X', name: 'Compte', date: '2025-02-01', value: 1200.5 }],
+      flows: [{ id: 'a', organisme: '=Banque;X', name: 'Compte', date: '2025-01-01', kind: 'versement', amount: 1000 }],
+    }, 'Autre').state;
+    const lines = toCsv(extract(state, { organisme: '=Banque;X' })).split('\r\n');
+    expect(lines[1]).toBe('01/01/2025;"\'=Banque;X";Compte;Versement;1000,00');
+    expect(lines[2]).toBe('01/02/2025;"\'=Banque;X";Compte;Valeur;1200,50');
+  });
+  it('l’échéancier d’un prêt se réimporte à l’identique', () => {
+    const schedule = [['2025-01-05', 1015, 1000, 10, 5, 2000], ['2025-02-05', 1012, 1000, 7, 5, 1000]];
+    const text = toCsv(extract(setLoan(emptyState(), 'Prêt', schedule), { loan: 'Prêt' }));
+    expect(readSchedule(parseCsv(text.slice(1)))).toEqual(schedule);
   });
 });

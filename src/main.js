@@ -2,6 +2,7 @@ import './style.css';
 import { hideTip } from './charts.js';
 import { demoData } from './demo.js';
 import { askValue } from './dialogs.js';
+import { toCsv } from './export.js';
 import { bindFolds, isOpen } from './fold.js';
 import { esc } from './format.js';
 import { readImport } from './importer.js';
@@ -140,10 +141,11 @@ window.addEventListener('drop', (e) => { e.preventDefault(); over(false); import
 
 /* ---------- Page « Exporter / Restaurer » ---------- */
 
-function download(data, name) {
+function download(data, name, format = 'json') {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-  link.download = `${name}-${new Date().toLocaleDateString('sv-SE')}.json`;
+  const content = format === 'csv' ? toCsv(data) : JSON.stringify(data);
+  link.href = URL.createObjectURL(new Blob([content], { type: format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json' }));
+  link.download = `${name}-${new Date().toLocaleDateString('sv-SE')}.${format}`;
   link.click();
   URL.revokeObjectURL(link.href);
 }
@@ -152,7 +154,7 @@ $('backup').onclick = () => download(state, 'placements');
 $('backup-part').onclick = () => {
   const [kind, ...rest] = $('part-choice').value.split(':');
   const name = rest.join(':');
-  download(extract(state, { [kind]: name }), `${kind === 'loan' ? 'pret' : 'placement'}-${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_')}`);
+  download(extract(state, { [kind]: name }), `${kind === 'loan' ? 'pret' : 'placement'}-${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_')}`, $('part-format').value);
 };
 
 onFiles('restore', async ([file]) => {

@@ -38,8 +38,8 @@
               <label class="button">Restaurer une sauvegarde<input id="restore" type="file" accept=".json" hidden /></label>
             </div></div>
           <div class="card" id="part"><h2>Sauvegarder un seul placement ou prêt</h2>
-            <p class="muted">La restauration d’un tel fichier ne remplace que ce placement ou ce prêt.</p>
-            <div class="actions"><select id="part-choice" aria-label="Placement ou prêt à sauvegarder"></select><button id="backup-part">Sauvegarder</button></div></div>
+            <p class="muted">La restauration d’un fichier JSON ne remplace que ce placement ou ce prêt. Le CSV s’ouvre dans Excel.</p>
+            <div class="actions"><select id="part-choice" aria-label="Placement ou prêt à sauvegarder"></select><select id="part-format" aria-label="Format du fichier"><option value="json">JSON (restaurable)</option><option value="csv">CSV (Excel)</option></select><button id="backup-part">Sauvegarder</button></div></div>
           <div class="card"><h2>Découverte et remise à zéro</h2>
             <div class="actions"><button id="demo">Voir avec des données d’exemple</button><button id="reset" class="danger">Tout effacer</button></div></div>
         </section>

@@ -42,7 +42,8 @@ Réimporter sous le même nom remplace l’échéancier.
 ## Exporter / Restaurer
 
 La sauvegarde complète remplace toutes les données à la restauration. On peut aussi sauvegarder un seul
-placement ou un seul prêt : restaurer ce fichier ne remplace que lui.
+placement ou un seul prêt : restaurer ce fichier ne remplace que lui. Ce même élément peut être extrait
+en CSV pour Excel (opérations et valeurs, ou échéancier) ; le CSV ne se restaure pas.
 
 ## Synthèse et rendement mensuel
 
