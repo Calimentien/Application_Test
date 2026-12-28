@@ -31,6 +31,16 @@ export function staleData(state, today = todayIso()) {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** Vrai si une notification demande de mettre à jour ce placement. */
+export const isStale = (alerts, p) => alerts.some((a) => a.organisme === p.organisme && a.type === typeOf(p));
+
+// Ampoule : verte à jour, rouge avec un point d'exclamation sinon (pour ne pas reposer sur la seule couleur).
+const bulbSvg = (mark) => `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2zM8.5 18.5h7V20h-7zM10 21h4v1.5h-4z"/>${mark}</svg>`;
+export function bulb(stale) {
+  const text = stale ? 'Données à mettre à jour' : 'Données à jour';
+  return `<span class="bulb ${stale ? 'neg' : 'pos'}" role="img" aria-label="${text}" title="${text}">${bulbSvg(stale ? '<path class="mark" d="M11 5h2v6h-2zM11 12.3h2v2h-2z"/>' : '')}</span>`;
+}
+
 const BELL = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 
 /** La cloche de la barre du haut et sa liste. base : préfixe des liens (« / » depuis une page du serveur). */

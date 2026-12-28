@@ -68,6 +68,9 @@ délai se règle par type de placement (Livrets, Crowdlending…) dans « Admini
 de 1 à 18 mois ; il est de 3 mois tant qu’il n’a pas été changé. Un organisme qui a plusieurs types est
 suivi séparément pour chacun. Les prêts, suivis par leur échéancier, ne sont pas concernés.
 
+Dans « Liste placements », une ampoule précède chaque nom : verte si les données sont à jour, rouge
+avec un point d’exclamation si une notification demande de les mettre à jour.
+
 ## Version
 
 Le bandeau indique la version « Année.Mois.Jour_Heure » (heure de Paris) du dernier changement du code.

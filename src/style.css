@@ -117,3 +117,15 @@ tr[hidden] { display: none !important; } /* les cartes sur téléphone imposent 
 .delay > span { min-width: 0; overflow-wrap: anywhere; }
 .delay .muted { display: block; margin: 0; }
 .delay select { flex: none; }
+/* Ampoule des notifications, en petite colonne avant le nom. */
+.bulb { display: inline-flex; vertical-align: middle; }
+.bulb .mark { fill: var(--surface); }
+th.lead, td.lead { width: 1%; text-align: center; }
+.cards td.lead:first-child { min-width: 0; }
+th.lead + th { text-align: left; }
+.cards td.lead + td { text-align: left; white-space: normal; min-width: 150px; }
+@container (max-width: 820px) {
+  .cards td.lead { float: left; width: auto; padding-right: 8px; }
+  .cards td.lead + td { display: block; min-height: 24px; }
+  .cards td.lead ~ td + td { clear: left; }
+}

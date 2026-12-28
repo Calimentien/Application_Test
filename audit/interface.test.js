@@ -240,6 +240,17 @@ describe('usages', () => {
     expect(errors).toEqual([]);
   }, 60000);
 
+  it('une ampoule indique sur la liste si chaque placement est à jour', async () => {
+    const { page, errors } = await open('light');
+    await signIn(page);
+    await show(page, '/#/placements');
+    const row = page.locator('#rows tbody tr', { hasText: 'Swaper' });
+    expect(await row.locator('.bulb').getAttribute('aria-label')).toBe('Données à mettre à jour');
+    await page.fill('#f-text', 'Swaper');
+    expect(await row.locator('.bulb.neg').count()).toBe(1);
+    expect(errors).toEqual([]);
+  }, 60000);
+
   it('le PER n’est importé qu’avec ses deux fichiers', async () => {
     const { page, errors } = await open('light');
     await signIn(page);

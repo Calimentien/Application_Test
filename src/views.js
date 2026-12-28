@@ -1,6 +1,6 @@
 // Les pages de l'application : accueil, comparaison, placements, organismes.
 import { CATEGORIES } from './import.js';
-import { lastDataOf } from './alerts.js';
+import { lastDataOf, staleData } from './alerts.js';
 import { analyseAll, days, totalSeries, totals } from './perf.js';
 import { barChart, hideTip, lineChart, showTip } from './charts.js';
 import { day, esc, eur, pct, sign, todayIso } from './format.js';
@@ -169,7 +169,7 @@ export function renderView(root, state, route, actions, readOnly = false) {
   else if (route.page === 'comparaison') {
     root.innerHTML = parts(own.length ? compared.select + comparison(own, view) + history() + allocation(own) : empty, loanComparison(state));
   } else if (!own.length) root.innerHTML = empty;
-  else if (route.page === 'placements') root.innerHTML = placementList(organismesOf(state), own);
+  else if (route.page === 'placements') root.innerHTML = placementList(organismesOf(state), own, staleData(state));
   else {
     const dated = lastData(state, route.name);
     root.innerHTML = `<p class="muted">${dated[0].toUpperCase()}${dated.slice(1)}</p>${tiles(own)}${own.map((r) => accountDetails(r.placement)).join('')}${history()}${monthlySection(own)}${comparison(own, view)}
@@ -211,7 +211,7 @@ export function renderView(root, state, route, actions, readOnly = false) {
   for (const el of root.querySelectorAll('[data-taxes]')) el.onchange = () => actions.update(el.dataset.taxes, { taxes: el.value });
   for (const el of root.querySelectorAll('[data-complete]')) el.onchange = () => actions.update(el.dataset.complete, { complete: el.checked });
   for (const el of root.querySelectorAll('[data-remove]')) el.onclick = () => actions.remove(el.dataset.remove);
-  bindPlacementFilters(root, results);
+  bindPlacementFilters(root, results, staleData(state));
   for (const g of root.querySelectorAll('[data-tip]')) {
     g.addEventListener('pointermove', (e) => showTip(e, g.dataset.tip));
     g.addEventListener('pointerleave', hideTip);

@@ -10,7 +10,7 @@ import { analyseAll } from '../src/perf.js';
 import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/formats/releve.js';
 import { isLivret, readLivret } from '../src/formats/livret.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
-import { bell, lastDataOf, staleData } from '../src/alerts.js';
+import { bell, bulb, isStale, lastDataOf, staleData } from '../src/alerts.js';
 import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
 import { toCsv } from '../src/export.js';
@@ -120,6 +120,13 @@ describe('notifications', () => {
   it('refuse un délai hors de 1 à 18 mois entiers', () => {
     for (const months of [1, 18]) expect(isValidState({ ...emptyState(), delays: { Livrets: months } })).toBe(true);
     for (const months of [0, 19, 1.5, -3, '3']) expect(isValidState({ ...emptyState(), delays: { Livrets: months } })).toBe(false);
+  });
+  it('allume une ampoule rouge seulement pour le type en retard', () => {
+    const alerts = [{ organisme: 'Banque', type: 'Crypto' }];
+    expect(isStale(alerts, { organisme: 'Banque', category: 'Crypto' })).toBe(true);
+    expect(isStale(alerts, { organisme: 'Banque', category: 'Livrets' })).toBe(false);
+    expect(bulb(true)).toContain('Données à mettre à jour');
+    expect(bulb(false)).toContain('Données à jour');
   });
   it('affiche leur nombre sur la cloche', () => {
     expect(bell([{ organisme: 'A & B', type: 'Autre', date: '2026-01-02', months: 3 }])).toContain('Notifications : 1');
