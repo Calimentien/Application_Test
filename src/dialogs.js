@@ -102,9 +102,14 @@ export function askKnown(fileName, profiles) {
   () => +dialog().querySelector('#known').value);
 }
 
+/** Le second fichier d’un import en deux fichiers ; le premier est rappelé, et ne peut pas être choisi à nouveau. */
 export function askFile(fileName, text) {
-  return open(`<h2>${esc(fileName)}</h2><p>${esc(text)}</p>${field('Second fichier', '<input type="file" id="second" accept=".csv,.xlsx">')}`,
-    () => dialog().querySelector('#second').files[0] ?? 'Choisissez le fichier, ou annulez l’import.');
+  return open(`<h2>Second fichier demandé</h2><p>Premier fichier déjà reçu : <strong>${esc(fileName)}</strong></p><p>${esc(text)}</p>${field('Second fichier', '<input type="file" id="second" accept=".csv,.xlsx">')}`,
+    () => {
+      const file = dialog().querySelector('#second').files[0];
+      if (!file) return 'Choisissez le fichier, ou annulez l’import.';
+      return file.name === fileName ? `« ${fileName} » est le premier fichier : choisissez l’autre.` : file;
+    });
 }
 
 export function askSheet(fileName, names) {

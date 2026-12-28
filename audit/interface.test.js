@@ -318,6 +318,10 @@ describe('usages', () => {
     const positions = csv('per-01-03-2025.csv', 'valeur;quantité;Prix revient;Cours;+/- latentes;Montant\nFonds;1;1;1;0;110\n');
     await page.setInputFiles('#file', positions);
     await page.locator('#dialog[open] #second').waitFor();
+    expect(await page.locator('#dialog').innerText()).toContain(`Premier fichier déjà reçu : ${positions.name}`);
+    await page.setInputFiles('#dialog[open] #second', positions); // deux fois le même : refusé, la fenêtre reste
+    await page.click('#ok');
+    await expect.poll(() => page.locator('#dialog[open]').innerText()).toContain('choisissez l’autre');
     await page.click('#cancel');
     await expect.poll(() => page.locator('#notice').innerText()).toContain('import refusé');
     await page.setInputFiles('#file', positions);

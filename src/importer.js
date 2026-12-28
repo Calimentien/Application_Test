@@ -43,7 +43,7 @@ async function pairedImport(format, rows, file, batch) {
     break;
   }
   if (!second) {
-    second = await askFile(file.name, `Le ${format.pair} s’importe en deux fichiers. Ajoutez ${other.part}.`);
+    second = await askFile(file.name, `C’est ${format.part}. Le ${format.pair} s’importe en deux fichiers : ajoutez maintenant ${other.part}.`);
     if (!second) throw new Error(`import refusé : le ${format.pair} demande aussi ${other.part}.`);
     secondRows = await rowsOf(second);
     if (!secondRows) throw new Error(`import refusé : « ${second.name} » n’est pas ${other.part} du ${format.pair}.`);
