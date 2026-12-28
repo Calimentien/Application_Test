@@ -76,7 +76,7 @@ function loanTable(list) {
   const total = { borrowed: sum('borrowed'), remaining: sum('remaining'), repaid: sum('repaid'), interestDue: sum('interestDue'),
     payment: sum('payment'), premium: sum('premium'), included: null, end: rows.reduce((m, s) => (s.end > m ? s.end : m), '') };
   const lines = rows.map((s) => line(`<a href="${loanPath(s.loan.name)}">${esc(s.loan.name)}</a>`, s));
-  if (rows.length > 1) lines.push(line('<strong>Total</strong>', total));
+  if (rows.length > 1) lines.push({ attrs: 'class="total"', ...line('Total', total) });
   return cardTable(['Prêt', ...columns], lines);
 }
 

@@ -24,8 +24,8 @@ export function placementTable(results) {
     r.pending ? ' <span class="badge" title="Opérations postérieures à la dernière valeur">à actualiser</span>' : ''}`, r, r.placement.category, basisOf([r])));
   if (results.length > 1) {
     const types = new Set(results.map((r) => r.placement.category));
-    rows.push(row('<strong>Total</strong>', { ...totals(results), date: latestOf(results.filter((r) => r.date)) },
-      types.size === 1 ? [...types][0] : '—', basisOf(results.filter((r) => r.rate != null))));
+    rows.push({ attrs: 'class="total"', ...row('Total', { ...totals(results), date: latestOf(results.filter((r) => r.date)) },
+      types.size === 1 ? [...types][0] : '—', basisOf(results.filter((r) => r.rate != null))) });
   }
   return cardTable(['Placement', ...COLUMNS], rows, { empty: 'Aucun placement ne correspond.' });
 }
