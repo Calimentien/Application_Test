@@ -1,0 +1,254 @@
+# Mes placements — manuel utilisateur
+
+« Mes placements » rassemble les exports de vos organismes financiers pour suivre vos placements et vos prêts au même
+endroit. Toutes les images de ce manuel montrent des **données fictives**.
+
+## Sommaire
+
+1. [Démarrer](#1-démarrer)
+2. [Se repérer](#2-se-repérer)
+3. [L'accueil](#3-laccueil)
+4. [Ajouter des données](#4-ajouter-des-données)
+5. [Suivre vos placements](#5-suivre-vos-placements)
+6. [Suivre vos prêts](#6-suivre-vos-prêts)
+7. [Être prévenu des données à actualiser](#7-être-prévenu-des-données-à-actualiser)
+8. [Sauvegarder, restaurer, effacer](#8-sauvegarder-restaurer-effacer)
+9. [Administration](#9-administration)
+10. [Comprendre les chiffres](#10-comprendre-les-chiffres)
+11. [En cas de problème](#11-en-cas-de-problème)
+
+## 1. Démarrer
+
+**Les quatre étapes :**
+
+1. Connectez-vous à l'adresse de votre application.
+2. Cliquez sur **+ Importer** et choisissez l'export téléchargé sur le site d'un organisme.
+3. Répondez aux questions posées, s'il y en a.
+4. Regardez le résultat sur l'**Accueil**.
+
+![Écran de connexion](manuel/connexion.png)
+
+L'icône en forme d'œil affiche le mot de passe saisi.
+
+- Vous êtes **déconnecté après 15 minutes sans activité**, et au plus tard 12 heures après la connexion.
+- Après **10 mots de passe erronés**, attendez **5 minutes** avant de réessayer.
+- Pour partir, cliquez sur **Se déconnecter** (dans le menu sur téléphone).
+
+Deux rôles existent. L'**administrateur** peut tout faire. Le compte en **lecture seule** consulte les placements et les
+prêts : il n'a ni import, ni saisie, ni réglages.
+
+> **Version publiée sur GitHub Pages :** sans compte ni connexion. Les données restent dans votre navigateur ; un autre
+> appareil ne les voit pas. Le chapitre 9 ne la concerne pas, sauf « Notifications ».
+
+## 2. Se repérer
+
+| Zone | À quoi elle sert |
+|---|---|
+| Bandeau du haut | Version, recherche d'un placement, date, cloche des notifications, **+ Importer**, **Saisir une valeur** |
+| Menu **Global** | Synthèse, Compare placements, Liste placements, Liste prêts |
+| Menus **Placements** et **Prêts** | Un raccourci par organisme et par banque, avec leur nombre d'éléments |
+| Menu **Gestion des données** | Importer, Exporter / Restaurer |
+| Menu **Administration** | Gestion utilisateurs, Activités, Notifications, Mon mot de passe |
+
+Chaque partie du menu se replie en cliquant sur son titre. Sur téléphone, le bouton **☰** ouvre le menu, qui contient
+aussi la recherche et la déconnexion. La saisie manuelle se trouve alors sur la page **Importer**.
+
+![L'application sur téléphone](manuel/telephone.png)
+
+## 3. L'accueil
+
+L'accueil est découpé en trois zones.
+
+- **Mes placements** : la synthèse (valeur totale, capital investi, gain, rendement), puis une carte par organisme.
+- **Mes prêts** : la synthèse (restant dû, mensualités, intérêts à payer, part remboursée), puis une carte par banque.
+- **Activités** : ce qu'il reste **à faire** et les derniers fichiers importés.
+
+Cliquez sur une carte pour ouvrir le détail.
+
+![Page d'accueil](manuel/accueil.png)
+
+## 4. Ajouter des données
+
+### Importer un fichier
+
+Cliquez sur **+ Importer**, ou glissez le fichier sur n'importe quelle page. Plusieurs fichiers peuvent être déposés à
+la fois. Formats acceptés : **Excel (.xlsx)** et **CSV**. Les anciens fichiers `.xls` sont à enregistrer en `.xlsx`.
+
+![Page Importer](manuel/importer.png)
+
+La page **Importer** rappelle jusqu'à quelle date vont les données de chaque organisme.
+
+Après un import, un message indique le nombre de données ajoutées et mises à jour. Le bouton **Annuler** de ce message
+revient en arrière, tant que vous ne changez pas de page. Réimporter un même fichier ne crée pas de doublons.
+
+### Organismes reconnus automatiquement
+
+| Organisme | Fichier à télécharger | À savoir |
+|---|---|---|
+| Bienprêter | Export des opérations | Complet, depuis l'ouverture |
+| Swaper, PeerBerry, Hive5 | Relevé de compte | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
+| La Première Brique | Classeur « Mes prêts » et « Mes revenus » | Les liquidités du compte n'y figurent pas |
+| BoursoBank, compte d'épargne | Export CSV du compte | Le premier import part de l'ouverture du compte |
+| BoursoBank, PER | **Deux fichiers Excel** : opérations et positions | À choisir ensemble, ou le second quand l'application le demande |
+
+Pour le PER, la date de la valeur est lue dans le nom d'origine du fichier. Si vous l'avez renommé, l'application vous
+la demande.
+
+### Un autre organisme
+
+La première fois, l'application demande comment lire le fichier : l'organisme, le type de placement, et le rôle de chaque
+colonne. Les fichiers suivants de même forme sont importés sans question.
+
+![Description d'un nouveau format](manuel/nouveau-format.png)
+
+Si le fichier donne le solde du compte, les intérêts y sont déjà compris : choisissez **Ignorer** pour ces opérations,
+sinon le gain serait compté deux fois.
+
+### Saisir une valeur à la main
+
+Utilisez **Saisir une valeur** quand un export ne contient pas la valeur du placement, ou pour un placement sans export.
+Choisissez le placement (ou **Nouveau placement**), la date, la valeur, et si besoin le montant versé. Un montant versé
+négatif est compté comme un retrait.
+
+![Saisie d'une valeur](manuel/saisie.png)
+
+### Importer un prêt
+
+Importez le **tableau d'amortissement** fourni par la banque. Il doit comporter des colonnes date (ou échéance), capital,
+intérêts et capital restant dû ; mensualité et assurance sont facultatives. Donnez un nom au prêt et, si vous le
+souhaitez, l'organisme prêteur. Réimporter sous le même nom remplace l'échéancier.
+
+## 5. Suivre vos placements
+
+### Synthèse
+
+Compare les types de placement et, dans chacun, les organismes : valeur, part du total, gain, rendement. Elle montre
+aussi le rendement mois par mois. Les parties « Placements » et « Prêts » se replient.
+
+![Synthèse](manuel/synthese.png)
+
+### Compare placements
+
+Choisissez un **type de placement** pour comparer ceux qui se ressemblent : classement par rendement, courbes d'évolution
+en base 100 (six au plus, à cocher) sur tout l'historique ou sur 1, 3 ou 5 ans, valeur et capital investi, répartition.
+
+![Comparaison](manuel/comparaison.png)
+
+### Liste placements
+
+Un tableau de tous les placements, rangés par organisme. Filtrez par nom, type ou organisme. L'ampoule est **verte**
+quand les données sont à jour, **rouge avec un point d'exclamation** sinon.
+
+![Liste des placements](manuel/liste-placements.png)
+
+### La page d'un placement
+
+Elle présente ses totaux, ses courbes et son rendement mensuel. En bas, les **réglages** (administrateur) :
+
+- **Type** : le range dans la bonne catégorie ;
+- **Historique complet** : à cocher si les versements importés remontent à l'ouverture ;
+- **Montants** : bruts ou nets d'impôts, quand l'application ne peut pas le savoir ;
+- **Supprimer** : efface le placement et tout son historique.
+
+![Page d'un placement](manuel/placement.png)
+
+## 6. Suivre vos prêts
+
+Un prêt est une dette : il n'entre jamais dans la valeur ni le rendement de vos placements.
+
+**Liste prêts** les range par banque, avec l'avancement du remboursement.
+
+![Liste des prêts](manuel/liste-prets.png)
+
+La **page d'un prêt** montre où vous en êtes, la prochaine échéance, le coût du crédit (intérêts et assurance, payés et à
+venir), les courbes et l'échéancier complet. L'administrateur peut y indiquer l'organisme prêteur ou supprimer le prêt.
+
+![Page d'un prêt](manuel/pret.png)
+
+Ces chiffres sont calculés d'après l'échéancier importé, à la date du jour. **Seul le tableau d'amortissement de votre
+banque fait foi.**
+
+## 7. Être prévenu des données à actualiser
+
+La **cloche** signale un organisme dont la dernière donnée est trop ancienne.
+
+![La cloche des notifications](manuel/notifications-cloche.png)
+
+Le délai est de **3 mois** par défaut. Réglez-le pour chaque type de placement, de 1 à 18 mois, dans **Administration →
+Notifications**. Les prêts ne sont pas concernés.
+
+![Réglage des notifications](manuel/notifications.png)
+
+La liste **À faire** de l'accueil suit une règle différente, qui ne dépend pas de ce réglage. Elle signale un placement
+sans valeur connue, avec des opérations postérieures à sa dernière valeur, ou dont la valeur a **plus de 45 jours**. Un
+placement peut donc apparaître dans « À faire » sans que la cloche sonne.
+
+## 8. Sauvegarder, restaurer, effacer
+
+![Page Exporter / Restaurer](manuel/exporter.png)
+
+- **Sauvegarder mes données** télécharge un fichier JSON complet.
+- **Restaurer une sauvegarde** remplace toutes les données par celles du fichier.
+- **Sauvegarder un seul placement ou prêt** : en JSON, sa restauration ne remplace que lui ; en CSV, il s'ouvre dans
+  Excel mais ne peut pas être restauré.
+- **Voir avec des données d'exemple** ne fonctionne que sur une application vide.
+- **Tout effacer** retire toutes les données et les formats enregistrés. Sauvegardez d'abord.
+
+Sur le serveur, les fichiers d'export que vous avez envoyés sont conservés, même après « Supprimer » ou « Tout effacer ».
+
+**Conseil :** faites une sauvegarde après vos imports du mois, et rangez-la ailleurs. Elle contient vos données en clair.
+
+## 9. Administration
+
+### Gestion des utilisateurs (administrateur)
+
+Créez un compte avec un identifiant, un mot de passe d'au moins **12 caractères** et un rôle. Vous pouvez ensuite changer
+le rôle ou le mot de passe d'un autre compte, ou le supprimer.
+
+![Gestion des utilisateurs](manuel/utilisateurs.png)
+
+### Activités (administrateur)
+
+Le journal des connexions, des essais refusés ou bloqués et des changements de comptes. Une **connexion réussie que vous
+ne reconnaissez pas** est le signal à surveiller : changez alors votre mot de passe.
+
+![Journal des activités](manuel/activites.png)
+
+### Mon mot de passe
+
+Saisissez le mot de passe actuel, puis le nouveau deux fois. Vos autres sessions ouvertes sont fermées.
+
+![Changer son mot de passe](manuel/mot-de-passe.png)
+
+Si vous avez oublié le mot de passe administrateur, la personne qui gère le serveur peut en définir un nouveau : voir
+[l'installation sur le serveur](deploy/VPS.md).
+
+## 10. Comprendre les chiffres
+
+| Terme | Signification |
+|---|---|
+| **Gain** | valeur actuelle + retraits + revenus reçus − versements (− la première valeur connue, si l'historique n'est pas complet) |
+| **Capital investi net** | versements − retraits (+ la première valeur connue, si l'historique n'est pas complet) |
+| **Rendement annualisé (TRI)** | taux par an qui tient compte des dates de chaque versement ; à partir de 90 jours d'historique |
+| **Base 100** | évolution d'un placement parti de 100, sans l'effet des versements et retraits |
+| **Net / brut** | net : impôts et prélèvements déjà déduits ; brut : avant |
+| **brut/net ?** | l'information manque : précisez-la dans les réglages du placement |
+
+Entre deux relevés éloignés, le gain est réparti régulièrement : des relevés rapprochés donnent des courbes plus justes.
+La valeur d'un compte de prêts participatifs compte le capital prêté en entier, sans déduire les retards ou pertes
+possibles.
+
+## 11. En cas de problème
+
+| Ce que vous voyez | Que faire |
+|---|---|
+| « aucune donnée lisible » à l'import | Vérifiez que c'est le bon export ; pour un format décrit par vous, les colonnes date, valeur et montant |
+| Import refusé pour le PER | Les deux fichiers doivent être en `.xlsx` |
+| « l'application a été mise à jour : rechargez la page » | Rechargez la page, puis réimportez |
+| Un import est faux | Cliquez sur **Annuler**, ou restaurez une sauvegarde |
+| « Trop d'essais » à la connexion | Attendez 5 minutes |
+| Retour à l'écran de connexion | La session a expiré : reconnectez-vous |
+| Un rendement affiché « — » | Moins de 90 jours d'historique, ou pas assez de données |
+
+La version de l'application s'affiche en haut à gauche, au format « Année.Mois.Jour_Heure » : indiquez-la quand vous
+signalez un problème.

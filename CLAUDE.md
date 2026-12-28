@@ -8,6 +8,7 @@
 - Le dépôt est public : aucune donnée de placement réelle, ni dans le code ni dans les tests.
 - Architecture : `tests/architecture.test.js` (lancé par `npm test`) refuse les dépendances en boucle, un `src/` qui dépend du serveur, un moteur de `src/formats/` utilisé hors du registre un fichier de plus de 250 lignes et une fonction de plus de 15 chemins possibles. Découper plutôt que relever la limite.
 - Conception (blocs, flux, règles de performance) : voir `CONCEPTION.md`, à tenir à jour.
+- Mode d'emploi : `MANUEL.md` (images dans `manuel/`, données fictives seulement) ; le corriger quand un écran ou une règle visible change.
 
 ## Où modifier
 

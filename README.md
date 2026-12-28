@@ -9,6 +9,8 @@ tout envoi réseau. Conséquence : un autre appareil ou navigateur ne voit pas v
 
 ## Utilisation
 
+Le mode d’emploi complet, illustré, est dans [MANUEL.md](MANUEL.md).
+
 1. Déposez un export. La première fois, indiquez l'organisme et le rôle des colonnes.
 2. Les fichiers suivants de même format sont importés automatiquement, sans doublons.
 3. Si un export ne contient pas la valeur du placement, ajoutez-la avec « Saisir une valeur ».
@@ -84,8 +86,8 @@ avec un point d’exclamation si une notification demande de les mettre à jour.
 
 ## Accueil et bandeau
 
-L’accueil salue l’utilisateur connecté, puis présente « Mes placements » et « Mes prêts » (totaux, puis une
-carte par établissement). La date et l’heure s’affichent au milieu du bandeau quand il y a la place ; sur un
+L’accueil présente trois zones : « Mes placements » et « Mes prêts » (synthèse, puis une carte par établissement),
+puis « Activités ». La date et l’heure s’affichent au milieu du bandeau quand il y a la place ; sur un
 téléphone elle est masquée. Plus la fenêtre est étroite, plus la forme est courte : jusqu’à l’heure seule.
 
 ## Version
