@@ -9,7 +9,7 @@ import { bindPlacementFilters, label, latestOf, placementList, placementSettings
 import { orgPath } from './router.js';
 import { legend, tileRow } from './ui.js';
 import { bindFolds, isOpen } from './fold.js';
-import { loanComparison, loanCurveChart, loanSynthesis } from './loanviews.js';
+import { loanComparison, loanCurveChart, loanHome, loanSynthesis } from './loanviews.js';
 import { basisOf } from './taxes.js';
 import { drawMonthly, monthlySection, synthesis } from './synthese.js';
 
@@ -47,7 +47,8 @@ const tiles = (results, total = totals(results)) => `${tileRow([
 /* ---------- Accueil ---------- */
 
 function home(state, results, { readOnly }) {
-  if (!results.length) {
+  const loans = loanHome(state);
+  if (!results.length && !loans) {
     return `<div class="card empty"><h2>Bienvenue</h2><p>Aucun placement pour le moment.</p>
       ${readOnly ? '' : '<p><a class="button primary" href="#/import">Importer un premier fichier</a> <a class="button" href="#/donnees">Voir des données d’exemple</a></p>'}</div>`;
   }
@@ -73,8 +74,12 @@ function home(state, results, { readOnly }) {
   const activity = [...(state.imports ?? [])].reverse().slice(0, 6)
     .map((i) => `<li><strong>${esc(i.file)}</strong> <span class="muted">${i.organisme ? `${esc(i.organisme)} · ` : ''}${new Date(i.at).toLocaleDateString('fr-FR')}</span></li>`).join('');
 
-  return `${tiles(results)}
-    <h2 class="section">Mes organismes</h2><div class="projects">${projects}</div>
+  const part = (title, content) => `<h2 class="section">${title}</h2>${content}`;
+  const cards = (title, content) => part(title, `<div class="projects">${content}</div>`);
+  return `${results.length ? part('Placements', tiles(results)) : ''}
+    ${loans ? part('Prêts', loans.tiles) : ''}
+    ${results.length ? cards('Mes placements', projects) : ''}
+    ${loans ? cards('Mes prêts', loans.cards) : ''}
     <div class="columns">
       <section class="card"><h2>À faire</h2>${todo.length ? `<ul class="list">${todo.map((t) => `<li>${t}</li>`).join('')}</ul>` : '<p class="muted">Tout est à jour.</p>'}</section>
       <section class="card"><h2>Activité récente</h2>${activity ? `<ul class="list">${activity}</ul>` : '<p class="muted">Aucun fichier importé.</p>'}</section>
@@ -164,7 +169,7 @@ export function renderView(root, state, route, actions, readOnly = false) {
   };
   const parts = (placements, loans) => part('placements', 'Placements', placements) + part('prets', 'Prêts', loans);
 
-  if (route.page === 'accueil') root.innerHTML = home(state, results, { readOnly });
+  if (route.page === 'accueil') root.innerHTML = `<div class="home">${home(state, results, { readOnly })}</div>`;
   else if (route.page === 'synthese') root.innerHTML = parts(own.length ? synthesis(own) : empty, loanSynthesis(state));
   else if (route.page === 'comparaison') {
     root.innerHTML = parts(own.length ? compared.select + comparison(own, view) + history() + allocation(own) : empty, loanComparison(state));

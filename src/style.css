@@ -37,6 +37,7 @@ button, .button { cursor: pointer; }
 .danger { color: var(--bad); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
 .tiles .card { margin: 0; }
+.home .tiles { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); } /* quatre vignettes sur une ligne */
 .tile-value { font-size: 1.7rem; font-weight: 600; }
 .pos { color: var(--good); }
 .neg { color: var(--bad); }

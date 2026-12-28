@@ -5,7 +5,7 @@ import { barChart, lineChart } from './charts.js';
 import { bindFolds, isOpen } from './fold.js';
 import { day, esc, eur, euros, todayIso } from './format.js';
 import { normalize } from './import.js';
-import { loanPath } from './router.js';
+import { bankPath, loanPath } from './router.js';
 import { cardTable, legend, tileRow } from './ui.js';
 import { byYear, insuranceIncluded, loanCurves, loanRate, loanSummary } from './loans.js';
 
@@ -155,6 +155,29 @@ function renderList(root, state) {
       bindFolds(zone); // les banques restent repliables après un filtrage
     };
   }
+}
+
+/** Pour l'accueil : les vignettes des prêts et une carte par banque, ou null sans prêt. */
+export function loanHome(state) {
+  const rows = monthly(summaries(state));
+  if (!rows.length) return null;
+  const total = totalOf(rows);
+  const tiles = tileRow([
+    ['Capital restant dû', eur(total.remaining), '', `sur ${eur(total.borrowed)} empruntés`],
+    ['Mensualités par mois', eur(total.payment)],
+    ['Intérêts restant à payer', eur(total.interestDue)],
+    ['Capital remboursé', share(total.repaid, total.borrowed), '', `${eur(total.repaid)} remboursés`],
+  ]);
+  const cards = byBank(rows, (s) => s.loan).map(([bank, own]) => {
+    const sum = totalOf(own);
+    return `<a class="card project" href="${bankPath(bank)}">
+      <span class="avatar">${esc(bank.slice(0, 1).toUpperCase())}</span>
+      <strong>${esc(bank)}</strong>
+      <span class="muted">${own.length} prêt(s) · fin le ${day(sum.end)}</span>
+      <span class="tile-value">${eur(sum.remaining)}</span>
+      <span>${sum.payment ? `${eur(sum.payment)} par mois · ` : ''}${share(sum.repaid, sum.borrowed)} remboursé</span></a>`;
+  }).join('');
+  return { tiles, cards };
 }
 
 /** Partie « Prêts » de la synthèse. */

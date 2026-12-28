@@ -275,6 +275,16 @@ describe('usages', () => {
     expect(errors).toEqual([]);
   }, 60000);
 
+  it('l’accueil présente les placements puis les prêts', async () => {
+    const { page, errors } = await open('light');
+    await signIn(page);
+    await show(page, '/#/accueil');
+    expect(await page.locator('#view h2.section').allInnerTexts()).toEqual(['Placements', 'Prêts', 'Mes placements', 'Mes prêts']);
+    await page.locator('#view a.project', { hasText: 'Banque non précisée' }).click();
+    await expect.poll(() => page.locator('h1').innerText()).toBe('Banque non précisée');
+    expect(errors).toEqual([]);
+  }, 60000);
+
   it('le PER n’est importé qu’avec ses deux fichiers', async () => {
     const { page, errors } = await open('light');
     await signIn(page);
