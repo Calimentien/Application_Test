@@ -2,7 +2,7 @@
 import { barChart, lineChart } from './charts.js';
 import { isOpen } from './fold.js';
 import { day, esc, eur } from './format.js';
-import { byYear, loanCurves, loanRate, loanSummary } from './loans.js';
+import { byYear, insuranceIncluded, loanCurves, loanRate, loanSummary } from './loans.js';
 
 const euros = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 const tile = ([text, value, note = '']) => `<div class="card"><div class="muted">${text}</div><div class="tile-value">${value}</div>${note ? `<div class="muted">${note}</div>` : ''}</div>`;
@@ -56,15 +56,23 @@ const summaries = (state) => loansOf(state).map((loan) => ({ loan, ...loanSummar
 const share = (part, whole) => `${Math.round((part / (whole || 1)) * 100)} %`;
 const NONE = '<div class="card empty"><p>Aucun prêt pour le moment.</p></div>';
 
-const COLUMNS = ['Emprunté', 'Restant dû', 'Remboursé', 'Mensualité', 'Intérêts à payer', 'Fin'];
+/** Liste des prêts. La colonne de l'assurance dit si elle est comprise dans la mensualité. */
 function loanTable(list) {
+  const rows = list.map((s) => ({
+    ...s, payment: s.next?.[1] ?? 0, premium: s.next?.[4] ?? 0, included: s.next ? insuranceIncluded(s.next) : true,
+  }));
+  // Même situation pour tous les prêts assurés : le titre de la colonne suffit. Sinon chaque ligne le précise.
+  const cases = new Set(rows.filter((s) => s.premium).map((s) => s.included));
+  const mixed = cases.size > 1;
+  const insurance = mixed ? 'Assurance / mois' : cases.has(false) ? 'Assurance en plus' : 'dont assurance';
+  const columns = ['Emprunté', 'Restant dû', 'Remboursé', 'Mensualité', insurance, 'Intérêts à payer', 'Fin'];
+  const premium = (s) => (s.premium ? `${euros(s.premium)}${mixed && s.included !== null ? ` (${s.included ? 'incluse' : 'en plus'})` : ''}` : '—');
   const line = (name, s) => `<tr><td>${name}</td>${[euros(s.borrowed), euros(s.remaining), share(s.repaid, s.borrowed),
-    s.payment ? euros(s.payment) : '—', euros(s.interestDue), day(s.end)].map((v, i) => `<td data-label="${COLUMNS[i]}">${v}</td>`).join('')}</tr>`;
-  const sum = (key) => list.reduce((t, s) => t + s[key], 0);
-  const rows = list.map((s) => ({ ...s, payment: s.next?.[1] ?? 0 }));
+    s.payment ? euros(s.payment) : '—', premium(s), euros(s.interestDue), day(s.end)].map((v, i) => `<td data-label="${columns[i]}">${v}</td>`).join('')}</tr>`;
+  const sum = (key) => rows.reduce((t, s) => t + s[key], 0);
   const total = { borrowed: sum('borrowed'), remaining: sum('remaining'), repaid: sum('repaid'), interestDue: sum('interestDue'),
-    payment: rows.reduce((t, s) => t + s.payment, 0), end: list.reduce((m, s) => (s.end > m ? s.end : m), '') };
-  return `<div class="table-wrap"><table class="cards"><thead><tr>${['Prêt', ...COLUMNS].map((c) => `<th>${c}</th>`).join('')}</tr></thead>
+    payment: sum('payment'), premium: sum('premium'), included: null, end: rows.reduce((m, s) => (s.end > m ? s.end : m), '') };
+  return `<div class="table-wrap"><table class="cards"><thead><tr>${['Prêt', ...columns].map((c) => `<th>${c}</th>`).join('')}</tr></thead>
     <tbody>${rows.map((s) => line(`<a href="#/prets/${encodeURIComponent(s.loan.name)}">${esc(s.loan.name)}</a>`, s)).join('')}
     ${rows.length > 1 ? line('<strong>Total</strong>', total) : ''}</tbody></table></div>`;
 }

@@ -70,6 +70,10 @@ export function loanRate({ schedule }) {
   return rates.length ? rates[Math.floor(rates.length / 2)] : null;
 }
 
+/** La mensualité de cette échéance comprend-elle l'assurance ? */
+export const insuranceIncluded = ([, payment, capital, interest, insurance]) =>
+  Math.abs(payment - capital - interest - insurance) <= Math.abs(payment - capital - interest);
+
 /** Courbes du prêt, après chaque échéance : capital restant dû, capital du mois, intérêts et assurance payés depuis le début. */
 export function loanCurves({ schedule }) {
   let interest = 0;

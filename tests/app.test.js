@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeText, parseCsv, parseDate, parseNumber } from '../src/parse.js';
 import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/import.js';
 import { emptyState, extract, isValidState, merge, removeLoan, restorePart, setLoan } from '../src/store.js';
-import { byYear, isSchedule, loanCurves, loanRate, loanSummary, readSchedule } from '../src/loans.js';
+import { byYear, insuranceIncluded, isSchedule, loanCurves, loanRate, loanSummary, readSchedule } from '../src/loans.js';
 import { isBienPreter, readBienPreter } from '../src/bienpreter.js';
 import { isPeerBerry, isSwaper, readPeerBerry, readSwaper } from '../src/releve.js';
 import { lastDataOf } from '../src/views.js';
@@ -268,6 +268,10 @@ describe('prêt', () => {
   it('cumule les intérêts et l’assurance, avec le capital de chaque mois', () => {
     expect(loanCurves(loan).map((c) => [c.remaining, c.capital, c.interest, c.insurance, c.cost]))
       .toEqual([[2000, 1000, 10, 5, 15], [1000, 1000, 17, 10, 27], [0, 1000, 20, 15, 35]]);
+  });
+  it('reconnaît une assurance comprise ou non dans la mensualité', () => {
+    expect(insuranceIncluded(['2025-01-05', 1015, 1000, 10, 5, 0])).toBe(true);
+    expect(insuranceIncluded(['2025-01-05', 1010, 1000, 10, 5, 0])).toBe(false);
   });
   it('déduit le taux annuel des intérêts', () => {
     expect(loanRate(loan)).toBeCloseTo(0.04, 6); // médiane de 4 %, 4,2 % et 3,6 %
