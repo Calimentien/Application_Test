@@ -331,6 +331,11 @@ describe('usages', () => {
     await page.setInputFiles('#file', [operations, positions]);
     await expect.poll(() => page.locator('#notice').innerText()).toContain('0 donnée(s)');
     expect(await page.locator('#dialog[open]').count()).toBe(0);
+    // Un fichier renommé ne donne plus la date : elle est demandée.
+    await page.setInputFiles('#file', [operations, csv('positions.csv', positions.buffer.toString())]);
+    await page.fill('#dialog[open] #day', '2025-04-01');
+    await page.click('#ok');
+    await expect.poll(() => page.locator('#notice').innerText()).toContain('1 donnée(s)');
     expect(errors).toEqual([]);
   }, 60000);
 });

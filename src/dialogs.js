@@ -112,6 +112,15 @@ export function askFile(fileName, text) {
     });
 }
 
+/** La date des valeurs d’un fichier qui ne la contient pas. */
+export function askDate(fileName, suggestion) {
+  return open(`<h2>${esc(fileName)}</h2><p>Ce fichier ne contient pas la date de ses valeurs. Indiquez le jour où vous l’avez exporté.</p>${field('Date des valeurs', `<input type="date" id="day" max="${today()}" value="${suggestion}">`)}`,
+    () => {
+      const { value } = dialog().querySelector('#day');
+      return value && value <= today() ? { date: value } : 'Indiquez une date, au plus tard aujourd’hui.'; // un texte serait un message d’erreur
+    });
+}
+
 export function askSheet(fileName, names) {
   return open(`<h2>${esc(fileName)}</h2>${field('Feuille à importer', `<select id="sheet">${options(names.map((n, i) => [i, n]), 0)}</select>`)}`,
     () => +dialog().querySelector('#sheet').value);

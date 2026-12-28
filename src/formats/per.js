@@ -39,13 +39,18 @@ export function readPerOperations(rows) {
   return per.plain();
 }
 
-/** La date de la valeur n'est écrite que dans le nom du fichier. */
-export function readPerPositions(rows, known, file = '') {
+/** La date de la valeur n'est pas dans le fichier : seul son nom d'origine la donne. */
+export function dateInName(file) {
   const found = file.match(/per\D+(\d{2})-(\d{2})-(\d{4})/i);
-  if (!found) throw new Error('gardez le nom d’origine du fichier des positions PER (il contient la date).');
+  return found ? `${found[3]}-${found[2]}-${found[1]}` : '';
+}
+
+/** « date » : celle qu'on a demandée à l'utilisateur quand le fichier a été renommé. */
+export function readPerPositions(rows, known, file = '', date = dateInName(file)) {
+  if (!date) throw new Error('la date des positions PER est nécessaire.');
   const total = column(rows, 'montant');
   const lines = rows.slice(1).filter((r) => String(r[0] ?? '').trim());
   const per = compte();
-  if (lines.length) per.value(`${found[3]}-${found[2]}-${found[1]}`, lines.reduce((sum, r) => sum + cents(r[total]), 0));
+  if (lines.length) per.value(date, lines.reduce((sum, r) => sum + cents(r[total]), 0));
   return per.plain();
 }

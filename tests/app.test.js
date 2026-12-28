@@ -504,7 +504,8 @@ describe('PER BoursoBank', () => {
     expect(value.values.map((v) => [v.date, v.value])).toEqual([['2025-06-15', 1050.3]]);
     const state = merge(merge(emptyState(), flows, 'Autre').state, value, 'Autre').state;
     expect(analyseAll(state)[0]).toMatchObject({ invested: 1000, complete: true });
-    expect(() => readPerPositions(positions, undefined, 'positions.csv')).toThrow('nom');
+    expect(() => readPerPositions(positions, undefined, 'positions.csv')).toThrow('date');
+    expect(readPerPositions(positions, undefined, 'positions.csv', '2025-06-20').values[0].date).toBe('2025-06-20');
     expect(() => readPerOperations([operations[0], op('2025-01-01', 'Rachat', '-1 €')])).toThrow('inconnu');
   });
 });

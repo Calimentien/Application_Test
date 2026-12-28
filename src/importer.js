@@ -1,7 +1,7 @@
 // Lecture d'un fichier déposé : quel format, et quelles questions poser.
 import readExcelFile from 'read-excel-file/browser';
 import { FORMATS, refusal } from './formats/index.js';
-import { askFile, askKnown, askLoan, askProfile, askSheet } from './dialogs.js';
+import { askDate, askFile, askKnown, askLoan, askProfile, askSheet } from './dialogs.js';
 import { extractRecords, headersOf, signatureOf } from './import.js';
 import { decodeText, parseCsv } from './parse.js';
 import { isSchedule, readSchedule } from './loans.js';
@@ -48,7 +48,14 @@ async function pairedImport(format, rows, file, batch) {
     secondRows = await rowsOf(second);
     if (!secondRows) throw new Error(`import refusé : « ${second.name} » n’est pas ${other.part} du ${format.pair}.`);
   }
-  const parts = [format.read(rows, undefined, file.name), other.read(secondRows, undefined, second.name)];
+  const read = async (part, found, { name, lastModified }) => {
+    if (!part.needsDate?.(name)) return part.read(found, undefined, name);
+    // Proposée : la date du fichier sur l’ordinateur, souvent celle de son téléchargement.
+    const answer = await askDate(name, new Date(lastModified).toLocaleDateString('sv-SE'));
+    if (!answer) throw new Error('import refusé : la date des positions est nécessaire.');
+    return part.read(found, undefined, name, answer.date);
+  };
+  const parts = [await read(format, rows, file), await read(other, secondRows, second)];
   const all = (key) => parts.flatMap((p) => p[key]);
   const { organisme, category } = format;
   return { result: { values: all('values'), flows: all('flows'), skipped: 0 }, organisme, category, files: [file, second] };
