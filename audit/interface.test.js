@@ -8,10 +8,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../server/app.js';
 import { setPassword } from '../server/auth.js';
 import { createStorage } from '../server/storage.js';
-import { readBienPreter } from '../src/bienpreter.js';
+import { readBienPreter } from '../src/formats/bienpreter.js';
 import { demoData } from '../src/demo.js';
 import { emptyState, merge, setLoan } from '../src/store.js';
-import { readPeerBerry, readSwaper } from '../src/releve.js';
+import { readPeerBerry, readSwaper } from '../src/formats/releve.js';
 
 const WIDTHS = [1280, 1100, 960, 900, 390, 320];
 const PAGES = ['/#/accueil', '/#/synthese', '/#/comparaison', '/#/placements', '/#/prets', '/#/prets/Pr%C3%AAt%20d%E2%80%99exemple', '/#/organisme/Exemple%20Vie',

@@ -1,11 +1,10 @@
 // Un rendement est « net » quand les impôts et prélèvements sont déjà déduits, « brut » sinon.
 import { pct } from './format.js';
+import { formatOf } from './formats/index.js';
 
-// Ce que contiennent les exports reconnus. Pour les autres placements, l'utilisateur le précise.
-const KNOWN = { 'Bienprêter': 'net', Swaper: 'brut', PeerBerry: 'brut', Hive5: 'brut', 'La Première Brique': 'brut' };
-
-export const isKnownOrganisme = (organisme) => Object.hasOwn(KNOWN, organisme);
-export const taxesOf = (placement) => (isKnownOrganisme(placement.organisme) ? KNOWN[placement.organisme] : placement.taxes || '');
+// Les exports reconnus disent ce qu'ils contiennent ; pour les autres placements, l'utilisateur le précise.
+export const isKnownOrganisme = (organisme) => !!formatOf(organisme);
+export const taxesOf = (placement) => formatOf(placement.organisme)?.taxes ?? (placement.taxes || '');
 
 /** La mention d'un taux calculé sur plusieurs placements. */
 export function basisOf(results) {

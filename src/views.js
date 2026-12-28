@@ -1,11 +1,15 @@
 // Les pages de l'application : accueil, comparaison, placements, organismes.
-import { CATEGORIES, normalize } from './import.js';
+import { CATEGORIES } from './import.js';
 import { analyseAll, days, totalSeries, totals } from './perf.js';
 import { barChart, hideTip, lineChart, showTip } from './charts.js';
-import { day, esc, eur, pct } from './format.js';
+import { day, esc, eur, pct, sign, todayIso } from './format.js';
+import { loanDetails } from './accountview.js';
+import { bindPlacementFilters, label, latestOf, placementList, placementSettings, placementTable } from './placementviews.js';
+import { orgPath } from './router.js';
+import { legend, tileRow } from './ui.js';
 import { bindFolds, isOpen } from './fold.js';
 import { loanComparison, loanCurveChart, loanSynthesis } from './loanviews.js';
-import { basisOf, isKnownOrganisme, rateHtml, taxesOf } from './taxes.js';
+import { basisOf } from './taxes.js';
 import { drawMonthly, monthlySection, synthesis } from './synthese.js';
 
 const MAX_LINES = 6;
@@ -13,16 +17,10 @@ const STALE_DAYS = 45;
 const views = new Map(); // réglages des courbes, propres à chaque page
 let period = 0;
 let comparedType = '';
-const filters = { text: '', category: '', organisme: '' };
 
-export const setSearch = (text) => { Object.assign(filters, { text, category: '', organisme: '' }); };
 export const organismesOf = (state) => [...new Set(Object.values(state.placements).map((p) => p.organisme))].sort((a, b) => a.localeCompare(b, 'fr'));
-export const orgLink = (organisme) => `#/organisme/${encodeURIComponent(organisme)}`;
 
-const label = (p) => (p.name === p.organisme ? p.name : `${p.organisme} · ${p.name}`);
-const sign = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
 const sum = (list) => list.reduce((s, r) => s + (r.value ?? 0), 0);
-const latestOf = (results) => results.reduce((m, r) => (r.date > m ? r.date : m), '');
 
 /** Date de la dernière valeur ou opération connue d'un organisme, ou '' s'il n'y en a pas. */
 export const lastDataOf = (state, organisme) => [...state.values, ...state.flows]
@@ -31,10 +29,7 @@ const lastData = (state, name) => { const date = lastDataOf(state, name); return
 
 /** Pour la page d'import : jusqu'où va chaque organisme. */
 export const lastDataList = (state) => organismesOf(state)
-  .map((name) => `<li><a href="${orgLink(name)}">${esc(name)}</a> — ${lastData(state, name)}</li>`).join('');
-
-const tile = ([text, value, tone = '', note = '']) => `<div class="card"><div class="muted">${text}</div><div class="tile-value ${tone}">${value}</div>${note ? `<div class="muted">${note}</div>` : ''}</div>`;
-const tileRow = (list) => `<div class="tiles">${list.map(tile).join('')}</div>`;
+  .map((name) => `<li><a href="${orgPath(name)}">${esc(name)}</a> — ${lastData(state, name)}</li>`).join('');
 
 const RATE_NOTE = {
   net: 'Net : impôts et prélèvements déduits',
@@ -51,33 +46,6 @@ const tiles = (results, total = totals(results)) => `${tileRow([
 ])}
   ${total.unmeasured ? `<p class="muted">${total.unmeasured} placement(s) sans historique suffisant : compté(s) dans la valeur totale, pas dans le gain.</p>` : ''}`;
 
-/* ---------- Détail d'un compte de prêts ---------- */
-
-const euros = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
-
-function loanDetails({ id, details: d }) {
-  if (!d) return '';
-  // Certains relevés ne contiennent aucun prélèvement : ni tuile ni colonnes dans ce cas.
-  const taxed = d.tax !== undefined;
-  const cells = (m) => [m.capital, m.interest, ...(taxed ? [m.tax, m.interest - m.tax] : [])].map((v) => `<td>${euros(v)}</td>`).join('');
-  const rows = [...d.months].reverse().map((m) => `<tr><td>${m.month.split('-').reverse().join('/')}</td>${cells(m)}</tr>`).join('');
-  return `<h2 class="section">Détail des prêts au ${day(d.date)}</h2>
-    ${tileRow([
-      ['Capital en cours de prêt', euros(d.lent), '', `${d.openLoans} prêt(s) en cours, ${d.closedLoans} remboursé(s)`],
-      ...(d.cash === undefined ? [] : [['Liquidités sur le compte', euros(d.cash)]]),
-      ['Intérêts bruts reçus', euros(d.interest)],
-      ...(taxed ? [
-        ['Prélèvements fiscaux et sociaux', euros(d.tax)],
-        ['Intérêts nets', euros(d.interest - d.tax), '', d.bonus ? `+ ${euros(d.bonus)} de bonus` : ''],
-      ] : []),
-      ['Capital remboursé', euros(d.capital)],
-    ])}
-    <details class="card fold" data-fold="mois:${esc(id)}" ${isOpen(`mois:${id}`, false) ? 'open' : ''}><summary><h2>Remboursements par mois</h2></summary><div class="table-wrap"><table>
-      <thead><tr><th>Mois</th><th>Capital</th><th>Intérêts bruts</th>${taxed ? '<th>Prélèvements</th><th>Intérêts nets</th>' : ''}</tr></thead>
-      <tbody>${rows}</tbody></table></div>
-      <p class="muted">La valeur compte le capital en cours à son montant prêté : les retards ou pertes possibles ne sont pas déduits.</p></details>`;
-}
-
 /* ---------- Accueil ---------- */
 
 function home(state, results, { readOnly }) {
@@ -88,7 +56,7 @@ function home(state, results, { readOnly }) {
   const projects = organismesOf(state).map((name) => {
     const own = results.filter((r) => r.placement.organisme === name);
     const total = totals(own.filter((r) => r.value !== null));
-    return `<a class="card project" href="${orgLink(name)}">
+    return `<a class="card project" href="${orgPath(name)}">
       <span class="avatar">${esc(name.slice(0, 1).toUpperCase())}</span>
       <strong>${esc(name)}</strong>
       <span class="muted">${own.length} placement(s) · ${lastData(state, name)}</span>
@@ -96,9 +64,9 @@ function home(state, results, { readOnly }) {
       <span class="${sign(total.rate)}">${pct(total.rate)} par an${total.rate === null ? '' : ` (${basisOf(own)})`}</span></a>`;
   }).join('');
 
-  const today = new Date().toLocaleDateString('sv-SE');
+  const today = todayIso();
   const todo = results.flatMap((r) => {
-    const link = `<a href="${orgLink(r.placement.organisme)}">${esc(label(r.placement))}</a>`;
+    const link = `<a href="${orgPath(r.placement.organisme)}">${esc(label(r.placement))}</a>`;
     if (r.value === null) return [`${link} : aucune valeur connue.`];
     if (r.pending) return [`${link} : des opérations sont postérieures à la dernière valeur.`];
     const age = days(r.date, today);
@@ -159,7 +127,7 @@ function comparison(results, view) {
 }
 
 const history = () => `<section class="card"><h2>Valeur et capital investi</h2>
-  <div class="legend"><label><span class="swatch" style="background:var(--s1)"></span>Valeur</label><label><span class="swatch" style="background:var(--s2)"></span>Capital investi</label></div>
+  <div class="legend">${legend(['Valeur', 'Capital investi'])}</div>
   <div id="total-chart"></div></section>`;
 
 /** La comparaison porte sur un seul type à la fois : par défaut, celui qui pèse le plus. */
@@ -178,54 +146,6 @@ function allocation(results) {
   return `<section class="card"><h2>Répartition entre ces placements</h2>${barChart(rows.map((r) => ({
     label: label(r.placement), value: r.value, color: 'var(--s1)', text: `${Math.round((r.value / total) * 100)} %`, tip: `${label(r.placement)}\n${eur(r.value)}`,
   })))}</section>`;
-}
-
-/* ---------- Tableau des placements ---------- */
-
-// Sur écran étroit, chaque ligne devient une carte : « data-label » sert alors d'en-tête.
-const COLUMNS = ['Type', 'Valeur', 'Gain', 'Rendement / an', 'Investi net', 'Dernière donnée'];
-
-/** Une ligne par placement, sur une seule hauteur comme la liste des prêts, puis leur total. */
-function table(results) {
-  const row = (name, r, type, basis) => {
-    const cells = [[esc(type)], [eur(r.value)], [eur(r.gain), sign(r.gain)], [rateHtml(r.rate, basis), sign(r.rate)],
-      [eur(r.gain == null ? null : r.invested)], [r.date ? day(r.date) : '—']];
-    return `<tr><td>${name}</td>${cells.map(([text, tone = ''], i) => `<td data-label="${COLUMNS[i]}" class="${tone}">${text}</td>`).join('')}</tr>`;
-  };
-  const rows = results.map((r) => row(`<a href="${orgLink(r.placement.organisme)}">${esc(label(r.placement))}</a>${
-    r.pending ? ' <span class="badge" title="Opérations postérieures à la dernière valeur">à actualiser</span>' : ''}`, r, r.placement.category, basisOf([r])));
-  if (results.length > 1) {
-    const types = new Set(results.map((r) => r.placement.category));
-    rows.push(row('<strong>Total</strong>', { ...totals(results), date: latestOf(results.filter((r) => r.date)) },
-      types.size === 1 ? [...types][0] : '—', basisOf(results.filter((r) => r.rate != null))));
-  }
-  return `<div class="table-wrap"><table class="cards"><thead><tr>${['Placement', ...COLUMNS].map((c) => `<th>${c}</th>`).join('')}</tr></thead>
-    <tbody>${rows.join('') || `<tr><td colspan="${COLUMNS.length + 1}">Aucun placement ne correspond.</td></tr>`}</tbody></table></div>`;
-}
-
-const settings = (results) => `<section class="card"><h2>Réglages des placements</h2>
-  ${results.map((r) => {
-    const id = esc(r.placement.id);
-    return `<fieldset class="setting"><legend>${esc(label(r.placement))}</legend>
-      <label>Type <select data-category="${id}">${CATEGORIES.map((c) => `<option ${c === r.placement.category ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
-      <label title="Les versements importés remontent à l’ouverture"><input type="checkbox" data-complete="${id}" ${r.complete ? 'checked' : ''} ${r.value === null ? 'disabled' : ''}> Historique complet</label>
-      ${isKnownOrganisme(r.placement.organisme) ? '' : `<label>Montants <select data-taxes="${id}">${[['', 'non précisé'], ['brut', 'bruts (avant impôts)'], ['net', 'nets (après impôts)']]
-        .map(([v, t]) => `<option value="${v}" ${v === taxesOf(r.placement) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`}
-      <button class="danger" data-remove="${id}">Supprimer</button></fieldset>`;
-  }).join('')}</section>`;
-
-const matching = (results) => results.filter((r) => (!filters.category || r.placement.category === filters.category)
-  && (!filters.organisme || r.placement.organisme === filters.organisme)
-  && normalize(label(r.placement)).includes(normalize(filters.text)));
-
-function list(state, results) {
-  const choice = (name, all, values) => `<select id="f-${name}" aria-label="${all}"><option value="">${all}</option>
-    ${values.map((v) => `<option ${v === filters[name] ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
-  return `<section class="card">
-    <div class="filters"><input type="text" id="f-text" aria-label="Filtrer par nom" placeholder="Filtrer par nom" value="${esc(filters.text)}">
-      ${choice('organisme', 'Tous les organismes', organismesOf(state))}${choice('category', 'Tous les types', CATEGORIES)}</div>
-    <div id="rows">${table(matching(results))}</div>
-    <p class="muted">Pour changer le type d’un placement ou le supprimer, ouvrez-le.</p></section>`;
 }
 
 /* ---------- Rendu ---------- */
@@ -251,11 +171,11 @@ export function renderView(root, state, route, actions, readOnly = false) {
   else if (route.page === 'comparaison') {
     root.innerHTML = parts(own.length ? compared.select + comparison(own, view) + history() + allocation(own) : empty, loanComparison(state));
   } else if (!own.length) root.innerHTML = empty;
-  else if (route.page === 'placements') root.innerHTML = list(state, own);
+  else if (route.page === 'placements') root.innerHTML = placementList(organismesOf(state), own);
   else {
     const dated = lastData(state, route.name);
     root.innerHTML = `<p class="muted">${dated[0].toUpperCase()}${dated.slice(1)}</p>${tiles(own)}${own.map((r) => loanDetails(r.placement)).join('')}${history()}${monthlySection(own)}${comparison(own, view)}
-      <section class="card"><h2>Placements</h2>${table(own)}</section>${readOnly ? '' : settings(own)}`;
+      <section class="card"><h2>Placements</h2>${placementTable(own)}</section>${readOnly ? '' : placementSettings(own)}`;
   }
 
   bindFolds(root);
@@ -293,12 +213,7 @@ export function renderView(root, state, route, actions, readOnly = false) {
   for (const el of root.querySelectorAll('[data-taxes]')) el.onchange = () => actions.update(el.dataset.taxes, { taxes: el.value });
   for (const el of root.querySelectorAll('[data-complete]')) el.onchange = () => actions.update(el.dataset.complete, { complete: el.checked });
   for (const el of root.querySelectorAll('[data-remove]')) el.onclick = () => actions.remove(el.dataset.remove);
-  for (const name of ['text', 'organisme', 'category']) {
-    const control = root.querySelector(`#f-${name}`);
-    if (!control) continue;
-    // Seul le tableau est redessiné, pour ne pas perdre la saisie en cours.
-    control.oninput = () => { filters[name] = control.value; root.querySelector('#rows').innerHTML = table(matching(results)); };
-  }
+  bindPlacementFilters(root, results);
   for (const g of root.querySelectorAll('[data-tip]')) {
     g.addEventListener('pointermove', (e) => showTip(e, g.dataset.tip));
     g.addEventListener('pointerleave', hideTip);

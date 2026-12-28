@@ -1,28 +1,14 @@
 // Les données sont rangées par organisme : <data>/organismes/<dossier>/{donnees.json, fichiers/}
 import { createHash } from 'node:crypto';
-import { copyFile, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { readJson, writeJson } from './files.js';
 
 /** Nom de dossier sûr et unique, quel que soit le nom saisi. */
 export function folderOf(organisme) {
   const slug = String(organisme).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'organisme';
   return `${slug}-${createHash('sha256').update(String(organisme)).digest('hex').slice(0, 6)}`;
-}
-
-const readJson = async (path, fallback) => {
-  try {
-    return JSON.parse(await readFile(path, 'utf8'));
-  } catch (error) {
-    if (error.code === 'ENOENT') return fallback;
-    throw error; // un fichier abîmé ne doit pas être pris pour un fichier vide
-  }
-};
-
-async function writeJson(path, data) {
-  await writeFile(`${path}.tmp`, JSON.stringify(data, null, 1), { mode: 0o600 });
-  await copyFile(path, `${path}.precedent`).catch(() => {});
-  await rename(`${path}.tmp`, path);
 }
 
 /** Découpe l'état de l'application en un paquet par organisme. */
@@ -81,7 +67,7 @@ export function createStorage(root) {
         const folder = folderOf(organisme);
         kept.add(folder);
         await mkdir(join(base, folder), { recursive: true });
-        await writeJson(join(base, folder, 'donnees.json'), part);
+        await writeJson(join(base, folder, 'donnees.json'), part, { backup: true });
       }
       // Organisme supprimé : ses données sont mises de côté, les fichiers reçus sont conservés.
       for (const folder of await folders()) {
@@ -89,9 +75,9 @@ export function createStorage(root) {
         const path = join(base, folder, 'donnees.json');
         await rename(path, `${path}.precedent`).catch((e) => { if (e.code !== 'ENOENT') throw e; });
       }
-      await writeJson(loansPath, state.loans ?? {});
+      await writeJson(loansPath, state.loans ?? {}, { backup: true });
       const revision = (await readJson(revisionPath, 0)) + 1;
-      await writeJson(revisionPath, revision);
+      await writeJson(revisionPath, revision, { backup: true });
       return revision;
     },
 

@@ -1,8 +1,9 @@
 // Export « opérations » de Bienprêter : pas de valeur à une date, on la reconstitue ligne par ligne.
-import { normalize } from './import.js';
-import { parseDate, parseNumber } from './parse.js';
+import { normalize } from '../import.js';
+import { parseDate, parseNumber } from '../parse.js';
+import { account } from './compte.js';
 
-export const ORGANISME = 'Bienprêter';
+const ORGANISME = 'Bienprêter';
 
 const COLUMNS = {
   type: 'operation', contract: 'n°contrat', date: 'date', amount: 'montant',
@@ -26,7 +27,7 @@ const cents = (cell) => Math.round((parseNumber(cell) ?? 0) * 100);
  */
 export function readBienPreter(rows) {
   const col = columnsOf(rows);
-  const base = { id: `${ORGANISME}|${ORGANISME}`, organisme: ORGANISME, name: ORGANISME };
+  const compte = account(ORGANISME);
   const operations = rows.slice(1).filter((r) => normalize(r[col.type])).map((r) => {
     const type = normalize(r[col.type]);
     if (!KNOWN.has(type)) throw new Error(`type d’opération Bienprêter inconnu : « ${r[col.type]} ».`);
@@ -37,9 +38,6 @@ export function readBienPreter(rows) {
 
   let cash = 0;
   const open = new Map(); // capital restant dû par contrat
-  const flows = [];
-  const values = [];
-  const months = new Map();
   let bonus = 0;
 
   operations.forEach(({ type, date, row }, i) => {
@@ -47,39 +45,27 @@ export function readBienPreter(rows) {
     const contract = String(row[col.contract] ?? '').trim();
     cash += amount;
     if (type === LOAN) open.set(contract, (open.get(contract) ?? 0) - amount);
-    if (type === 'depot de fonds') flows.push({ ...base, date, kind: 'versement', amount: Math.abs(amount) / 100 });
-    if (type === 'retrait de fonds') flows.push({ ...base, date, kind: 'retrait', amount: Math.abs(amount) / 100 });
+    if (type === 'depot de fonds') compte.flow(date, 'versement', amount);
+    if (type === 'retrait de fonds') compte.flow(date, 'retrait', amount);
     if (type === 'bonus') bonus += amount;
     if (type.startsWith('remboursement')) {
       const capital = cents(row[col.capital]);
       open.set(contract, (open.get(contract) ?? 0) - capital);
-      const month = date.slice(0, 7);
-      const m = months.get(month) ?? { month, capital: 0, interest: 0, tax: 0 };
-      m.capital += capital;
-      m.interest += cents(row[col.interest]);
-      m.tax += cents(row[col.tax]);
-      months.set(month, m);
+      compte.month(date, { capital, interest: cents(row[col.interest]), tax: cents(row[col.tax]) });
     }
     if (operations[i + 1]?.date === date) return;
     // Fin de journée : un solde négatif trahit un export qui ne commence pas à l’ouverture.
     if (cash < 0 || [...open.values()].some((left) => left < 0)) {
       throw new Error('export incomplet : téléchargez toutes les opérations depuis l’ouverture du compte.');
     }
-    const lent = [...open.values()].reduce((s, v) => s + v, 0);
-    values.push({ ...base, date, value: (cash + lent) / 100 });
+    compte.value(date, cash + [...open.values()].reduce((s, v) => s + v, 0));
   });
 
-  const list = [...months.values()].map((m) => ({ month: m.month, capital: m.capital / 100, interest: m.interest / 100, tax: m.tax / 100 }));
-  const total = (key) => [...months.values()].reduce((s, m) => s + m[key], 0) / 100;
   const loans = [...open.values()];
-  const details = {
-    date: values.at(-1)?.date ?? '',
-    lent: loans.reduce((s, v) => s + v, 0) / 100,
+  return compte.result({
+    lent: loans.reduce((s, v) => s + v, 0),
     openLoans: loans.filter((v) => v > 0).length,
     closedLoans: loans.filter((v) => v === 0).length,
-    cash: cash / 100,
-    capital: total('capital'), interest: total('interest'), tax: total('tax'), bonus: bonus / 100,
-    months: list,
-  };
-  return { values, flows, skipped: 0, details: { [base.id]: details } };
+    cash, bonus, keys: ['capital', 'interest', 'tax'],
+  });
 }

@@ -1,19 +1,18 @@
 // Lecture d'un fichier déposé : quel format, et quelles questions poser.
 import readExcelFile from 'read-excel-file/browser';
-import { isBienPreter, readBienPreter, ORGANISME as BIENPRETER } from './bienpreter.js';
-import { isPremiereBrique, readPremiereBrique, ORGANISME as BRIQUE } from './premierebrique.js';
+import { FORMATS } from './formats/index.js';
+import { isSwaperLoanList } from './formats/releve.js';
 import { askKnown, askLoan, askProfile, askSheet } from './dialogs.js';
 import { extractRecords, headersOf, signatureOf } from './import.js';
 import { decodeText, parseCsv } from './parse.js';
 import { isSchedule, readSchedule } from './loans.js';
-import { isHive5, isPeerBerry, isSwaper, isSwaperLoanList, readHive5, readPeerBerry, readSwaper } from './releve.js';
 
 async function readRows(file) {
   const buffer = await file.arrayBuffer();
   if (/\.xlsx$/i.test(file.name)) {
     const sheets = await readExcelFile(buffer, { worker: false });
-    // La Première Brique se lit sur plusieurs feuilles à la fois.
-    if (isPremiereBrique(sheets)) return { workbook: sheets };
+    const format = FORMATS.find((f) => f.workbook && f.matches(sheets));
+    if (format) return { format, sheets };
     // Un classeur de prêt a aussi des feuilles de synthèse : celle de l'échéancier se reconnaît seule.
     const schedule = sheets.find((s) => isSchedule(s.data));
     if (schedule) return schedule.data;
@@ -24,11 +23,17 @@ async function readRows(file) {
   return parseCsv(decodeText(buffer));
 }
 
+/** Les relevés d'opérations complètent ce qui a déjà été importé ; les autres moteurs l'ignorent. */
+function recognised({ organisme, category, read }, rows, state) {
+  const known = state.placements[`${organisme}|${organisme}`]?.details?.operations;
+  return { result: read(rows, known), organisme, category };
+}
+
 /** Renvoie { loan }, ou { result, organisme, category, profile?, key? }, ou undefined si l'utilisateur annule. */
 export async function readImport(file, state) {
   const rows = await readRows(file);
   if (!rows) return;
-  if (rows.workbook) return { result: readPremiereBrique(rows.workbook), organisme: BRIQUE, category: 'Crowdfunding' };
+  if (rows.format) return recognised(rows.format, rows.sheets, state);
   if (isSchedule(rows)) {
     const schedule = readSchedule(rows);
     const known = Object.keys(state.loans ?? {});
@@ -37,15 +42,8 @@ export async function readImport(file, state) {
     return answer && { loan: { ...answer, schedule } };
   }
   // Format reconnu d'office : aucune question à poser.
-  if (isBienPreter(rows)) return { result: readBienPreter(rows), organisme: BIENPRETER, category: 'Crowdlending' };
-  // Relevés d'opérations : on complète ce qui a déjà été importé.
-  const statement = [[isSwaper, readSwaper, 'Swaper'], [isPeerBerry, readPeerBerry, 'PeerBerry'],
-    [isHive5, readHive5, 'Hive5']].find(([is]) => is(rows));
-  if (statement) {
-    const [, read, organisme] = statement;
-    const known = state.placements[`${organisme}|${organisme}`]?.details?.operations;
-    return { result: read(rows, known), organisme, category: 'Crowdlending' };
-  }
+  const format = FORMATS.find((f) => !f.workbook && f.matches(rows));
+  if (format) return recognised(format, rows, state);
   if (isSwaperLoanList(rows)) throw new Error('liste des prêts en cours Swaper : importez plutôt le relevé de compte (« Account statement »).');
 
   const candidates = Object.values(state.profiles).filter((p) => signatureOf(headersOf(rows, p.headerRow)) === p.signature);

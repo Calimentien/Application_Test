@@ -16,3 +16,6 @@ export function routeOf(hash) {
   }
   return { page: Object.hasOwn(PAGES, page) ? page : 'accueil' };
 }
+
+export const orgPath = (organisme) => `#/organisme/${encodeURIComponent(organisme)}`;
+export const loanPath = (name) => `#/prets/${encodeURIComponent(name)}`;

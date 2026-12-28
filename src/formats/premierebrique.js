@@ -1,9 +1,10 @@
 // Export de La Première Brique : un classeur avec une feuille par type de prêt et l'échéancier des revenus.
 // Ni dépôts, ni retraits, ni liquidités : on suit l'argent placé dans les projets et ce qu'ils rendent.
-import { normalize } from './import.js';
-import { parseDate, parseNumber } from './parse.js';
+import { normalize } from '../import.js';
+import { parseDate, parseNumber } from '../parse.js';
+import { account } from './compte.js';
 
-export const ORGANISME = 'La Première Brique';
+const ORGANISME = 'La Première Brique';
 
 const LOANS = { name: 'nom du projet', status: 'statut', amount: 'montant investi', signed: 'date de signature', collected: 'date de collecte' };
 const REVENUES = { name: 'projet', status: 'statut', total: 'montant a payer', capital: 'part du capital', paid: 'date de paiement' };
@@ -33,7 +34,7 @@ function dateOf(...cells) {
 }
 
 export function readPremiereBrique(sheets) {
-  const base = { id: `${ORGANISME}|${ORGANISME}`, organisme: ORGANISME, name: ORGANISME };
+  const compte = account(ORGANISME);
   const loans = tables(sheets, LOANS).flat().filter((l) => !normalize(l.status).startsWith('annul'));
   const operations = loans.map((l) => ({ date: dateOf(l.signed, l.collected), name: normalize(l.name), invested: cents(l.amount) }));
   for (const r of tables(sheets, REVENUES).flat()) {
@@ -44,10 +45,7 @@ export function readPremiereBrique(sheets) {
   operations.sort((a, b) => a.date.localeCompare(b.date) || !a.invested - !b.invested);
 
   const open = new Map(); // capital restant dû par projet
-  const months = new Map();
-  const values = [];
-  const flows = [];
-  const flow = (date, kind, amount) => { if (amount > 0) flows.push({ ...base, date, kind, amount: amount / 100 }); };
+  const flow = (date, kind, amount) => { if (amount > 0) compte.flow(date, kind, amount); };
   let lent = 0;
   operations.forEach(({ date, name, invested, capital, income }, i) => {
     if (invested !== undefined) {
@@ -61,25 +59,11 @@ export function readPremiereBrique(sheets) {
       lent -= capital;
       flow(date, 'retrait', capital);
       flow(date, 'revenu', income);
-      const month = date.slice(0, 7);
-      const m = months.get(month) ?? { month, capital: 0, interest: 0 };
-      m.capital += capital;
-      m.interest += income;
-      months.set(month, m);
+      compte.month(date, { capital, interest: income });
     }
-    if (operations[i + 1]?.date !== date) values.push({ ...base, date, value: lent / 100 });
+    if (operations[i + 1]?.date !== date) compte.value(date, lent);
   });
 
-  const list = [...months.values()];
-  const total = (key) => list.reduce((s, m) => s + m[key], 0) / 100;
   const repaid = loans.filter((l) => normalize(l.status) === 'remboursee').length;
-  const details = {
-    date: values.at(-1)?.date ?? '',
-    lent: lent / 100,
-    openLoans: loans.length - repaid,
-    closedLoans: repaid,
-    capital: total('capital'), interest: total('interest'), bonus: 0,
-    months: list.map((m) => ({ month: m.month, capital: m.capital / 100, interest: m.interest / 100 })),
-  };
-  return { values, flows, skipped: 0, details: { [base.id]: details } };
+  return compte.result({ lent, openLoans: loans.length - repaid, closedLoans: repaid });
 }

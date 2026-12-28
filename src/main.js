@@ -4,13 +4,15 @@ import { demoData } from './demo.js';
 import { askValue } from './dialogs.js';
 import { toCsv } from './export.js';
 import { bindFolds, isOpen } from './fold.js';
-import { esc } from './format.js';
+import { esc, todayIso } from './format.js';
+import { menu } from './menu.js';
 import { readImport } from './importer.js';
 import { renderLoans } from './loanviews.js';
-import { PAGES, routeOf } from './router.js';
+import { PAGES, loanPath, orgPath, routeOf } from './router.js';
+import { setSearch } from './placementviews.js';
 import { emptyState, extract, isValidState, merge, removeLoan, removePlacement, restorePart, setLoan } from './store.js';
 import { localStore, serverStore } from './stores.js';
-import { lastDataList, organismesOf, orgLink, renderView, setSearch } from './views.js';
+import { lastDataList, organismesOf, renderView } from './views.js';
 
 const $ = (id) => document.getElementById(id);
 const hasData = () => Object.keys(state.placements).length > 0 || Object.keys(state.loans ?? {}).length > 0;
@@ -53,18 +55,11 @@ const actions = {
 };
 
 function sidebar(route) {
-  const item = (href, text, current) => `<a href="${href}" ${current ? 'aria-current="page"' : ''}>${esc(text)}</a>`;
-  const page = (id) => item(`#/${id}`, PAGES[id], route.page === id && !route.name);
-  const organismes = organismesOf(state).map((o) => item(orgLink(o), o, route.page === 'organisme' && route.name === o)).join('');
-  const fold = (key, title, content) => `<details data-fold="${key}" ${isOpen(key, true) ? 'open' : ''}><summary class="group">${title}</summary>${content}</details>`;
-  const loans = Object.keys(state.loans ?? {}).map((n) => item(`#/prets/${encodeURIComponent(n)}`, n, route.page === 'prets' && route.name === n)).join('');
-  const none = '<span class="muted">&nbsp;&nbsp;Aucun</span>';
-  $('sidebar').innerHTML = `${page('accueil')}
-    ${fold('menu-global', 'Global', ['synthese', 'comparaison', 'placements', 'prets'].map(page).join(''))}
-    ${fold('menu-organismes', 'Placements', organismes || none)}
-    ${fold('menu-prets', 'Prêts', loans || none)}
-    ${readOnly ? '' : fold('menu-gestion', 'Gestion des données', page('import') + page('donnees'))}
-    ${store.remote ? fold('menu-compte', 'Administration', `${role === 'admin' ? item('/admin', 'Gestion utilisateurs') + item('/activites', 'Activités') : ''}${item('/compte', 'Mon mot de passe')}<button class="narrow" data-logout>Se déconnecter</button>`) : ''}
+  const current = route.name ? (route.page === 'organisme' ? orgPath : loanPath)(route.name) : `#/${route.page}`;
+  $('sidebar').innerHTML = `${menu({
+    current, organismes: organismesOf(state), prets: Object.keys(state.loans ?? {}), canWrite: !readOnly,
+    remote: !!store.remote, admin: role === 'admin', logout: '<button class="narrow" data-logout>Se déconnecter</button>', isOpen,
+  })}
     <form class="narrow" role="search"><input type="search" placeholder="Rechercher un placement" aria-label="Rechercher un placement"></form>`;
   bindFolds($('sidebar'));
 }
@@ -145,7 +140,7 @@ function download(data, name, format = 'json') {
   const link = document.createElement('a');
   const content = format === 'csv' ? toCsv(data) : JSON.stringify(data);
   link.href = URL.createObjectURL(new Blob([content], { type: format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json' }));
-  link.download = `${name}-${new Date().toLocaleDateString('sv-SE')}.${format}`;
+  link.download = `${name}-${todayIso()}.${format}`;
   link.click();
   URL.revokeObjectURL(link.href);
 }

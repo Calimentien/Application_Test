@@ -1,11 +1,10 @@
 import { CATEGORIES, KINDS, extractRecords, findHeaderRow, guessKind, guessMapping, headersOf, signatureOf, typeValues } from './import.js';
 import { parseDate, parseNumber } from './parse.js';
-import { day, esc, eur } from './format.js';
+import { day, esc, eur, todayIso as today } from './format.js';
 
 const dialog = () => document.getElementById('dialog');
 const options = (list, selected) => list.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(selected) ? 'selected' : ''}>${esc(t)}</option>`).join('');
 const field = (text, control) => `<label class="field"><span>${text}</span>${control}</label>`;
-const today = () => new Date().toLocaleDateString('sv-SE');
 
 function open(html, onSubmit) {
   const d = dialog();

@@ -1,12 +1,11 @@
 // Page « Prêts ».
 import { barChart, lineChart } from './charts.js';
 import { isOpen } from './fold.js';
-import { day, esc, eur } from './format.js';
+import { day, esc, eur, euros, todayIso } from './format.js';
 import { normalize } from './import.js';
+import { loanPath } from './router.js';
+import { cardTable, legend, tileRow } from './ui.js';
 import { byYear, insuranceIncluded, loanCurves, loanRate, loanSummary } from './loans.js';
-
-const euros = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
-const tile = ([text, value, note = '']) => `<div class="card"><div class="muted">${text}</div><div class="tile-value">${value}</div>${note ? `<div class="muted">${note}</div>` : ''}</div>`;
 
 const folded = (key, title, heads, rows) => `<details class="card fold" data-fold="${esc(key)}" ${isOpen(key, false) ? 'open' : ''}><summary><h2>${title}</h2></summary>
   <div class="table-wrap"><table><thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
@@ -18,17 +17,16 @@ const insured = (s) => s.insurancePaid + s.insuranceDue > 0;
 
 /** Ce que coûte le crédit, en cumulé. Sans assurance, seuls les intérêts sont montrés. */
 function costSection(s, index) {
-  const amount = (title, paid, due) => [title, euros(paid), `sur ${euros(paid + due)} au total`];
+  const amount = (title, paid, due) => [title, euros(paid), '', `sur ${euros(paid + due)} au total`];
   const tiles = [amount('Intérêts payés à ce jour', s.interestPaid, s.interestDue)];
   if (insured(s)) {
     tiles.push(amount('Assurance payée à ce jour', s.insurancePaid, s.insuranceDue),
       amount('Coût du crédit à ce jour', s.interestPaid + s.insurancePaid, s.interestDue + s.insuranceDue));
   }
-  const legend = (insured(s) ? ['Intérêts + assurance', 'Intérêts', 'Assurance'] : ['Intérêts'])
-    .map((name, i) => `<label><span class="swatch" style="background:var(--s${i + 1})"></span>${name}</label>`).join('');
-  return `<div class="tiles">${tiles.map(tile).join('')}</div>
+  const names = insured(s) ? ['Intérêts + assurance', 'Intérêts', 'Assurance'] : ['Intérêts'];
+  return `${tileRow(tiles)}
     <section class="card"><h2>Coût du crédit cumulé</h2>
-      <div class="legend">${legend}<span class="muted">Trait plein : payé · pointillé : à venir</span></div>
+      <div class="legend">${legend(names)}<span class="muted">Trait plein : payé · pointillé : à venir</span></div>
       <div data-cost-chart="${index}"></div></section>`;
 }
 
@@ -36,12 +34,12 @@ function section(loan, index, today, readOnly) {
   const s = loanSummary(loan, today);
   const progress = Math.round((s.repaid / (s.borrowed || 1)) * 100);
   return `<h2 class="section">${esc(loan.name)}</h2>
-    <div class="tiles">${[
-      ['Avancement du remboursement', `${progress} %`, `<progress class="loan-progress" max="100" value="${progress}" aria-label="Capital remboursé : ${progress} %"></progress>${euros(s.repaid)} remboursés<br>${s.paidCount} échéances sur ${s.count}`],
-      ['Capital restant dû', euros(s.remaining), `sur ${euros(s.borrowed)} empruntés`],
-      ['Prochaine échéance', s.next ? euros(s.next[1]) : '—', s.next ? `le ${day(s.next[0])}` : 'prêt soldé'],
+    ${tileRow([
+      ['Avancement du remboursement', `${progress} %`, '', `<progress class="loan-progress" max="100" value="${progress}" aria-label="Capital remboursé : ${progress} %"></progress>${euros(s.repaid)} remboursés<br>${s.paidCount} échéances sur ${s.count}`],
+      ['Capital restant dû', euros(s.remaining), '', `sur ${euros(s.borrowed)} empruntés`],
+      ['Prochaine échéance', s.next ? euros(s.next[1]) : '—', '', s.next ? `le ${day(s.next[0])}` : 'prêt soldé'],
       ['Fin du prêt', day(s.end)],
-    ].map(tile).join('')}</div>
+    ])}
     ${costSection(s, index)}
     <section class="card"><h2>Capital restant dû</h2><div data-loan-chart="${index}"></div></section>
     ${folded(`annees:${loan.name}`, 'Par année', ['Année', 'Échéances', ...MONEY], byYear(loan).map((y) => [y.year, y.count,
@@ -53,7 +51,6 @@ function section(loan, index, today, readOnly) {
     ${readOnly ? '' : `<p><button class="danger" data-remove-loan="${esc(loan.name)}">Supprimer ce prêt</button></p>`}`;
 }
 
-const todayIso = () => new Date().toLocaleDateString('sv-SE');
 const loansOf = (state) => Object.values(state.loans ?? {});
 const summaries = (state) => loansOf(state).map((loan) => ({ loan, ...loanSummary(loan, todayIso()) })).sort((a, b) => b.remaining - a.remaining);
 const share = (part, whole) => `${Math.round((part / (whole || 1)) * 100)} %`;
@@ -70,14 +67,17 @@ function loanTable(list) {
   const insurance = mixed ? 'Assurance / mois' : cases.has(false) ? 'Assurance en plus' : 'dont assurance';
   const columns = ['Emprunté', 'Restant dû', 'Remboursé', 'Mensualité', insurance, 'Intérêts à payer', 'Fin'];
   const premium = (s) => (s.premium ? `${euros(s.premium)}${mixed && s.included !== null ? ` (${s.included ? 'incluse' : 'en plus'})` : ''}` : '—');
-  const line = (name, s) => `<tr><td>${name}${s.loan?.organisme ? `<div class="muted">${esc(s.loan.organisme)}</div>` : ''}</td>${[euros(s.borrowed), euros(s.remaining), share(s.repaid, s.borrowed),
-    s.payment ? euros(s.payment) : '—', premium(s), euros(s.interestDue), day(s.end)].map((v, i) => `<td data-label="${columns[i]}">${v}</td>`).join('')}</tr>`;
+  const line = (name, s) => ({
+    name: `${name}${s.loan?.organisme ? `<div class="muted">${esc(s.loan.organisme)}</div>` : ''}`,
+    cells: [euros(s.borrowed), euros(s.remaining), share(s.repaid, s.borrowed), s.payment ? euros(s.payment) : '—',
+      premium(s), euros(s.interestDue), day(s.end)].map((v) => [v]),
+  });
   const sum = (key) => rows.reduce((t, s) => t + s[key], 0);
   const total = { borrowed: sum('borrowed'), remaining: sum('remaining'), repaid: sum('repaid'), interestDue: sum('interestDue'),
     payment: sum('payment'), premium: sum('premium'), included: null, end: rows.reduce((m, s) => (s.end > m ? s.end : m), '') };
-  return `<div class="table-wrap"><table class="cards"><thead><tr>${['Prêt', ...columns].map((c) => `<th>${c}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map((s) => line(`<a href="#/prets/${encodeURIComponent(s.loan.name)}">${esc(s.loan.name)}</a>`, s)).join('')}
-    ${rows.length > 1 ? line('<strong>Total</strong>', total) : ''}</tbody></table></div>`;
+  const lines = rows.map((s) => line(`<a href="${loanPath(s.loan.name)}">${esc(s.loan.name)}</a>`, s));
+  if (rows.length > 1) lines.push(line('<strong>Total</strong>', total));
+  return cardTable(['Prêt', ...columns], lines);
 }
 
 const filters = { text: '', organisme: '' };
@@ -119,7 +119,7 @@ export function loanComparison(state) {
     ${bars('Taux annuel estimé', 'Déduit des intérêts de l’échéancier, assurance non comprise.', (s) => loanRate(s.loan), (v) => `${(v * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`)}
     ${bars('Coût total du crédit', 'Intérêts et assurance, payés et à payer.', (s) => s.interestPaid + s.interestDue + s.insurancePaid + s.insuranceDue, (v) => eur(v))}
     <section class="card"><h2>Évolution du capital restant dû</h2>
-      <div class="legend">${list.slice(0, 6).map((s, i) => `<label><span class="swatch" style="background:var(--s${i + 1})"></span>${esc(s.loan.name)}</label>`).join('')}</div>
+      <div class="legend">${legend(list.slice(0, 6).map((s) => esc(s.loan.name)))}</div>
       <div id="loans-chart"></div></section>`;
 }
 

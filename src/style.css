@@ -61,7 +61,10 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   .cards td:first-child { display: block; }
   .cards td[data-label]::before { content: attr(data-label); color: var(--ink-2); }
 }
-.setting { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 10px 0 0; border: 1px solid var(--border); border-radius: 8px; }
+.setting { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 10px 0 0; border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
+/* Le choix « Montants » ne doit pas élargir la page sur un petit écran. */
+.setting label { max-width: 100%; flex-wrap: wrap; }
+.setting select { max-width: 100%; min-width: 0; }
 [hidden] { display: none !important; }
 main { flex: 1; min-width: 0; max-width: 1150px; padding: 16px 20px 40px; }
 input[type=search] { font: inherit; border: 0; border-radius: 7px; padding: 7px 12px; width: 240px; }
@@ -73,7 +76,7 @@ a { color: var(--link); }
 .avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: #123a6b; color: #fff; font-weight: 700; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
 .list { margin: 0; padding-left: 18px; }
-.list li { margin: 6px 0; }
+.list li { margin: 6px 0; overflow-wrap: anywhere; } /* un long nom de fichier reste dans sa carte */
 .badge { font-size: .75rem; padding: 1px 6px; border-radius: 4px; background: rgba(251,179,21,.25); }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .filters > * { max-width: 100%; min-width: 0; }
@@ -100,11 +103,3 @@ tr[hidden] { display: none !important; } /* les cartes sur téléphone imposent 
 .part > summary { cursor: pointer; padding: 6px 0; }
 .part > summary h2 { display: inline; font-size: 1.25rem; }
 .part + .part { margin-top: 32px; padding-top: 20px; border-top: 3px solid var(--axis); }
-
-/* Le choix « Montants » ne doit pas élargir la page sur un petit écran. */
-.setting { min-width: 0; }
-.setting label { max-width: 100%; flex-wrap: wrap; }
-.setting select { max-width: 100%; min-width: 0; }
-
-/* Un long nom de fichier ne doit pas sortir de sa carte. */
-.list li { overflow-wrap: anywhere; }

@@ -1,5 +1,8 @@
 // Pages rendues par le serveur : connexion, administration, mot de passe. Scripts : œil du mot de passe et menu repliable.
 import { readFileSync } from 'node:fs';
+import { esc } from '../src/format.js';
+import { menu } from '../src/menu.js';
+import { cardTable } from '../src/ui.js';
 import { ROLES } from './auth.js';
 
 const asset = (name, type, cache) => [readFileSync(new URL(name, import.meta.url)), { 'Content-Type': type, ...(cache && { 'Cache-Control': cache }) }];
@@ -15,7 +18,6 @@ export const STATIC = {
 const css = (name) => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
 const SHELL = css('shell.css');
 const APP = css('style.css').replace("@import './shell.css';", SHELL);
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const FORMS = 'input,select,button{font:inherit;box-sizing:border-box;padding:7px;margin:4px 0 10px;max-width:100%}label{display:block}label>input:not([type=checkbox]),label>select{display:block;width:100%}fieldset{border:1px solid GrayText;border-radius:8px;margin:0 0 14px;padding:12px}.ok{border-left:4px solid #008a17;padding-left:8px}.erreur{border-left:4px solid #c22f30;padding-left:8px}';
 
 const document = (title, style, body) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>
@@ -24,18 +26,15 @@ const document = (title, style, body) => `<!doctype html><html lang="fr"><head><
 
 /** Pages d'un utilisateur connecté : mêmes style et menu que l'application. */
 const shell = (title, content, current, { isAdmin, organismes, prets, csrf, version }) => {
-  const item = (href, text) => `<a href="${href}" ${href === current ? 'aria-current="page"' : ''}>${esc(text)}</a>`;
   return document(`${title} — Mes placements`, `${APP}
 main{max-width:560px}main:has(.activite){max-width:900px}.activite td{white-space:normal;overflow-wrap:anywhere}h2{margin-top:20px}label{display:block;margin:8px 0}label>input:not([type=checkbox]),label>select{display:block;width:100%;margin-top:4px}fieldset{border:1px solid var(--border);border-radius:10px;margin:14px 0;padding:12px;background:var(--surface)}.ok{border-left:4px solid var(--good);padding-left:8px}.erreur{border-left:4px solid var(--bad);padding-left:8px}
 .sidebar form{margin:8px 10px}
 @media(max-width:800px){.layout{flex-direction:column;align-items:stretch}.sidebar{display:block;position:static;order:2;width:auto;height:auto;box-shadow:none;border-top:1px solid var(--border)}}`,
   `<header class="topbar"><a class="brand" href="/">📈 Mes placements${version ? `<small class="version" title="Version de l’application">${esc(version)}</small>` : ''}</a></header><div class="layout">
-<nav class="sidebar" aria-label="Menu principal">${item('/#/accueil', 'Accueil')}
-<details data-fold="menu-global" open><summary class="group">Global</summary>${item('/#/synthese', 'Synthèse')}${item('/#/comparaison', 'Comparaison')}${item('/#/placements', 'Liste placements')}${item('/#/prets', 'Liste prêts')}</details>
-<details data-fold="menu-organismes" open><summary class="group">Placements</summary>${organismes.map((o) => item(`/#/organisme/${encodeURIComponent(o)}`, o)).join('')}</details>
-<details data-fold="menu-prets" open><summary class="group">Prêts</summary>${prets.map((n) => item(`/#/prets/${encodeURIComponent(n)}`, n)).join('')}</details>
-<details data-fold="menu-compte" open><summary class="group">Administration</summary>${isAdmin ? item('/admin', 'Gestion utilisateurs') + item('/activites', 'Activités') : ''}${item('/compte', 'Mon mot de passe')}
-${form('/deconnexion', csrf, {}, '<button>Se déconnecter</button>')}</details></nav>
+<nav class="sidebar" aria-label="Menu principal">${menu({
+    base: '/', current, organismes, prets, canWrite: isAdmin, remote: true, admin: isAdmin,
+    logout: form('/deconnexion', csrf, {}, '<button>Se déconnecter</button>'),
+  })}</nav>
 <main><h1>${title}</h1>${content}</main></div><script src="/plis.js" defer></script><script src="/veille.js" defer></script>`);
 };
 
@@ -88,13 +87,13 @@ const COLUMNS = ['Événement', 'Identifiant', 'Adresse IP'];
 /** Connexions et essais, les plus récents d'abord. */
 export function activityPage({ entries, csrf, organismes, prets, version }) {
   const failed = (event) => event === 'connexion refusée' || event === 'connexion bloquée';
-  const rows = entries.map((e) => `<tr><td>${moment.format(new Date(e.at))}</td>${[
+  const rows = entries.map((e) => ({ name: moment.format(new Date(e.at)), cells: [
     `<span${failed(e.event) ? ' class="neg"' : ''}>${esc(e.event[0].toUpperCase() + e.event.slice(1))}</span>`,
     e.user ? esc(e.user) : '<span class="muted">inconnu</span>', e.ip ? esc(e.ip) : '—',
-  ].map((v, i) => `<td data-label="${COLUMNS[i]}">${v}</td>`).join('')}</tr>`).join('');
+  ].map((v) => [v]) }));
   const failures = entries.filter((e) => failed(e.event)).length;
   return shell('Activités', `<p class="muted">Connexions, essais refusés ou bloqués et changements de comptes : ${entries.length} événement(s), dont ${failures} échec(s).
     Les 1 000 plus récents sont conservés. Un identifiant inconnu n’est pas recopié : on y tape parfois son mot de passe par erreur.</p>
-    ${entries.length ? `<div class="table-wrap"><table class="cards activite"><thead><tr>${['Date', ...COLUMNS].map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>` : '<p>Aucun événement enregistré.</p>'}`,
+    ${entries.length ? cardTable(['Date', ...COLUMNS], rows, { className: 'activite' }) : '<p>Aucun événement enregistré.</p>'}`,
   '/activites', { isAdmin: true, organismes, prets, csrf, version });
 }

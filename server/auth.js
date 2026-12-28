@@ -1,8 +1,9 @@
 // Comptes et sessions. Deux rôles : « admin » (tout) et « lecteur » (consultation seule).
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { readJson, writeJson } from './files.js';
 
 const derive = promisify(scrypt);
 const SESSION_MS = 12 * 3600 * 1000;
@@ -23,22 +24,15 @@ const sameName = (a, b) => a.toLocaleLowerCase('fr') === b.toLocaleLowerCase('fr
 const find = (users, name) => users.find((u) => sameName(u.user, name));
 
 async function readUsers(root) {
-  let data;
-  try {
-    data = JSON.parse(await readFile(join(root, 'acces.json'), 'utf8'));
-  } catch (error) {
-    if (error.code === 'ENOENT') return [];
-    throw error; // un fichier abîmé ne doit pas être remplacé par une liste vide
-  }
+  const data = await readJson(join(root, 'acces.json'), null);
+  if (!data) return [];
   // Ancien format : un seul compte, qui devient administrateur.
   return data.users ?? [{ ...data, role: 'admin' }];
 }
 
 async function writeUsers(root, users) {
   await mkdir(root, { recursive: true });
-  const path = join(root, 'acces.json');
-  await writeFile(`${path}.tmp`, JSON.stringify({ users }, null, 1), { mode: 0o600 });
-  await rename(`${path}.tmp`, path);
+  await writeJson(join(root, 'acces.json'), { users });
 }
 
 async function secretOf(password) {
@@ -74,14 +68,7 @@ export async function setPassword(root, user, password) {
 // Le journal conservé est borné : au-delà, les plus anciens événements sont oubliés.
 const JOURNAL_MAX = 1000;
 
-async function readJournal(root) {
-  try {
-    return JSON.parse(await readFile(join(root, 'journal.json'), 'utf8'));
-  } catch (error) {
-    if (error.code === 'ENOENT') return [];
-    throw error;
-  }
-}
+const readJournal = (root) => readJson(join(root, 'journal.json'), []);
 
 /**
  * Journal des événements de sécurité : « docker compose logs app », et journal.json pour la page « Activités »
@@ -96,9 +83,7 @@ function createJournal(root) {
     // Un journal impossible à écrire ne doit pas empêcher de se connecter.
     queue = queue.then(async () => {
       const entries = [...(await readJournal(root)), { at, event, ...details }].slice(-JOURNAL_MAX);
-      const path = join(root, 'journal.json');
-      await writeFile(`${path}.tmp`, JSON.stringify(entries), { mode: 0o600 });
-      await rename(`${path}.tmp`, path);
+      await writeJson(join(root, 'journal.json'), entries, { indent: 0 });
     }).catch((error) => console.error(`[securite] journal non enregistré : ${error.message}`));
     return queue;
   };
