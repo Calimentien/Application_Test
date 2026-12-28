@@ -7,7 +7,7 @@ import { esc } from './format.js';
 import { readImport } from './importer.js';
 import { renderLoans } from './loanviews.js';
 import { PAGES, routeOf } from './router.js';
-import { emptyState, isValidState, merge, removeLoan, removePlacement, setLoan } from './store.js';
+import { emptyState, extract, isValidState, merge, removeLoan, removePlacement, restorePart, setLoan } from './store.js';
 import { localStore, serverStore } from './stores.js';
 import { lastDataList, organismesOf, orgLink, renderView, setSearch } from './views.js';
 
@@ -79,6 +79,9 @@ function render() {
   for (const id of ['import', 'donnees']) $(`page-${id}`).hidden = route.page !== id;
   $('last-data').hidden = !organismesOf(state).length;
   $('last-data-list').innerHTML = lastDataList(state);
+  const choices = (title, kind, names) => (names.length ? `<optgroup label="${title}">${names.map((n) => `<option value="${esc(`${kind}:${n}`)}">${esc(n)}</option>`).join('')}</optgroup>` : '');
+  $('part').hidden = !hasData();
+  $('part-choice').innerHTML = choices('Placements', 'organisme', organismesOf(state)) + choices('Prêts', 'loan', Object.keys(state.loans ?? {}));
   const view = $('view');
   view.hidden = ['import', 'donnees'].includes(route.page);
   if (route.page === 'prets') renderLoans(view, state, route.name, actions, readOnly);
@@ -134,14 +137,21 @@ window.addEventListener('dragover', (e) => { e.preventDefault(); if (!readOnly) 
 window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) over(false); });
 window.addEventListener('drop', (e) => { e.preventDefault(); over(false); importFiles([...e.dataTransfer.files]); });
 
-/* ---------- Page « Données » ---------- */
+/* ---------- Page « Exporter / Restaurer » ---------- */
 
-$('backup').onclick = () => {
+function download(data, name) {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(state)], { type: 'application/json' }));
-  link.download = `placements-${new Date().toLocaleDateString('sv-SE')}.json`;
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  link.download = `${name}-${new Date().toLocaleDateString('sv-SE')}.json`;
   link.click();
   URL.revokeObjectURL(link.href);
+}
+
+$('backup').onclick = () => download(state, 'placements');
+$('backup-part').onclick = () => {
+  const [kind, ...rest] = $('part-choice').value.split(':');
+  const name = rest.join(':');
+  download(extract(state, { [kind]: name }), `${kind === 'loan' ? 'pret' : 'placement'}-${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_')}`);
 };
 
 onFiles('restore', async ([file]) => {
@@ -149,6 +159,14 @@ onFiles('restore', async ([file]) => {
   try {
     const data = JSON.parse(await file.text());
     if (!isValidState(data)) throw new Error();
+    if (data.partial) {
+      const names = [...organismesOf(data), ...Object.keys(data.loans ?? {})];
+      const existing = names.filter((n) => organismesOf(state).includes(n) || Object.hasOwn(state.loans ?? {}, n));
+      if (!existing.length || confirm(`Remplacer les données de ${existing.join(', ')} par cette sauvegarde ?`)) {
+        saveWithUndo(restorePart(state, data), `Restauré : ${names.join(', ')}.`);
+      }
+      return;
+    }
     if (!hasData() || confirm('Remplacer les données actuelles par cette sauvegarde ?')) save(data);
   } catch {
     notify('Ce fichier n’est pas une sauvegarde valide.');

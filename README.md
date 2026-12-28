@@ -37,6 +37,11 @@ facultatives. Chaque prêt apparaît dans la catégorie « Prêts » du menu ; s
 l’assurance payés et à venir. Un prêt est une dette : il ne compte jamais dans les placements.
 Réimporter sous le même nom remplace l’échéancier.
 
+## Exporter / Restaurer
+
+La sauvegarde complète remplace toutes les données à la restauration. On peut aussi sauvegarder un seul
+placement ou un seul prêt : restaurer ce fichier ne remplace que lui.
+
 ## Synthèse et rendement mensuel
 
 La page « Synthèse » compare les types de placement et leurs organismes. Le rendement mensuel

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeText, parseCsv, parseDate, parseNumber } from '../src/parse.js';
 import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/import.js';
-import { emptyState, merge, removeLoan, setLoan } from '../src/store.js';
+import { emptyState, extract, isValidState, merge, removeLoan, restorePart, setLoan } from '../src/store.js';
 import { byYear, isSchedule, loanSummary, readSchedule } from '../src/loans.js';
 import { isBienPreter, readBienPreter } from '../src/bienpreter.js';
 import { isPeerBerry, isSwaper, readPeerBerry, readSwaper } from '../src/releve.js';
@@ -293,5 +293,23 @@ describe('PeerBerry', () => {
     const bad = (i, value) => [file[0], file[5].map((c, j) => (j === i ? value : c))];
     expect(() => readPeerBerry(bad(4, 'PLN'))).toThrow('devise');
     expect(() => readPeerBerry(bad(2, 'AUTRE'))).toThrow('PeerBerry inconnu');
+  });
+});
+
+describe('sauvegarde d’un seul placement ou prêt', () => {
+  const data = (id, value) => ({ values: [{ id, organisme: id, name: id, date: '2025-01-01', value }], flows: [] });
+  const state = setLoan(merge(merge(emptyState(), data('A', 10), 'Autre').state, data('B', 20), 'Autre').state, 'Maison', [['2025-01-05', 1, 1, 0, 0, 9]]);
+  it('n’emporte que l’élément choisi', () => {
+    const a = extract(state, { organisme: 'A' });
+    expect([Object.keys(a.placements), a.values.length, a.loans, a.partial]).toEqual([['A'], 1, undefined, true]);
+    expect(Object.keys(extract(state, { loan: 'Maison' }).loans)).toEqual(['Maison']);
+    expect(isValidState(a)).toBe(true);
+  });
+  it('se restaure sans toucher au reste', () => {
+    const changed = merge(state, data('A', 99), 'Autre').state;
+    const back = restorePart(changed, extract(state, { organisme: 'A' }));
+    expect(back.values.map((v) => [v.id, v.value]).sort()).toEqual([['A', 10], ['B', 20]]);
+    expect(back.loans).toEqual(state.loans);
+    expect(restorePart(emptyState(), extract(state, { loan: 'Maison' })).loans).toEqual(state.loans);
   });
 });

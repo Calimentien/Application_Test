@@ -6,7 +6,7 @@ export const PAGES = {
   placements: 'Placements',
   prets: 'Prêts',
   import: 'Importer',
-  donnees: 'Données',
+  donnees: 'Exporter / Restaurer',
 };
 
 export function routeOf(hash) {

@@ -62,6 +62,30 @@ export function removeLoan(state, name) {
   return next;
 }
 
+/** Sauvegarde d'un seul placement (un organisme) ou d'un seul prêt. « partial » : à restaurer sans toucher au reste. */
+export function extract(state, { organisme, loan }) {
+  const part = { ...emptyState(), partial: true };
+  if (loan !== undefined) return { ...part, loans: { [loan]: state.loans[loan] } };
+  part.placements = Object.fromEntries(Object.entries(state.placements).filter(([, p]) => p.organisme === organisme));
+  for (const key of ['values', 'flows']) part[key] = state[key].filter((r) => Object.hasOwn(part.placements, r.id));
+  part.profiles = Object.fromEntries(Object.entries(state.profiles).filter(([, p]) => p.organisme === organisme));
+  part.imports = (state.imports ?? []).filter((e) => e.organisme === organisme);
+  return part;
+}
+
+/** Remet en place une sauvegarde partielle : seuls les placements et prêts qu'elle contient sont remplacés. */
+export function restorePart(state, part) {
+  const organismes = new Set(Object.values(part.placements).map((p) => p.organisme));
+  let next = structuredClone(state);
+  for (const [id, p] of Object.entries(next.placements)) if (organismes.has(p.organisme)) next = removePlacement(next, id);
+  Object.assign(next.placements, part.placements);
+  Object.assign(next.profiles, part.profiles);
+  for (const key of ['values', 'flows']) next[key] = [...next[key], ...part[key]].sort((a, b) => a.date.localeCompare(b.date));
+  next.imports = [...(next.imports ?? []).filter((e) => !organismes.has(e.organisme)), ...(part.imports ?? [])].sort((a, b) => a.at.localeCompare(b.at));
+  if (part.loans) next.loans = { ...next.loans, ...part.loans };
+  return next;
+}
+
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const isText = (v) => typeof v === 'string';
 const isDate = (v) => isText(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
