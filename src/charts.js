@@ -52,12 +52,16 @@ function ticks(min, max) {
   return out;
 }
 
-/** series : [{name, color, points: [{date, y}]}] */
-export function lineChart(container, series, format) {
+/**
+ * series : [{name, color, points: [{date, y}], hidden?}] ; une série « hidden » n'est pas tracée,
+ * mais figure dans la bulle et le tableau des chiffres. today : date marquée d'un trait rouge.
+ */
+export function lineChart(container, series, format, { today } = {}) {
   const W = width();
   const H = 320;
   const m = { l: 70, r: 16, t: 10, b: 26 };
-  const all = series.flatMap((s) => s.points);
+  const drawn = series.filter((s) => !s.hidden);
+  const all = drawn.flatMap((s) => s.points);
   if (all.length < 2) { container.innerHTML = '<p class="muted">Il faut au moins deux dates de valeur pour tracer une courbe.</p>'; return; }
   const times = all.map((p) => Date.parse(p.date));
   const t0 = Math.min(...times);
@@ -71,15 +75,19 @@ export function lineChart(container, series, format) {
   const marks = W < 600 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1];
   const xLabels = marks.map((f, i) =>
     `<text x="${m.l + f * (W - m.l - m.r)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === marks.length - 1 ? 'end' : 'middle'}">${month(t0 + f * (t1 - t0))}</text>`).join('');
-  const lines = series.map((s) => {
+  const now = today && Date.parse(today);
+  const marker = now >= t0 && now <= t1
+    ? `<line x1="${x(today)}" x2="${x(today)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--bad)" stroke-width="2"/>
+      <text class="strong" x="${x(today) + (x(today) > W / 2 ? -6 : 6)}" y="${m.t + 12}" text-anchor="${x(today) > W / 2 ? 'end' : 'start'}">Aujourd’hui</text>` : '';
+  const lines = drawn.map((s) => {
     const last = s.points[s.points.length - 1];
     return `<polyline fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${s.points.map((p) => `${x(p.date)},${y(p.y)}`).join(' ')}"/>
       <circle cx="${x(last.date)}" cy="${y(last.y)}" r="4" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/>`;
   }).join('');
   const dates = [...new Set(all.map((p) => p.date))].sort();
   const at = (s, date) => (date > s.points.at(-1).date ? undefined : s.points.filter((q) => q.date <= date).pop());
-  const summary = series.map((s) => `${s.name} : ${format(s.points[s.points.length - 1].y)}`).join(', ');
-  container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`Courbes. Dernières valeurs : ${summary}`)}">${grid}${xLabels}${lines}<line class="cross" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)" visibility="hidden"/></svg><details class="figures"><summary>Voir les chiffres</summary><div class="table-wrap"></div></details>`;
+  const summary = drawn.map((s) => `${s.name} : ${format(s.points[s.points.length - 1].y)}`).join(', ');
+  container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`Courbes. Dernières valeurs : ${summary}`)}">${grid}${xLabels}${lines}${marker}<line class="cross" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)" visibility="hidden"/></svg><details class="figures"><summary>Voir les chiffres</summary><div class="table-wrap"></div></details>`;
 
   // Le tableau n'est construit qu'à l'ouverture : il peut compter des centaines de dates.
   const figures = container.querySelector('details');

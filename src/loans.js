@@ -63,6 +63,15 @@ export function loanSummary({ schedule }, today) {
   };
 }
 
+/** Courbes du prêt : après chaque échéance, le capital et les intérêts restant à payer ; le capital remboursé ce mois-là. */
+export function loanCurves({ schedule }) {
+  let interest = total(schedule, 3);
+  return schedule.map(([date, , capital, paid, , remaining]) => {
+    interest -= paid;
+    return { date, remaining, interestDue: Math.max(0, Math.round(interest * 100) / 100), capital };
+  });
+}
+
 /** Totaux par année civile : [{year, count, payment, capital, interest, insurance, remaining}]. */
 export function byYear({ schedule }) {
   const years = new Map();

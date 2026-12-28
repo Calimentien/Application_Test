@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeText, parseCsv, parseDate, parseNumber } from '../src/parse.js';
 import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/import.js';
 import { emptyState, extract, isValidState, merge, removeLoan, restorePart, setLoan } from '../src/store.js';
-import { byYear, isSchedule, loanSummary, readSchedule } from '../src/loans.js';
+import { byYear, isSchedule, loanCurves, loanSummary, readSchedule } from '../src/loans.js';
 import { isBienPreter, readBienPreter } from '../src/bienpreter.js';
 import { isPeerBerry, isSwaper, readPeerBerry, readSwaper } from '../src/releve.js';
 import { lastDataOf } from '../src/views.js';
@@ -264,6 +264,10 @@ describe('prêt', () => {
     expect(loanSummary(loan, '2025-01-01')).toMatchObject({ remaining: 3000, paidCount: 0 });
     expect(loanSummary(loan, '2027-01-01')).toMatchObject({ remaining: 0, next: null });
     expect(byYear(loan).map((y) => [y.year, y.count, y.capital, y.remaining])).toEqual([['2025', 2, 2000, 1000], ['2026', 1, 1000, 0]]);
+  });
+  it('suit les intérêts restant dus et le capital de chaque mois', () => {
+    expect(loanCurves(loan).map((c) => [c.remaining, c.interestDue, c.capital]))
+      .toEqual([[2000, 10, 1000], [1000, 3, 1000], [0, 0, 1000]]);
   });
   it('remplace un prêt de même nom, sans toucher aux placements', () => {
     const once = setLoan(emptyState(), 'Prêt', loan.schedule);
