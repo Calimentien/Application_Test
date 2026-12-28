@@ -197,4 +197,25 @@ describe('usages', () => {
     await expect.poll(() => page.locator('.figures tbody tr').count()).toBeGreaterThan(1);
     expect(errors).toEqual([]);
   }, 60000);
+
+  it('le PER n’est importé qu’avec ses deux fichiers', async () => {
+    const { page, errors } = await open('light');
+    await signIn(page);
+    await show(page, '/#/import');
+    const csv = (name, text) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+    const operations = csv('operations.csv', 'Date;Nature;Compartiment;Statut;Montant\n2025-01-10;Versement;C1;Validé;100\n');
+    const positions = csv('per-01-03-2025.csv', 'valeur;quantité;Prix revient;Cours;+/- latentes;Montant\nFonds;1;1;1;0;110\n');
+    await page.setInputFiles('#file', positions);
+    await page.locator('#dialog[open] #second').waitFor();
+    await page.click('#cancel');
+    await expect.poll(() => page.locator('#notice').innerText()).toContain('import refusé');
+    await page.setInputFiles('#file', positions);
+    await page.setInputFiles('#dialog[open] #second', operations);
+    await page.click('#ok');
+    await expect.poll(() => page.locator('#notice').innerText()).toContain('2 donnée(s)');
+    await page.setInputFiles('#file', [operations, positions]);
+    await expect.poll(() => page.locator('#notice').innerText()).toContain('0 donnée(s)');
+    expect(await page.locator('#dialog[open]').count()).toBe(0);
+    expect(errors).toEqual([]);
+  }, 60000);
 });

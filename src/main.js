@@ -88,8 +88,8 @@ function render() {
 
 /* ---------- Import et saisie ---------- */
 
-async function importFile(file) {
-  const read = await readImport(file, state);
+async function importFile(file, batch) {
+  const read = await readImport(file, state, batch);
   if (!read) return;
   if (read.loan) {
     const { name, schedule, organisme } = read.loan;
@@ -99,22 +99,25 @@ async function importFile(file) {
     store.upload('Prêts', file);
     return;
   }
-  const { result, organisme, category, profile, key } = read;
+  const { result, organisme, category, profile, key, files = [file] } = read;
+  const names = files.map((f) => f.name).join(' + ');
   if (!result.values.length && !result.flows.length) throw new Error('aucune donnée lisible dans ce fichier.');
   const merged = merge(state, result, category);
   if (key) merged.state.profiles[key] = profile;
-  merged.state.imports.push({ file: file.name, organisme, at: new Date().toISOString() });
-  saveWithUndo(merged.state, `${file.name} (${organisme}) : ${merged.added} donnée(s) ajoutée(s), ${merged.updated} mise(s) à jour`
+  for (const f of files) merged.state.imports.push({ file: f.name, organisme, at: new Date().toISOString() });
+  saveWithUndo(merged.state, `${names} (${organisme}) : ${merged.added} donnée(s) ajoutée(s), ${merged.updated} mise(s) à jour`
     + (result.skipped ? `, ${result.skipped} ligne(s) illisible(s) ignorée(s)` : '') + '.');
-  store.upload(organisme, file);
+  for (const f of files) store.upload(organisme, f);
 }
 
 let queue = Promise.resolve();
 // Un fichier déposé pendant qu'un autre attend une réponse passe à la suite.
 function importFiles(files) {
   if (readOnly) return;
+  const batch = [...files]; // les fichiers encore à traiter : un import en deux fichiers en retire deux
   for (const file of files) {
-    queue = queue.then(() => importFile(file)).catch((error) => notify(`${file.name} : ${error.message}`));
+    queue = queue.then(() => (batch.includes(file) ? importFile(batch.splice(batch.indexOf(file), 1)[0], batch) : null))
+      .catch((error) => notify(`${file.name} : ${error.message}`));
   }
 }
 

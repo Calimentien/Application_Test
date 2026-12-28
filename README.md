@@ -25,7 +25,7 @@ compte en versement à sa signature, le capital rendu en retrait, les intérêts
 L'export ne donne pas les liquidités du compte.
 
 Chaque taux de rendement est marqué **net** (impôts et prélèvements déduits) ou **brut**. Bienprêter est
-net ; Swaper, PeerBerry, Hive5 et La Première Brique sont bruts ; les livrets réglementés BoursoBank (Livret A, LDDS, LEP, Jeune) sont nets. Un export de compte d’épargne **BoursoBank** (CSV) est aussi reconnu d’office : le premier import part de l’ouverture du compte. Le **PER BoursoBank** se lit en deux fichiers : les opérations (les versements) et l’export des positions, dont le nom donne la date de la valeur. Pour les autres placements, précisez-le
+net ; Swaper, PeerBerry, Hive5 et La Première Brique sont bruts ; les livrets réglementés BoursoBank (Livret A, LDDS, LEP, Jeune) sont nets. Un export de compte d’épargne **BoursoBank** (CSV) est aussi reconnu d’office : le premier import part de l’ouverture du compte. Le **PER BoursoBank** s’importe obligatoirement en deux fichiers, choisis ensemble ou l’un après l’autre quand l’application le demande : les opérations (les versements) et l’export des positions, dont le nom donne la date de la valeur. Pour les autres placements, précisez-le
 dans leurs réglages.
 
 Pour essayer : « Voir avec des données d'exemple », ou importez `exemples/exemple-crowdlending.csv`.

@@ -1,12 +1,13 @@
 // Lecture d'un fichier déposé : quel format, et quelles questions poser.
 import readExcelFile from 'read-excel-file/browser';
 import { FORMATS, refusal } from './formats/index.js';
-import { askKnown, askLoan, askProfile, askSheet } from './dialogs.js';
+import { askFile, askKnown, askLoan, askProfile, askSheet } from './dialogs.js';
 import { extractRecords, headersOf, signatureOf } from './import.js';
 import { decodeText, parseCsv } from './parse.js';
 import { isSchedule, readSchedule } from './loans.js';
 
-async function readRows(file) {
+/** quiet : ne rien demander, pour reconnaître un fichier sans déranger. */
+async function readRows(file, quiet = false) {
   const buffer = await file.arrayBuffer();
   if (/\.xlsx$/i.test(file.name)) {
     const sheets = await readExcelFile(buffer, { worker: false });
@@ -15,7 +16,7 @@ async function readRows(file) {
     // Un classeur de prêt a aussi des feuilles de synthèse : celle de l'échéancier se reconnaît seule.
     const schedule = sheets.find((s) => isSchedule(s.data));
     if (schedule) return schedule.data;
-    const index = sheets.length > 1 ? await askSheet(file.name, sheets.map((s) => s.sheet)) : 0;
+    const index = sheets.length > 1 && !quiet ? await askSheet(file.name, sheets.map((s) => s.sheet)) : 0;
     return index === null ? null : sheets[index].data;
   }
   if (/\.xls$/i.test(file.name)) throw new Error('Ancien format .xls : ouvrez le fichier dans Excel et enregistrez-le en .xlsx ou en CSV.');
@@ -28,8 +29,33 @@ function recognised({ organisme, category, read, name }, rows, state, file) {
   return { result: read(rows, known, file), organisme, category };
 }
 
-/** Renvoie { loan }, ou { result, organisme, category, profile?, key? }, ou undefined si l'utilisateur annule. */
-export async function readImport(file, state) {
+/** Un format en deux fichiers : le second est pris parmi ceux déposés, sinon demandé. Sans lui, rien n’est importé. */
+async function pairedImport(format, rows, file, batch) {
+  const other = FORMATS.find((f) => f.pair === format.pair && f !== format);
+  const rowsOf = (candidate) => readRows(candidate, true)
+    .then((found) => (Array.isArray(found) && other.matches(found) ? found : null), () => null);
+  let second;
+  let secondRows;
+  for (const candidate of batch) {
+    secondRows = await rowsOf(candidate);
+    if (!secondRows) continue;
+    [second] = batch.splice(batch.indexOf(candidate), 1);
+    break;
+  }
+  if (!second) {
+    second = await askFile(file.name, `Le ${format.pair} s’importe en deux fichiers. Ajoutez ${other.part}.`);
+    if (!second) throw new Error(`import refusé : le ${format.pair} demande aussi ${other.part}.`);
+    secondRows = await rowsOf(second);
+    if (!secondRows) throw new Error(`import refusé : « ${second.name} » n’est pas ${other.part} du ${format.pair}.`);
+  }
+  const parts = [format.read(rows, undefined, file.name), other.read(secondRows, undefined, second.name)];
+  const all = (key) => parts.flatMap((p) => p[key]);
+  const { organisme, category } = format;
+  return { result: { values: all('values'), flows: all('flows'), skipped: 0 }, organisme, category, files: [file, second] };
+}
+
+/** Renvoie { loan }, ou { result, organisme, category, files?, profile?, key? }, ou undefined si l'utilisateur annule. */
+export async function readImport(file, state, batch = []) {
   const rows = await readRows(file);
   if (!rows) return;
   if (rows.format) return recognised(rows.format, rows.sheets, state, file.name);
@@ -42,6 +68,7 @@ export async function readImport(file, state) {
   }
   // Format reconnu d'office : aucune question à poser.
   const format = FORMATS.find((f) => !f.workbook && f.matches(rows));
+  if (format?.pair) return pairedImport(format, rows, file, batch);
   if (format) return recognised(format, rows, state, file.name);
   const refused = refusal(rows);
   if (refused) throw new Error(refused);

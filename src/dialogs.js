@@ -102,6 +102,11 @@ export function askKnown(fileName, profiles) {
   () => +dialog().querySelector('#known').value);
 }
 
+export function askFile(fileName, text) {
+  return open(`<h2>${esc(fileName)}</h2><p>${esc(text)}</p>${field('Second fichier', '<input type="file" id="second" accept=".csv,.xlsx">')}`,
+    () => dialog().querySelector('#second').files[0] ?? 'Choisissez le fichier, ou annulez l’import.');
+}
+
 export function askSheet(fileName, names) {
   return open(`<h2>${esc(fileName)}</h2>${field('Feuille à importer', `<select id="sheet">${options(names.map((n, i) => [i, n]), 0)}</select>`)}`,
     () => +dialog().querySelector('#sheet').value);
