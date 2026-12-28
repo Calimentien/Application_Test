@@ -49,7 +49,28 @@ export function removePlacement(state, id) {
   return next;
 }
 
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const isText = (v) => typeof v === 'string';
+const isDate = (v) => isText(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isRecord = (r) => isObject(r) && isText(r.id) && isDate(r.date);
+const isKind = (k) => ['versement', 'retrait', 'revenu'].includes(k);
+const isPlacement = (p) => isObject(p) && isText(p.organisme) && isText(p.name) && (p.category === undefined || isText(p.category))
+  && (p.details === undefined || isDetails(p.details));
+// Détail d'un compte de prêts : des nombres, des mois et, pour Swaper, les opérations.
+const isDetails = (d) => isObject(d) && Object.entries(d).every(([key, v]) => {
+  if (key === 'date') return v === '' || isDate(v);
+  if (key === 'months') return Array.isArray(v) && v.every((m) => isObject(m) && Object.entries(m)
+    .every(([k, x]) => (k === 'month' ? /^\d{4}-\d{2}$/.test(x) : Number.isFinite(x))));
+  if (key === 'operations') return Array.isArray(v) && v.every((o) => Array.isArray(o) && isDate(o[0]) && isText(o[1]) && isText(o[2]) && Number.isFinite(o[3]));
+  return Number.isFinite(v);
+});
+
+/** Une sauvegarde restaurée ou un envoi au serveur sont des données non fiables : tout est vérifié. */
 export function isValidState(s) {
-  return !!s && s.version === 1 && typeof s.placements === 'object' && Array.isArray(s.values)
-    && Array.isArray(s.flows) && typeof s.profiles === 'object';
+  return isObject(s) && s.version === 1
+    && isObject(s.placements) && !Object.hasOwn(s.placements, '__proto__') && Object.values(s.placements).every(isPlacement)
+    && Array.isArray(s.values) && s.values.every((r) => isRecord(r) && Number.isFinite(r.value))
+    && Array.isArray(s.flows) && s.flows.every((r) => isRecord(r) && isKind(r.kind) && Number.isFinite(r.amount))
+    && isObject(s.profiles) && !Object.hasOwn(s.profiles, '__proto__') && Object.values(s.profiles).every(isObject)
+    && (s.imports === undefined || (Array.isArray(s.imports) && s.imports.every((e) => isObject(e) && isText(e.file) && isText(e.at))));
 }

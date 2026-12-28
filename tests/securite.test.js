@@ -1,0 +1,126 @@
+// Contrôles de sécurité (OWASP Top 10) : voir SECURITE.md.
+import { execFileSync } from 'node:child_process';
+import { scryptSync } from 'node:crypto';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../server/app.js';
+import { setPassword } from '../server/auth.js';
+import { demoData } from '../src/demo.js';
+import { emptyState, isValidState, merge } from '../src/store.js';
+import { lastDataList } from '../src/views.js';
+
+const password = 'mot-de-passe-de-securite';
+let dir;
+let server;
+let url;
+const logs = [];
+
+const login = (user, pass, ip = '10.0.0.1') => fetch(`${url}/login`, {
+  method: 'POST', redirect: 'manual', headers: { 'X-Forwarded-For': ip }, body: new URLSearchParams({ user, password: pass }),
+});
+
+beforeAll(async () => {
+  vi.spyOn(console, 'log').mockImplementation((line) => logs.push(line));
+  dir = await mkdtemp(join(tmpdir(), 'securite-'));
+  await mkdir(join(dir, 'dist'));
+  await writeFile(join(dir, 'dist', 'index.html'), 'APPLICATION');
+  await setPassword(join(dir, 'data'), 'chef', password);
+  server = createApp({ dataDir: join(dir, 'data'), distDir: join(dir, 'dist'), trustProxy: true });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  url = `http://127.0.0.1:${server.address().port}`;
+});
+afterAll(async () => { server.close(); vi.restoreAllMocks(); await rm(dir, { recursive: true, force: true }); });
+
+describe('A01 contrôle d’accès', () => {
+  it('sans connexion, aucune page ni donnée', async () => {
+    for (const [method, path] of [['GET', '/'], ['GET', '/admin'], ['GET', '/compte'], ['GET', '/api/me'], ['GET', '/api/state'],
+      ['PUT', '/api/state'], ['POST', '/api/files?organisme=A&name=x'], ['GET', '/version.txt'], ['POST', '/deconnexion']]) {
+      const res = await fetch(url + path, { method, redirect: 'manual', headers: { 'X-App': 'placements' } });
+      expect([303, 401], `${method} ${path}`).toContain(res.status);
+    }
+  });
+});
+
+describe('A02 configuration', () => {
+  it('en-têtes de protection sur toutes les réponses', async () => {
+    for (const path of ['/login', '/api/state', '/oeil.js']) {
+      const { headers } = await fetch(url + path);
+      expect(headers.get('content-security-policy')).toContain("default-src 'self'");
+      expect(headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+      expect(headers.get('content-security-policy')).not.toMatch(/script-src[^;]*unsafe|unsafe-eval/);
+      expect([headers.get('x-content-type-options'), headers.get('x-frame-options'), headers.get('cross-origin-opener-policy')])
+        .toEqual(['nosniff', 'DENY', 'same-origin']);
+      expect(headers.get('strict-transport-security')).toContain('max-age=');
+    }
+  });
+  it('conteneur sans privilège', async () => {
+    const compose = await readFile('docker-compose.yml', 'utf8');
+    for (const rule of ['read_only: true', 'cap_drop: [ALL]', 'no-new-privileges:true']) expect(compose).toContain(rule);
+    expect(await readFile('Dockerfile', 'utf8')).toMatch(/^USER node$/m);
+  });
+});
+
+describe('A04 et A07 mots de passe et sessions', () => {
+  const account = async () => JSON.parse(await readFile(join(dir, 'data', 'acces.json'), 'utf8')).users[0];
+
+  it('haché avec scrypt renforcé, jamais en clair', async () => {
+    expect((await account()).cost).toEqual({ N: 32768, r: 8, p: 3 });
+    expect(await readFile(join(dir, 'data', 'acces.json'), 'utf8')).not.toContain(password);
+  });
+  it('un ancien mot de passe est renforcé à la connexion suivante', async () => {
+    const salt = Buffer.alloc(16, 1);
+    await writeFile(join(dir, 'data', 'acces.json'), JSON.stringify({ users: [{ user: 'chef', role: 'admin',
+      salt: salt.toString('hex'), hash: scryptSync(password, salt, 64).toString('hex') }] }));
+    const res = await login('chef', password);
+    expect((await account()).cost?.N).toBe(32768);
+    const cookie = res.headers.get('set-cookie').split(';')[0];
+    expect((await fetch(`${url}/api/me`, { headers: { cookie } })).status).toBe(200);
+  });
+  it('mot de passe court refusé', async () => {
+    await expect(setPassword(join(dir, 'data'), 'autre', 'court')).rejects.toThrow('12 caractères');
+  });
+});
+
+describe('A09 journal', () => {
+  it('trace les échecs sans recopier les saisies', async () => {
+    logs.length = 0;
+    await login('mon-secret-tape-par-erreur', 'x', '10.0.0.2');
+    await login('chef', 'mauvais-secret', '10.0.0.2');
+    expect(logs.join('\n')).toContain('connexion refusée');
+    expect(logs.join('\n')).not.toMatch(/mon-secret|mauvais-secret/);
+  });
+});
+
+describe('A05 et A08 données non fiables', () => {
+  const sample = () => {
+    const { values, flows } = demoData();
+    return merge(emptyState(), { values, flows }, 'Autre').state;
+  };
+  it('accepte les données de l’application, refuse les champs falsifiés', () => {
+    expect(isValidState(sample())).toBe(true);
+    for (const forge of [
+      (s) => { s.values[0].date = '<img src=x>'; },
+      (s) => { s.values[0].value = '12'; },
+      (s) => { delete s.flows[0].date; },
+      (s) => { Object.values(s.placements)[0].details = { date: '', openLoans: '<b>', months: [] }; },
+      (s) => { s.imports = [{ file: 'a' }]; },
+    ]) {
+      const state = sample();
+      forge(state);
+      expect(isValidState(state)).toBe(false);
+    }
+  });
+  it('les noms saisis sont échappés à l’affichage', () => {
+    const state = { placements: { a: { organisme: '<img src=x onerror=1>', name: 'x' } }, values: [], flows: [] };
+    expect(lastDataList(state)).not.toContain('<img');
+  });
+});
+
+describe('A03 dépôt public', () => {
+  it('aucun export, secret ni donnée de comptes suivi par git', () => {
+    const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n');
+    expect(tracked.filter((f) => /\.(xlsx?|pem|key)$|(^|\/)(\.env|acces\.json|donnees\.json)$|^data\//i.test(f))).toEqual([]);
+  });
+});

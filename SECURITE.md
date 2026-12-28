@@ -1,0 +1,32 @@
+# Sécurité
+
+Référence : [OWASP Top 10:2025](https://owasp.org/Top10/). Les contrôles automatiques sont dans
+`tests/securite.test.js` et `tests/server.test.js` (`npm test`) ; GitHub lance aussi `npm audit`.
+S'ils échouent sur `main`, la version n'est ni publiée ni installée sur le VPS.
+
+| Risque | Protection en place |
+|---|---|
+| A01 Contrôle d’accès | Tout exige une connexion ; seul un administrateur écrit ; jeton anti-CSRF. |
+| A02 Configuration | En-têtes de sécurité, HTTPS (Caddy), conteneur en lecture seule et sans privilège. |
+| A03 Chaîne d’approvisionnement | Versions figées par `package-lock.json`, `npm audit`, aucun export dans git. |
+| A04 Cryptographie | Mots de passe hachés (scrypt), cookie `Secure`, `HttpOnly`, `SameSite=Strict`. |
+| A05 Injection | Saisies échappées à l’affichage, politique CSP sans script en ligne. |
+| A06 Conception | Cinq essais de connexion par quart d’heure et par adresse. |
+| A07 Authentification | 12 caractères minimum, session de 12 h, fermée si le compte change. |
+| A08 Intégrité | Sauvegardes et envois vérifiés champ par champ ; le VPS n’installe que `valide`. |
+| A09 Journalisation | Connexions et changements de comptes : `docker compose logs app \| grep securite`. |
+| A10 Erreurs | Une erreur ne renvoie aucun détail ; un fichier abîmé n’est jamais écrasé par du vide. |
+
+## Ce qui dépend de vous
+
+- Activer la double authentification sur GitHub : qui peut écrire dans le dépôt peut modifier le VPS.
+- Sur le VPS : mises à jour automatiques du système, connexion SSH par clé seulement, pare-feu
+  limité aux ports 22, 80 et 443.
+- Sauvegarder le dossier `data/` ailleurs que sur le VPS. Il n’est pas chiffré.
+
+## Limites connues
+
+- Les sessions et les compteurs d’essais sont en mémoire : un redémarrage les remet à zéro.
+- La limite d’essais est par adresse : une attaque depuis de nombreuses adresses la contourne.
+- Personne n’est alerté automatiquement ; le journal doit être consulté.
+- Les actions GitHub et les images Docker sont désignées par étiquette, pas par empreinte.

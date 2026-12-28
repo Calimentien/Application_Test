@@ -8,6 +8,10 @@ const derive = promisify(scrypt);
 const SESSION_MS = 12 * 3600 * 1000;
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILURES = 5;
+// Paramètres scrypt recommandés par l'OWASP (N=2^15, r=8, p=3). Les comptes plus anciens n'en portent pas.
+const COST = { N: 2 ** 15, r: 8, p: 3 };
+const LEGACY = { N: 2 ** 14, r: 8, p: 1 };
+const hashOf = (password, salt, cost) => derive(password, salt, 64, { ...cost, maxmem: 64 * 1024 * 1024 });
 export const ROLES = { lecteur: 'Lecture seule', admin: 'Administrateur' };
 
 /** Erreur dont le message peut être affiché à l'utilisateur. */
@@ -38,12 +42,12 @@ async function writeUsers(root, users) {
 async function secretOf(password) {
   if (password.length < 12) throw new AccountError('Le mot de passe doit contenir au moins 12 caractères.');
   const salt = randomBytes(16);
-  return { salt: salt.toString('hex'), hash: (await derive(password, salt, 64)).toString('hex') };
+  return { salt: salt.toString('hex'), hash: (await hashOf(password, salt, COST)).toString('hex'), cost: COST };
 }
 
 async function matches(account, password) {
   // Compte inconnu : on calcule quand même, pour ne pas révéler quels identifiants existent.
-  const hash = await derive(password, Buffer.from(account?.salt ?? '00', 'hex'), 64);
+  const hash = await hashOf(password, Buffer.from(account?.salt ?? '00', 'hex'), account ? account.cost ?? LEGACY : COST);
   return !!account && timingSafeEqual(hash, Buffer.from(account.hash, 'hex'));
 }
 
@@ -65,6 +69,9 @@ export async function setPassword(root, user, password) {
   await writeUsers(root, [...users.filter((u) => !sameName(u.user, user)), account]);
 }
 
+/** Journal des événements de sécurité (docker compose logs app). Jamais de mot de passe ni de saisie libre. */
+const journal = (event, details) => console.log(`[securite] ${new Date().toISOString()} ${event} ${JSON.stringify(details)}`);
+
 export function createAuth(root) {
   const sessions = new Map(); // jeton → { user, hash, csrf, expires } ; un redémarrage déconnecte
   const failures = new Map();
@@ -83,19 +90,32 @@ export function createAuth(root) {
 
   /** Compte l'essai avant tout calcul, pour que des requêtes simultanées ne contournent pas la limite. */
   const attempt = (key) => {
+    // Les compteurs périmés sont oubliés, pour que la mémoire ne grossisse pas sans fin.
+    for (const [k, v] of failures) if (Date.now() - v.since >= WINDOW_MS) failures.delete(k);
     let f = failures.get(key);
     if (!f || Date.now() - f.since >= WINDOW_MS) { f = { count: 0, since: Date.now() }; failures.set(key, f); }
     return ++f.count <= MAX_FAILURES;
   };
 
+  /** Journalise une modification de compte une fois qu'elle a réussi. */
+  const logged = (event, details, done) => done.then(() => journal(event, details));
+
   return {
     configured: async () => (await readUsers(root)).length > 0,
     /** Renvoie un jeton de session, 'blocked', ou null. */
     async login(ip, user, password) {
-      if (!attempt(ip)) return 'blocked';
-      const account = find(await readUsers(root), user);
-      if (!(await matches(account, password))) return null;
+      if (!attempt(ip)) { journal('connexion bloquée', { ip }); return 'blocked'; }
+      let account = find(await readUsers(root), user);
+      // Un identifiant inconnu n'est pas recopié : on y tape parfois son mot de passe par erreur.
+      if (!(await matches(account, password))) { journal('connexion refusée', { ip, user: account?.user ?? null }); return null; }
       failures.delete(ip);
+      journal('connexion', { ip, user: account.user });
+      if (!account.cost && password.length >= 12) {
+        // Mot de passe enregistré avec les anciens réglages : on le renforce au passage.
+        const secret = await secretOf(password);
+        await change((users) => users.map((u) => (sameName(u.user, account.user) ? { ...u, ...secret } : u)));
+        account = { ...account, ...secret };
+      }
       const token = randomBytes(32).toString('hex');
       sessions.set(token, { user: account.user, hash: account.hash, csrf: randomBytes(32).toString('hex'), expires: Date.now() + SESSION_MS });
       return token;
@@ -112,19 +132,19 @@ export function createAuth(root) {
     logout: (token) => sessions.delete(token),
 
     list: async () => (await readUsers(root)).map(({ user, role }) => ({ user, role })),
-    create: (user, password, role) => change(async (users) => {
+    create: (user, password, role) => logged('compte créé', { user, role }, change(async (users) => {
       checkName(user);
       checkRole(role);
       if (find(users, user)) throw new AccountError('Cet identifiant existe déjà.');
       return [...users, { user, role, ...(await secretOf(password)) }];
-    }),
-    update: (user, { password, role }) => change(async (users) => {
+    })),
+    update: (user, { password, role }) => logged('compte modifié', { user, role, motDePasse: !!password }, change(async (users) => {
       if (!find(users, user)) throw new AccountError('Utilisateur inconnu.');
       if (role) checkRole(role);
       const secret = password ? await secretOf(password) : {};
       return users.map((u) => (sameName(u.user, user) ? { ...u, ...secret, role: role || u.role } : u));
-    }),
-    remove: (user) => change((users) => users.filter((u) => !sameName(u.user, user))),
+    })),
+    remove: (user) => logged('compte supprimé', { user }, change((users) => users.filter((u) => !sameName(u.user, user)))),
 
     async changeOwnPassword(token, current, next) {
       const s = sessions.get(token);
@@ -137,6 +157,7 @@ export function createAuth(root) {
         return users.map((u) => (u === account ? { ...u, ...secret } : u));
       });
       failures.delete(`compte:${s.user}`);
+      journal('mot de passe changé', { user: s.user });
     },
     maxAge: SESSION_MS / 1000,
   };

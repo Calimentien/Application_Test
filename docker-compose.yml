@@ -7,6 +7,10 @@ services:
     restart: unless-stopped
     volumes:
       - ./data:/data
+    # L'application n'écrit que dans /data et n'a besoin d'aucun privilège système.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
 
   caddy:
     image: caddy:2-alpine

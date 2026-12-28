@@ -16,6 +16,10 @@ const HEADERS = {
   'Referrer-Policy': 'same-origin',
   'Strict-Transport-Security': 'max-age=31536000',
   'Cache-Control': 'no-store',
+  'X-Frame-Options': 'DENY',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 };
 
 async function body(req, limit = MAX_BODY) {
