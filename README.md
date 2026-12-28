@@ -24,6 +24,10 @@ plus) est compté en intérêts.
 compte en versement à sa signature, le capital rendu en retrait, les intérêts, bonus et pénalités en revenus.
 L'export ne donne pas les liquidités du compte.
 
+Chaque taux de rendement est marqué **net** (impôts et prélèvements déduits) ou **brut**. Bienprêter est
+net ; Swaper, PeerBerry, Hive5 et La Première Brique sont bruts. Pour les autres placements, précisez-le
+dans leurs réglages.
+
 Pour essayer : « Voir avec des données d'exemple », ou importez `exemples/exemple-crowdlending.csv`.
 
 ## Ce qui est calculé

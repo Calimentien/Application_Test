@@ -100,3 +100,8 @@ tr[hidden] { display: none !important; } /* les cartes sur téléphone imposent 
 .part > summary { cursor: pointer; padding: 6px 0; }
 .part > summary h2 { display: inline; font-size: 1.25rem; }
 .part + .part { margin-top: 32px; padding-top: 20px; border-top: 3px solid var(--axis); }
+
+/* Le choix « Montants » ne doit pas élargir la page sur un petit écran. */
+.setting { min-width: 0; }
+.setting label { max-width: 100%; flex-wrap: wrap; }
+.setting select { max-width: 100%; min-width: 0; }

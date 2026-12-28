@@ -93,6 +93,7 @@ const isDate = (v) => isText(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isRecord = (r) => isObject(r) && isText(r.id) && isDate(r.date);
 const isKind = (k) => ['versement', 'retrait', 'revenu'].includes(k);
 const isPlacement = (p) => isObject(p) && isText(p.organisme) && isText(p.name) && (p.category === undefined || isText(p.category))
+  && (p.taxes === undefined || ['', 'brut', 'net'].includes(p.taxes))
   && (p.details === undefined || isDetails(p.details));
 // Détail d'un compte de prêts : des nombres, des mois et, pour Swaper, les opérations.
 const isDetails = (d) => isObject(d) && Object.entries(d).every(([key, v]) => {

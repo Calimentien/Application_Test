@@ -5,6 +5,7 @@ import { emptyState, extract, isValidState, merge, removeLoan, restorePart, setL
 import { byYear, insuranceIncluded, isSchedule, loanCurves, loanRate, loanSummary, readSchedule } from '../src/loans.js';
 import { isBienPreter, readBienPreter } from '../src/bienpreter.js';
 import { isPremiereBrique, readPremiereBrique } from '../src/premierebrique.js';
+import { basisOf } from '../src/taxes.js';
 import { analyseAll } from '../src/perf.js';
 import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/releve.js';
 import { lastDataOf } from '../src/views.js';
@@ -390,5 +391,16 @@ describe('extraction CSV', () => {
     const schedule = [['2025-01-05', 1015, 1000, 10, 5, 2000], ['2025-02-05', 1012, 1000, 7, 5, 1000]];
     const text = toCsv(extract(setLoan(emptyState(), 'Prêt', schedule), { loan: 'Prêt' }));
     expect(readSchedule(parseCsv(text.slice(1)))).toEqual(schedule);
+  });
+});
+
+describe('rendement brut ou net', () => {
+  const of = (organisme, taxes) => ({ placement: { organisme, taxes } });
+  it('dépend de l’organisme, ou de ce que l’utilisateur précise', () => {
+    expect(basisOf([of('Bienprêter', 'brut')])).toBe('net');
+    expect(basisOf([of('Ma banque', 'net'), of('Bienprêter')])).toBe('net');
+    expect(basisOf([of('Swaper'), of('Bienprêter')])).toBe('brut + net');
+    expect(basisOf([of('Swaper'), of('Ma banque')])).toBe('brut/net ?');
+    expect(isValidState({ ...emptyState(), placements: { a: { id: 'a', organisme: 'o', name: 'n', taxes: 'autre' } } })).toBe(false);
   });
 });

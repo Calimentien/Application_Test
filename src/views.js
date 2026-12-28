@@ -5,6 +5,7 @@ import { barChart, hideTip, lineChart, showTip } from './charts.js';
 import { day, esc, eur, pct } from './format.js';
 import { bindFolds, isOpen } from './fold.js';
 import { loanComparison, loanCurveChart, loanSynthesis } from './loanviews.js';
+import { basisOf, isKnownOrganisme, rateHtml, taxesOf } from './taxes.js';
 import { drawMonthly, monthlySection, synthesis } from './synthese.js';
 
 const MAX_LINES = 6;
@@ -35,11 +36,18 @@ export const lastDataList = (state) => organismesOf(state)
 const tile = ([text, value, tone = '', note = '']) => `<div class="card"><div class="muted">${text}</div><div class="tile-value ${tone}">${value}</div>${note ? `<div class="muted">${note}</div>` : ''}</div>`;
 const tileRow = (list) => `<div class="tiles">${list.map(tile).join('')}</div>`;
 
-const tiles = (total) => `${tileRow([
+const RATE_NOTE = {
+  net: 'Net : impôts et prélèvements déduits',
+  brut: 'Brut : avant impôts et prélèvements',
+  'brut + net': 'Mélange de placements bruts et nets d’impôts',
+  'brut/net ?': 'Brut ou net d’impôts : non précisé pour tous',
+};
+
+const tiles = (results, total = totals(results)) => `${tileRow([
   ['Valeur totale', eur(total.value)],
   ['Capital investi net', eur(total.gain === null ? null : total.invested)],
   ['Gain (revenus compris)', eur(total.gain), sign(total.gain)],
-  ['Rendement annualisé', pct(total.rate), sign(total.rate)],
+  ['Rendement annualisé', pct(total.rate), sign(total.rate), total.rate === null ? '' : RATE_NOTE[basisOf(results)]],
 ])}
   ${total.unmeasured ? `<p class="muted">${total.unmeasured} placement(s) sans historique suffisant : compté(s) dans la valeur totale, pas dans le gain.</p>` : ''}`;
 
@@ -85,7 +93,7 @@ function home(state, results, { readOnly }) {
       <strong>${esc(name)}</strong>
       <span class="muted">${own.length} placement(s) · ${lastData(state, name)}</span>
       <span class="tile-value">${eur(total.value)}</span>
-      <span class="${sign(total.rate)}">${pct(total.rate)} par an</span></a>`;
+      <span class="${sign(total.rate)}">${pct(total.rate)} par an${total.rate === null ? '' : ` (${basisOf(own)})`}</span></a>`;
   }).join('');
 
   const today = new Date().toLocaleDateString('sv-SE');
@@ -99,7 +107,7 @@ function home(state, results, { readOnly }) {
   const activity = [...(state.imports ?? [])].reverse().slice(0, 6)
     .map((i) => `<li><strong>${esc(i.file)}</strong> <span class="muted">${i.organisme ? `${esc(i.organisme)} · ` : ''}${new Date(i.at).toLocaleDateString('fr-FR')}</span></li>`).join('');
 
-  return `${tiles(totals(results))}
+  return `${tiles(results)}
     <h2 class="section">Mes organismes</h2><div class="projects">${projects}</div>
     <div class="columns">
       <section class="card"><h2>À faire</h2>${todo.length ? `<ul class="list">${todo.map((t) => `<li>${t}</li>`).join('')}</ul>` : '<p class="muted">Tout est à jour.</p>'}</section>
@@ -131,10 +139,10 @@ function comparison(results, view) {
   const { slots } = view;
   return `
     <section class="card"><h2>Quels placements rapportent le plus ?</h2>
-      <p class="muted">Rendement annualisé (TRI), tenant compte des dates de versement. Calculé à partir de 90 jours d’historique.</p>
+      <p class="muted">Rendement annualisé (TRI), tenant compte des dates de versement. Calculé à partir de 90 jours d’historique. Net : impôts et prélèvements déduits ; brut : avant.</p>
       ${ranked.length ? barChart(ranked.map((r) => ({
-        label: label(r.placement), value: r.rate, text: pct(r.rate), color: r.rate >= 0 ? 'var(--s1)' : 'var(--s8)',
-        tip: `${label(r.placement)}\n${pct(r.rate)} par an\nDu ${day(r.start)} au ${day(r.date)}`,
+        label: label(r.placement), value: r.rate, text: `${pct(r.rate)} ${basisOf([r])}`, color: r.rate >= 0 ? 'var(--s1)' : 'var(--s8)',
+        tip: `${label(r.placement)}\n${pct(r.rate)} par an (${basisOf([r])})\nDu ${day(r.start)} au ${day(r.date)}`,
       }))) : '<p class="muted">Pas encore assez d’historique.</p>'}
     </section>
     <section class="card"><h2>Évolution comparée (base 100)</h2>
@@ -179,7 +187,7 @@ const COLUMNS = ['Valeur', 'Gain', 'Rendement / an', 'Investi net'];
 const table = (results) => `<div class="table-wrap"><table class="cards">
   <thead><tr>${['Placement', ...COLUMNS].map((c) => `<th>${c}</th>`).join('')}</tr></thead>
   <tbody>${results.map((r) => {
-    const cells = [[eur(r.value)], [eur(r.gain), sign(r.gain)], [pct(r.rate), sign(r.rate)], [eur(r.gain == null ? null : r.invested)]];
+    const cells = [[eur(r.value)], [eur(r.gain), sign(r.gain)], [rateHtml(r.rate, basisOf([r])), sign(r.rate)], [eur(r.gain == null ? null : r.invested)]];
     return `<tr><td><a href="${orgLink(r.placement.organisme)}">${esc(label(r.placement))}</a>${r.pending ? ' <span class="badge" title="Opérations postérieures à la dernière valeur">à actualiser</span>' : ''}
         <div class="muted">${esc(r.placement.category)}${r.date ? ` · au ${day(r.date)}` : ''}</div></td>
       ${cells.map(([text, tone = ''], i) => `<td data-label="${COLUMNS[i]}" class="${tone}">${text}</td>`).join('')}</tr>`;
@@ -191,6 +199,8 @@ const settings = (results) => `<section class="card"><h2>Réglages des placement
     return `<fieldset class="setting"><legend>${esc(label(r.placement))}</legend>
       <label>Type <select data-category="${id}">${CATEGORIES.map((c) => `<option ${c === r.placement.category ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
       <label title="Les versements importés remontent à l’ouverture"><input type="checkbox" data-complete="${id}" ${r.complete ? 'checked' : ''} ${r.value === null ? 'disabled' : ''}> Historique complet</label>
+      ${isKnownOrganisme(r.placement.organisme) ? '' : `<label>Montants <select data-taxes="${id}">${[['', 'non précisé'], ['brut', 'bruts (avant impôts)'], ['net', 'nets (après impôts)']]
+        .map(([v, t]) => `<option value="${v}" ${v === taxesOf(r.placement) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`}
       <button class="danger" data-remove="${id}">Supprimer</button></fieldset>`;
   }).join('')}</section>`;
 
@@ -234,7 +244,7 @@ export function renderView(root, state, route, actions, readOnly = false) {
   else if (route.page === 'placements') root.innerHTML = list(state, own);
   else {
     const dated = lastData(state, route.name);
-    root.innerHTML = `<p class="muted">${dated[0].toUpperCase()}${dated.slice(1)}</p>${tiles(totals(own))}${own.map((r) => loanDetails(r.placement)).join('')}${history()}${monthlySection(own)}${comparison(own, view)}
+    root.innerHTML = `<p class="muted">${dated[0].toUpperCase()}${dated.slice(1)}</p>${tiles(own)}${own.map((r) => loanDetails(r.placement)).join('')}${history()}${monthlySection(own)}${comparison(own, view)}
       <section class="card"><h2>Placements</h2>${table(own)}</section>${readOnly ? '' : settings(own)}`;
   }
 
@@ -270,6 +280,7 @@ export function renderView(root, state, route, actions, readOnly = false) {
   }
 
   for (const el of root.querySelectorAll('[data-category]')) el.onchange = () => actions.update(el.dataset.category, { category: el.value });
+  for (const el of root.querySelectorAll('[data-taxes]')) el.onchange = () => actions.update(el.dataset.taxes, { taxes: el.value });
   for (const el of root.querySelectorAll('[data-complete]')) el.onchange = () => actions.update(el.dataset.complete, { complete: el.checked });
   for (const el of root.querySelectorAll('[data-remove]')) el.onclick = () => actions.remove(el.dataset.remove);
   for (const name of ['text', 'organisme', 'category']) {
