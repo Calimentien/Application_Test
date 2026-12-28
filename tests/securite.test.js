@@ -138,3 +138,17 @@ describe('A03 dépôt public', () => {
     expect(tracked.filter((f) => /\.(xlsx?|pem|key)$|(^|\/)(\.env|acces\.json|donnees\.json)$|^data\//i.test(f))).toEqual([]);
   });
 });
+
+describe('données d’un prêt', () => {
+  const withLoans = (loans) => ({ ...emptyState(), loans });
+  const row = ['2025-01-05', 100, 90, 10, 0, 910];
+  it('accepte un échéancier bien formé', () => {
+    expect(isValidState(withLoans({ Maison: { name: 'Maison', schedule: [row] } }))).toBe(true);
+  });
+  it('refuse le reste', () => {
+    for (const loans of [[], { x: { name: 'x', schedule: [] } }, { x: { name: 'x', schedule: [['<img>', 1, 1, 1, 1, 1]] } },
+      { x: { name: 'x', schedule: [[...row.slice(0, 5), '1']] } }, { x: { name: 1, schedule: [row] } }, JSON.parse('{"__proto__":{}}')]) {
+      expect(isValidState(withLoans(loans))).toBe(false);
+    }
+  });
+});

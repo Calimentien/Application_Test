@@ -10,11 +10,11 @@ import { setPassword } from '../server/auth.js';
 import { createStorage } from '../server/storage.js';
 import { readBienPreter } from '../src/bienpreter.js';
 import { demoData } from '../src/demo.js';
-import { emptyState, merge } from '../src/store.js';
+import { emptyState, merge, setLoan } from '../src/store.js';
 import { readSwaper } from '../src/swaper.js';
 
 const WIDTHS = [1280, 900, 390, 320];
-const PAGES = ['/#/accueil', '/#/synthese', '/#/comparaison', '/#/placements', '/#/organisme/Exemple%20Vie',
+const PAGES = ['/#/accueil', '/#/synthese', '/#/comparaison', '/#/placements', '/#/prets', '/#/organisme/Exemple%20Vie',
   '/#/organisme/Bienpr%C3%AAter', '/#/organisme/Swaper',
   '/#/import', '/#/donnees', '/admin', '/compte'];
 const password = 'mot-de-passe-d-audit';
@@ -37,7 +37,9 @@ function fakeState() {
   let state = merge(merge(emptyState(), demo, 'Autre').state, loans, 'Crowdlending').state;
   state = merge(state, swaper, 'Crowdlending').state;
   for (const [id, category] of Object.entries(demo.categories)) state.placements[id].category = category;
-  return state;
+  // Prêt inventé, assez long pour remplir la page.
+  const schedule = Array.from({ length: 240 }, (_, i) => [new Date(Date.UTC(2020, i, 5)).toISOString().slice(0, 10), 1070, 1000, 50, 20, 240000 - 1000 * (i + 1)]);
+  return setLoan(state, 'Prêt d’exemple', schedule);
 }
 
 /** Exécuté dans la page. Renvoie la liste des défauts visibles. */

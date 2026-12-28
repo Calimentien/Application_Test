@@ -1,15 +1,19 @@
 // Lecture d'un fichier déposé : quel format, et quelles questions poser.
 import readExcelFile from 'read-excel-file/browser';
 import { isBienPreter, readBienPreter, ORGANISME as BIENPRETER } from './bienpreter.js';
-import { askKnown, askProfile, askSheet } from './dialogs.js';
+import { askKnown, askLoanName, askProfile, askSheet } from './dialogs.js';
 import { extractRecords, headersOf, signatureOf } from './import.js';
 import { decodeText, parseCsv } from './parse.js';
+import { isSchedule, readSchedule } from './loans.js';
 import { isSwaper, isSwaperLoanList, readSwaper, ORGANISME as SWAPER } from './swaper.js';
 
 async function readRows(file) {
   const buffer = await file.arrayBuffer();
   if (/\.xlsx$/i.test(file.name)) {
     const sheets = await readExcelFile(buffer, { worker: false });
+    // Un classeur de prêt a aussi des feuilles de synthèse : celle de l'échéancier se reconnaît seule.
+    const schedule = sheets.find((s) => isSchedule(s.data));
+    if (schedule) return schedule.data;
     const index = sheets.length > 1 ? await askSheet(file.name, sheets.map((s) => s.sheet)) : 0;
     return index === null ? null : sheets[index].data;
   }
@@ -17,10 +21,16 @@ async function readRows(file) {
   return parseCsv(decodeText(buffer));
 }
 
-/** Renvoie { result, organisme, category, profile?, key? }, ou undefined si l'utilisateur annule. */
+/** Renvoie { loan }, ou { result, organisme, category, profile?, key? }, ou undefined si l'utilisateur annule. */
 export async function readImport(file, state) {
   const rows = await readRows(file);
   if (!rows) return;
+  if (isSchedule(rows)) {
+    const schedule = readSchedule(rows);
+    const known = Object.keys(state.loans ?? {});
+    const answer = await askLoanName(file.name, known.length === 1 ? known[0] : 'Prêt immobilier');
+    return answer && { loan: { name: answer.name, schedule } };
+  }
   // Format reconnu d'office : aucune question à poser.
   if (isBienPreter(rows)) return { result: readBienPreter(rows), organisme: BIENPRETER, category: 'Crowdlending' };
   if (isSwaper(rows)) {

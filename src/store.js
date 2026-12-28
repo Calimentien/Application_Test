@@ -49,6 +49,19 @@ export function removePlacement(state, id) {
   return next;
 }
 
+/** Un nouvel échéancier du même nom remplace l'ancien. */
+export function setLoan(state, name, schedule) {
+  const next = structuredClone(state);
+  next.loans = { ...next.loans, [name]: { name, schedule } };
+  return next;
+}
+
+export function removeLoan(state, name) {
+  const next = structuredClone(state);
+  delete next.loans?.[name];
+  return next;
+}
+
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const isText = (v) => typeof v === 'string';
 const isDate = (v) => isText(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -65,6 +78,10 @@ const isDetails = (d) => isObject(d) && Object.entries(d).every(([key, v]) => {
   return Number.isFinite(v);
 });
 
+// Prêt : des échéances [date, mensualité, capital, intérêts, assurance, restant dû].
+const isLoan = (l) => isObject(l) && isText(l.name) && Array.isArray(l.schedule) && l.schedule.length > 0
+  && l.schedule.every((r) => Array.isArray(r) && r.length === 6 && isDate(r[0]) && r.slice(1).every((x) => Number.isFinite(x)));
+
 /** Une sauvegarde restaurée ou un envoi au serveur sont des données non fiables : tout est vérifié. */
 export function isValidState(s) {
   return isObject(s) && s.version === 1
@@ -72,5 +89,6 @@ export function isValidState(s) {
     && Array.isArray(s.values) && s.values.every((r) => isRecord(r) && Number.isFinite(r.value))
     && Array.isArray(s.flows) && s.flows.every((r) => isRecord(r) && isKind(r.kind) && Number.isFinite(r.amount))
     && isObject(s.profiles) && !Object.hasOwn(s.profiles, '__proto__') && Object.values(s.profiles).every(isObject)
+    && (s.loans === undefined || (isObject(s.loans) && !Object.hasOwn(s.loans, '__proto__') && Object.values(s.loans).every(isLoan)))
     && (s.imports === undefined || (Array.isArray(s.imports) && s.imports.every((e) => isObject(e) && isText(e.file) && isText(e.at))));
 }

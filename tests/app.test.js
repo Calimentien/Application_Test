@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { decodeText, parseCsv, parseDate, parseNumber } from '../src/parse.js';
 import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/import.js';
-import { emptyState, merge } from '../src/store.js';
+import { emptyState, merge, removeLoan, setLoan } from '../src/store.js';
+import { byYear, isSchedule, loanSummary, readSchedule } from '../src/loans.js';
 import { isBienPreter, readBienPreter } from '../src/bienpreter.js';
 import { isSwaper, readSwaper } from '../src/swaper.js';
 import { lastDataOf } from '../src/views.js';
@@ -239,5 +240,33 @@ describe('gain sur une période', () => {
     expect(r.gain).toBe(140);
     expect(periodGain([r], 12)).toBeCloseTo(120, 8);
     expect(periodGain([analyse({ id: 'x' }, values.slice(0, 6), flows.slice(0, 1))], 12)).toBeNull();
+  });
+});
+
+describe('prêt', () => {
+  const rows = [['Mon prêt'], ['Échéance', 'N°', 'Mensualité', 'Capital', 'Intérêts', 'Assurance', 'Capital restant dû'],
+    ['05/11/2025', 1, 1015, 1000, 10, 5, 2000], ['05/12/2025', 2, 1012, 1000, 7, 5, 1000], ['05/01/2026', 3, 1008, 1000, 3, 5, 0],
+    ['Total', null, 3035, 3000, 20, 15, null]];
+  const loan = { name: 'Prêt', schedule: readSchedule(rows) };
+  it('lit l’échéancier, sans la ligne de total', () => {
+    expect(isSchedule(rows)).toBe(true);
+    expect(isSchedule([['Date', 'Montant', 'Solde']])).toBe(false);
+    expect(loan.schedule).toHaveLength(3);
+    expect(loan.schedule[0]).toEqual(['2025-11-05', 1015, 1000, 10, 5, 2000]);
+  });
+  it('situe le prêt à une date', () => {
+    expect(loanSummary(loan, '2025-12-05')).toMatchObject({
+      borrowed: 3000, remaining: 1000, repaid: 2000, interestPaid: 17, interestDue: 3, insuranceDue: 5, paidCount: 2, end: '2026-01-05',
+    });
+    expect(loanSummary(loan, '2025-01-01')).toMatchObject({ remaining: 3000, paidCount: 0 });
+    expect(loanSummary(loan, '2027-01-01')).toMatchObject({ remaining: 0, next: null });
+    expect(byYear(loan).map((y) => [y.year, y.count, y.capital, y.remaining])).toEqual([['2025', 2, 2000, 1000], ['2026', 1, 1000, 0]]);
+  });
+  it('remplace un prêt de même nom, sans toucher aux placements', () => {
+    const once = setLoan(emptyState(), 'Prêt', loan.schedule);
+    const twice = setLoan(once, 'Prêt', loan.schedule.slice(0, 2));
+    expect(twice.loans['Prêt'].schedule).toHaveLength(2);
+    expect(twice.placements).toEqual({});
+    expect(removeLoan(twice, 'Prêt').loans).toEqual({});
   });
 });

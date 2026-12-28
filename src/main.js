@@ -5,13 +5,14 @@ import { askValue } from './dialogs.js';
 import { bindFolds, isOpen } from './fold.js';
 import { esc } from './format.js';
 import { readImport } from './importer.js';
+import { renderLoans } from './loanviews.js';
 import { PAGES, routeOf } from './router.js';
-import { emptyState, isValidState, merge, removePlacement } from './store.js';
+import { emptyState, isValidState, merge, removeLoan, removePlacement, setLoan } from './store.js';
 import { localStore, serverStore } from './stores.js';
 import { lastDataList, organismesOf, orgLink, renderView, setSearch } from './views.js';
 
 const $ = (id) => document.getElementById(id);
-const hasData = () => Object.keys(state.placements).length > 0;
+const hasData = () => Object.keys(state.placements).length > 0 || Object.keys(state.loans ?? {}).length > 0;
 
 // Version « serveur » (VPS) : les données sont sur le serveur. Sinon, dans le navigateur.
 const store = (import.meta.env.MODE === 'server' ? serverStore : localStore)((message, fresh) => {
@@ -45,6 +46,7 @@ function saveWithUndo(next, message) {
 
 const actions = {
   update: (id, patch) => save({ ...state, placements: { ...state.placements, [id]: { ...state.placements[id], ...patch } } }),
+  removeLoan: (name) => { if (confirm('Supprimer ce prêt et son échéancier ?')) save(removeLoan(state, name)); },
   remove: (id) => { if (confirm('Supprimer ce placement et tout son historique ?')) save(removePlacement(state, id)); },
 };
 
@@ -54,7 +56,7 @@ function sidebar(route) {
   const organismes = organismesOf(state).map((o) => item(orgLink(o), o, route.page === 'organisme' && route.name === o)).join('');
   const fold = (key, title, content) => `<details data-fold="${key}" ${isOpen(key, true) ? 'open' : ''}><summary class="group">${title}</summary>${content}</details>`;
   $('sidebar').innerHTML = `${page('accueil')}
-    ${fold('menu-global', 'Global', ['synthese', 'comparaison', 'placements'].map(page).join(''))}
+    ${fold('menu-global', 'Global', ['synthese', 'comparaison', 'placements', 'prets'].map(page).join(''))}
     ${fold('menu-organismes', 'Organismes', organismes || '<span class="muted">&nbsp;&nbsp;Aucun</span>')}
     ${readOnly ? '' : fold('menu-gestion', 'Gestion données', page('import') + page('donnees'))}
     ${store.remote ? fold('menu-compte', 'Administration', `${role === 'admin' ? item('/admin', 'Gestion utilisateurs') : ''}${item('/compte', 'Mon mot de passe')}<button class="narrow" data-logout>Se déconnecter</button>`) : ''}
@@ -76,7 +78,9 @@ function render() {
   $('last-data-list').innerHTML = lastDataList(state);
   const view = $('view');
   view.hidden = ['import', 'donnees'].includes(route.page);
-  if (!view.hidden) renderView(view, state, route, actions, readOnly);
+  if (route.page === 'prets') renderLoans(view, state, actions, readOnly);
+  else if (!view.hidden) renderView(view, state, route, actions, readOnly);
+  if (route.page === 'prets') bindFolds(view);
 }
 
 /* ---------- Import et saisie ---------- */
@@ -84,6 +88,14 @@ function render() {
 async function importFile(file) {
   const read = await readImport(file, state);
   if (!read) return;
+  if (read.loan) {
+    const { name, schedule } = read.loan;
+    const next = setLoan(state, name, schedule);
+    (next.imports ??= []).push({ file: file.name, organisme: 'Prêts', at: new Date().toISOString() });
+    saveWithUndo(next, `${file.name} : ${schedule.length} échéances enregistrées pour « ${name} » (page Prêts).`);
+    store.upload('Prêts', file);
+    return;
+  }
   const { result, organisme, category, profile, key } = read;
   if (!result.values.length && !result.flows.length) throw new Error('aucune donnée lisible dans ce fichier.');
   const merged = merge(state, result, category);

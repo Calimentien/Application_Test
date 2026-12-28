@@ -29,6 +29,14 @@ Pour essayer : « Voir avec des données d'exemple », ou importez `exemples/exe
 - **Historique complet** : à cocher si les versements importés remontent à l'ouverture ;
   sinon la première valeur connue sert de point de départ.
 
+## Prêts que je rembourse
+
+Importez le tableau d’amortissement (Excel ou CSV) avec « + Importer » : il est reconnu à ses colonnes
+date (ou « Échéance »), capital, intérêts et capital restant dû ; mensualité et assurance sont
+facultatives. La page « Prêts » montre le capital restant dû, la prochaine échéance, les intérêts et
+l’assurance payés et à venir. Un prêt est une dette : il ne compte jamais dans les placements.
+Réimporter sous le même nom remplace l’échéancier.
+
 ## Synthèse et rendement mensuel
 
 La page « Synthèse » compare les types de placement et leurs organismes. Le rendement mensuel

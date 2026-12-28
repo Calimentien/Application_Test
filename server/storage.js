@@ -52,6 +52,7 @@ export function createStorage(root) {
     return (await readdir(base, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name).sort();
   };
   const revisionPath = join(root, 'revision.json');
+  const loansPath = join(root, 'prets.json'); // les prêts ne relèvent d'aucun organisme de placement
 
   return {
     async load() {
@@ -65,6 +66,8 @@ export function createStorage(root) {
         state.flows.push(...part.flows);
         state.imports.push(...part.imports);
       }
+      const loans = await readJson(loansPath, {});
+      if (Object.keys(loans).length) state.loans = loans;
       state.values.sort((a, b) => a.date.localeCompare(b.date));
       state.flows.sort((a, b) => a.date.localeCompare(b.date));
       state.imports.sort((a, b) => a.at.localeCompare(b.at));
@@ -86,6 +89,7 @@ export function createStorage(root) {
         const path = join(base, folder, 'donnees.json');
         await rename(path, `${path}.precedent`).catch((e) => { if (e.code !== 'ENOENT') throw e; });
       }
+      await writeJson(loansPath, state.loans ?? {});
       const revision = (await readJson(revisionPath, 0)) + 1;
       await writeJson(revisionPath, revision);
       return revision;

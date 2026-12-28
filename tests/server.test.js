@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../server/app.js';
 import { setPassword } from '../server/auth.js';
-import { folderOf } from '../server/storage.js';
+import { createStorage, folderOf } from '../server/storage.js';
 
 let dir;
 let server;
@@ -146,5 +146,19 @@ describe('utilisateurs', () => {
   it('supprimer un compte ferme sa session', async () => {
     expect((await form(admin, '/admin', { csrf, action: 'remove', user: 'Invite', confirm: 'on' })).status).toBe(200);
     expect((await as(reader, '/api/me')).status).toBe(401);
+  });
+});
+
+describe('rangement des prêts', () => {
+  it('conserve puis efface les échéanciers', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'prets-'));
+    const storage = createStorage(dir);
+    const empty = { version: 1, placements: {}, values: [], flows: [], profiles: {}, imports: [] };
+    const loans = { Maison: { name: 'Maison', schedule: [['2025-01-05', 100, 90, 10, 0, 910]] } };
+    await storage.save({ ...empty, loans });
+    expect((await storage.load()).state.loans).toEqual(loans);
+    await storage.save({ ...empty, loans: {} });
+    expect((await storage.load()).state.loans).toBeUndefined();
+    await rm(dir, { recursive: true, force: true });
   });
 });

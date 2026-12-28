@@ -4,6 +4,7 @@ export const PAGES = {
   synthese: 'Synthèse',
   comparaison: 'Comparaison',
   placements: 'Placements',
+  prets: 'Prêts',
   import: 'Importer',
   donnees: 'Données',
 };
