@@ -123,7 +123,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.close();
   server?.close();
-  await rm(dir, { recursive: true, force: true });
+  // Le serveur peut finir d'écrire les fichiers du dernier import : on réessaie.
+  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 async function open(colorScheme) {
