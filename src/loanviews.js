@@ -80,23 +80,23 @@ function loanTable(list) {
   return cardTable(['Prêt', ...columns], lines);
 }
 
-const filters = { text: '', organisme: '' };
-const matching = (list) => list.filter((s) => (!filters.organisme || s.loan.organisme === filters.organisme)
+const filters = { text: '', loan: '' };
+const matching = (list) => list.filter((s) => (!filters.loan || s.loan.name === filters.loan)
   && normalize(s.loan.name).includes(normalize(filters.text)));
 
 /** « Liste prêts » : mêmes filtres que « Liste placements ». Seul le tableau est redessiné pendant la saisie. */
 function renderList(root, state) {
   const list = summaries(state);
-  const organismes = [...new Set(list.map((s) => s.loan.organisme).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
-  if (!organismes.includes(filters.organisme)) filters.organisme = '';
+  const loans = list.map((s) => s.loan).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  if (!loans.some((l) => l.name === filters.loan)) filters.loan = '';
   const table = () => (matching(list).length ? loanTable(matching(list)) : '<p class="muted">Aucun prêt ne correspond.</p>');
   root.innerHTML = `<section class="card">
     <div class="filters"><input type="text" id="p-text" aria-label="Filtrer par nom" placeholder="Filtrer par nom" value="${esc(filters.text)}">
-      <select id="p-organisme" aria-label="Tous les organismes"><option value="">Tous les organismes</option>
-        ${organismes.map((o) => `<option ${o === filters.organisme ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
+      <select id="p-loan" aria-label="Tous les prêts"><option value="">Tous les prêts</option>
+        ${loans.map((l) => `<option value="${esc(l.name)}" ${l.name === filters.loan ? 'selected' : ''}>${esc(l.name)}${l.organisme ? ` (${esc(l.organisme)})` : ''}</option>`).join('')}</select></div>
     <div id="loan-rows">${table()}</div>
     <p class="muted">Ouvrez un prêt pour voir son détail, indiquer son organisme ou le supprimer.</p></section>`;
-  for (const key of ['text', 'organisme']) {
+  for (const key of ['text', 'loan']) {
     const control = root.querySelector(`#p-${key}`);
     control.oninput = () => { filters[key] = control.value; root.querySelector('#loan-rows').innerHTML = table(); };
   }

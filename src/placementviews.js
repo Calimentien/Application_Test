@@ -50,7 +50,7 @@ export function placementList(organismes, results) {
     ${values.map((v) => `<option ${v === filters[name] ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
   return `<section class="card">
     <div class="filters"><input type="text" id="f-text" aria-label="Filtrer par nom" placeholder="Filtrer par nom" value="${esc(filters.text)}">
-      ${choice('organisme', 'Tous les organismes', organismes)}${choice('category', 'Tous les types', CATEGORIES)}</div>
+      ${choice('category', 'Tous les types', CATEGORIES)}${choice('organisme', 'Tous les placements', organismes)}</div>
     <div id="rows">${placementTable(matching(results))}</div>
     <p class="muted">Pour changer le type d’un placement ou le supprimer, ouvrez-le.</p></section>`;
 }
