@@ -121,6 +121,7 @@ tr[hidden] { display: none !important; } /* les cartes sur téléphone imposent 
 .bulb { display: inline-flex; vertical-align: middle; }
 .bulb .mark { fill: var(--surface); }
 th.lead, td.lead { width: 1%; text-align: center; }
+.with-lead th, .with-lead td { padding-left: 5px; padding-right: 5px; } /* une colonne de plus : resserrer */
 .cards td.lead:first-child { min-width: 0; }
 th.lead + th { text-align: left; }
 .cards td.lead + td { text-align: left; white-space: normal; min-width: 150px; }
