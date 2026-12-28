@@ -1,5 +1,5 @@
 // Vue d'ensemble des prêts : leur partie de l'accueil, de la synthèse et de la comparaison.
-import { byBank } from './banks.js';
+import { byBank, nameOf } from './banks.js';
 import { barChart } from './charts.js';
 import { day, esc, eur, todayIso } from './format.js';
 import { lineChart } from './linechart.js';
@@ -41,16 +41,16 @@ export function loanComparison(state) {
   if (!list.length) return NO_LOAN;
   const bars = (title, note, value, text) => `<section class="card"><h2>${title}</h2>${note ? `<p class="muted">${note}</p>` : ''}${barChart(list
     .map((s) => ({ s, v: value(s) })).filter((r) => r.v !== null).sort((a, b) => b.v - a.v)
-    .map(({ s, v }) => ({ label: s.loan.name, value: v, text: text(v, s), color: 'var(--s1)', tip: `${s.loan.name}\n${text(v, s)}` })))}</section>`;
+    .map(({ s, v }) => ({ label: nameOf(s.loan), value: v, text: text(v, s), color: 'var(--s1)', tip: `${nameOf(s.loan)}\n${text(v, s)}` })))}</section>`;
   const curves = list.slice(0, MAX_LINES);
   return block(`${bars('Avancement du remboursement', 'Part du capital remboursé à ce jour.', (s) => s.repaid / (s.borrowed || 1), (v) => `${Math.round(v * 100)} %`)}
     ${bars('Taux annuel estimé', 'Déduit des intérêts de l’échéancier, assurance non comprise.', (s) => loanRate(s.loan), (v) => `${(v * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`)}
     ${bars('Coût total du crédit', 'Intérêts et assurance, payés et à payer.', (s) => s.interestPaid + s.interestDue + s.insurancePaid + s.insuranceDue, (v) => eur(v))}
     <section class="card"><h2>Évolution du capital restant dû</h2>
-      <div class="legend">${legend(curves.map((s) => esc(s.loan.name)))}</div>
+      <div class="legend">${legend(curves.map((s) => esc(nameOf(s.loan))))}</div>
       <div id="loans-chart"></div></section>`, (root) => {
     lineChart(root.querySelector('#loans-chart'), curves.map((s, i) => ({
-      name: s.loan.name, color: `var(--s${i + 1})`, points: s.loan.schedule.map((r) => ({ date: r[0], y: r[5] })),
+      name: nameOf(s.loan), color: `var(--s${i + 1})`, points: s.loan.schedule.map((r) => ({ date: r[0], y: r[5] })),
     })), eur, { today: todayIso() });
   });
 }

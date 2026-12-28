@@ -15,7 +15,7 @@ import { analyseAll } from './perf.js';
 import { placementList, placementSettings, placementTable, placementTiles } from './placementviews.js';
 import { repartition } from './repartition.js';
 import { monthlySection, synthesis } from './synthese.js';
-import { emptyCard, stack } from './ui.js';
+import { emptyCard, renameLine, stack } from './ui.js';
 
 const NONE = emptyCard('Aucun placement ici pour le moment.');
 
@@ -41,6 +41,7 @@ const table = (state, own, title, note = '') => `<section class="card"><h2>${tit
 const intro = (date, own) => `<p class="muted">${date[0].toUpperCase()}${date.slice(1)}</p>${placementTiles(own)}`;
 const curves = ({ state, route, rerender }, own) => stack(history(state, own), monthlySection(own), comparison(route.name, own, rerender));
 const details = (own) => own.map((r) => accountDetails(r.placement)).join('');
+const renaming = ({ readOnly }, [{ placement }]) => (readOnly ? '' : renameLine('placement', placement.id, placement));
 const settings = ({ readOnly, actions, state }, own) => (readOnly ? '' : placementSettings(own, actions, knownBanks(state)));
 
 /** Comme pour une banque et ses prêts : avec plusieurs placements, l'organisme les résume et chacun a sa page. */
@@ -53,13 +54,13 @@ function organismePage(context) {
     return stack(top, table(state, own, 'Mes placements dans cet établissement',
       '<p class="muted">Ouvrez un placement pour voir son détail, changer son type ou le supprimer.</p>'), curves(context, own));
   }
-  return stack(top, details(own), curves(context, own), table(state, own, 'Placements'), settings(context, own));
+  return stack(renaming(context, own), top, details(own), curves(context, own), table(state, own, 'Placements'), settings(context, own));
 }
 
 function placementPage(context) {
   const own = context.results.filter((r) => r.placement.id === context.route.name);
   if (!own.length) return NONE;
-  return stack(intro(`dernière donnée : ${day(own[0].date)}`, own), details(own), curves(context, own), settings(context, own));
+  return stack(renaming(context, own), intro(`dernière donnée : ${day(own[0].date)}`, own), details(own), curves(context, own), settings(context, own));
 }
 
 const PAGES = {

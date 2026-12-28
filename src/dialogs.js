@@ -1,4 +1,4 @@
-import { holderOf } from './banks.js';
+import { holderOf, nameOf } from './banks.js';
 import { CATEGORIES, KINDS, extractRecords, findHeaderRow, guessKind, guessMapping, headersOf, signatureOf, typeValues } from './import.js';
 import { parseDate, parseNumber } from './parse.js';
 import { day, esc, eur, todayIso as today } from './format.js';
@@ -138,6 +138,16 @@ export function askLoan(fileName, suggestion, organisme = '') {
   });
 }
 
+/** Nouveau nom affiché : { name }, ou null. « taken » dit si un nom est déjà utilisé. */
+export function askName(what, current, original, taken) {
+  return open(`<h2>Renommer ${what}</h2>
+    ${field('Nom', `<input type="text" id="libelle" maxlength="60" value="${esc(current)}">`)}
+    <p class="muted">Nom dans les fichiers : ${esc(original)}. Laissez vide pour le reprendre.</p>`, () => {
+    const name = dialog().querySelector('#libelle').value.trim() || original;
+    return name !== original && taken(name) ? 'Ce nom est déjà utilisé.' : { name };
+  });
+}
+
 /** La saisie complète, ou le message de ce qui manque. */
 function manualEntry({ organisme, name, category, date, value, paid }) {
   if (!organisme) return 'Indiquez l’organisme.';
@@ -153,7 +163,7 @@ function manualEntry({ organisme, name, category, date, value, paid }) {
 }
 
 export function askValue(placements) {
-  const list = placements.map((p) => [p.id, `${holderOf(p)} · ${p.name}`]);
+  const list = placements.map((p) => [p.id, `${holderOf(p)} · ${nameOf(p)}`]);
   return open(`<h2>Saisir une valeur</h2>
     ${field('Placement', `<select id="id">${options([...list, ['', 'Nouveau placement…']], list[0]?.[0] ?? '')}</select>`)}
     <p class="muted">Pour un nouveau placement, renseignez les trois champs suivants.</p>
@@ -165,8 +175,11 @@ export function askValue(placements) {
     ${field('Versé à cette date (€, facultatif)', '<input type="text" id="paid" inputmode="decimal">')}`, () => {
     const get = (id) => dialog().querySelector(`#${id}`).value.trim();
     const organisme = get('organisme');
+    const typed = get('name') || organisme;
+    // Un placement renommé se retrouve aussi par son nom affiché, pour ne pas en créer un double.
     const { organisme: owner, name, category } = placements.find((p) => p.id === get('id'))
-      ?? { organisme, name: get('name') || organisme, category: get('category') };
+      ?? placements.find((p) => holderOf(p) === organisme && nameOf(p) === typed)
+      ?? { organisme, name: typed, category: get('category') };
     return manualEntry({
       organisme: owner, name, category, date: get('date'), value: parseNumber(get('value')), paid: parseNumber(get('paid')),
     });

@@ -1,6 +1,6 @@
 // Tableaux de prêts : « Liste prêts », page d'une banque et synthèse.
 import { bulb } from './alerts.js';
-import { byBank } from './banks.js';
+import { byBank, nameOf } from './banks.js';
 import { bindFilters, isOpen } from './fold.js';
 import { day, esc, euros, todayIso } from './format.js';
 import { normalize } from './import.js';
@@ -35,7 +35,7 @@ function insuranceColumn(rows) {
   };
 }
 
-const loanLink = (s) => `<a href="${loanPath(s.loan.name)}">${esc(s.loan.name)}</a>`;
+const loanLink = (s) => `<a href="${loanPath(s.loan.name)}">${esc(nameOf(s.loan))}</a>`;
 const paymentText = (s) => (s.payment ? euros(s.payment) : '—');
 /** La part du capital remboursé, en jauge et en chiffres. */
 const progress = (s) => {
@@ -86,7 +86,7 @@ export function bankPage(state, bank) {
 
 const filters = { text: '', loan: '' };
 const matching = (list) => list.filter((s) => (!filters.loan || s.loan.name === filters.loan)
-  && normalize(s.loan.name).includes(normalize(filters.text)));
+  && normalize(nameOf(s.loan)).includes(normalize(filters.text)));
 
 /** « Liste prêts » : mêmes filtres que « Liste placements ». */
 export function loanList({ state, readOnly }) {
@@ -95,13 +95,13 @@ export function loanList({ state, readOnly }) {
     return `<div class="card empty"><p>Aucun prêt pour le moment.</p>
       ${readOnly ? '' : '<p class="muted">Importez un tableau d’amortissement (Excel ou CSV) avec le bouton « + Importer » : colonnes date, capital, intérêts et capital restant dû.</p>'}</div>`;
   }
-  const loans = list.map((s) => s.loan).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const loans = list.map((s) => s.loan).sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'fr'));
   if (!loans.some((l) => l.name === filters.loan)) filters.loan = '';
   const table = () => (matching(list).length ? loanTable(matching(list), { grouped: true }) : '<p class="muted">Aucun prêt ne correspond.</p>');
   return block(`<section class="card">
     <div class="filters"><input type="text" id="p-text" aria-label="Filtrer par nom" placeholder="Filtrer par nom" value="${esc(filters.text)}">
       <select id="p-loan" aria-label="Tous les prêts"><option value="">Tous les prêts</option>
-        ${loans.map((l) => `<option value="${esc(l.name)}" ${l.name === filters.loan ? 'selected' : ''}>${esc(l.name)}${l.organisme ? ` (${esc(l.organisme)})` : ''}</option>`).join('')}</select></div>
+        ${loans.map((l) => `<option value="${esc(l.name)}" ${l.name === filters.loan ? 'selected' : ''}>${esc(nameOf(l))}${l.organisme ? ` (${esc(l.organisme)})` : ''}</option>`).join('')}</select></div>
     <div id="loan-rows">${table()}</div>
     <p class="muted">${bulb(false)} à jour : un prêt suit son échéancier, il n’a pas de données à renouveler.</p>
     <p class="muted">Cliquez sur une banque pour replier ses prêts. Ouvrez un prêt pour voir son détail, indiquer son organisme ou le supprimer.</p></section>`, (root) => bindFilters(root, 'p', filters, '#loan-rows', table));

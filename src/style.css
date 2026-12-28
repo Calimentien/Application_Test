@@ -162,3 +162,6 @@ svg.donut { width: 240px; max-width: 100%; flex: none; }
 .donut-body b { white-space: nowrap; }
 .donut-body .muted { margin: 0; min-width: 40px; text-align: right; }
 .swatch.dot { width: 12px; height: 12px; flex: none; }
+/* Petit menu du clic droit. */
+#context-menu { position: fixed; z-index: 20; background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+#context-menu button { display: block; min-width: 160px; min-height: 36px; border: 0; text-align: left; }

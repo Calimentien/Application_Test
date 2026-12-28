@@ -1,11 +1,11 @@
 // Page d'un prêt : où il en est, ce qu'il coûte et son échéancier.
-import { knownBanks } from './banks.js';
+import { knownBanks, nameOf } from './banks.js';
 import { isOpen } from './fold.js';
 import { day, esc, eur, euros, todayIso } from './format.js';
 import { lineChart } from './linechart.js';
 import { byYear, loanCurves, loanSummary } from './loans.js';
 import { NO_LOAN, percent } from './loantable.js';
-import { block, legend, tileRow } from './ui.js';
+import { block, legend, renameLine, tileRow } from './ui.js';
 
 const folded = (key, title, heads, rows) => `<details class="card fold" data-fold="${esc(key)}" ${isOpen(key, false) ? 'open' : ''}><summary><h2>${title}</h2></summary>
   <div class="table-wrap"><table><thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
@@ -32,7 +32,7 @@ function costSection(s) {
 
 function detail(loan, s, readOnly) {
   const progress = percent(s);
-  return `<h2 class="section">${esc(loan.name)}</h2>
+  return `<h2 class="section">${esc(nameOf(loan))}</h2>
     ${tileRow([
       ['Avancement du remboursement', `${progress} %`, '', `<progress class="loan-progress" max="100" value="${progress}" aria-label="Capital remboursé : ${progress} %"></progress>${euros(s.repaid)} remboursés<br>${s.paidCount} échéances sur ${s.count}`],
       ['Capital restant dû', euros(s.remaining), '', `sur ${euros(s.borrowed)} empruntés`],
@@ -68,7 +68,7 @@ export function loanPage({ state, route: { name }, actions, readOnly }) {
   const loan = state.loans[name];
   const today = todayIso();
   const s = loanSummary(loan, today);
-  return block(`<p class="muted">Vos crédits sont suivis à part : ils n’entrent ni dans la valeur ni dans le rendement de vos placements.</p>
+  return block(`${readOnly ? '' : renameLine('prets', loan.name, loan)}<p class="muted">Vos crédits sont suivis à part : ils n’entrent ni dans la valeur ni dans le rendement de vos placements.</p>
     ${detail(loan, s, readOnly)}
     <datalist id="banks">${knownBanks(state).map((b) => `<option value="${esc(b)}"></option>`).join('')}</datalist>`, (root) => {
     drawCurves(root, loan, s, today);

@@ -8,7 +8,7 @@ Les blocs, les flux d'informations et les règles qui gardent l'application rapi
 ```mermaid
 flowchart TB
   subgraph nav["Navigateur (src/)"]
-    main["<b>Chef d'orchestre</b><br/>main.js · router.js · place.js"]
+    main["<b>Chef d'orchestre</b><br/>main.js · router.js · place.js · rename.js"]
     ecrans["<b>Écrans</b><br/>views.js · home.js · comparison.js<br/>synthese.js · repartition.js · placementviews.js<br/>loantable.js · loanviews.js · loanoverview.js"]
     dessin["<b>Morceaux d'écran</b><br/>ui.js · charts.js · linechart.js · donut.js<br/>fold.js · menu.js · format.js"]
     calculs["<b>Calculs</b><br/>perf.js · months.js · loans.js<br/>alerts.js · taxes.js · banks.js"]

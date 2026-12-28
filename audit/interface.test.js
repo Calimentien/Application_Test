@@ -323,6 +323,47 @@ describe('usages', () => {
     expect(errors).toEqual([]);
   }, 60000);
 
+  it('un placement et un prêt se renomment, par le bouton ou le clic droit', async () => {
+    const { page, errors } = await open('light');
+    await signIn(page);
+    await show(page, '/#/placements');
+    const name = 'Livret A au nom assez long';
+    await page.locator('#view a', { hasText: name }).click({ button: 'right' });
+    expect(await page.evaluate(inspect)).toEqual([]);
+    await page.getByRole('menuitem', { name: 'Renommer' }).click();
+    await page.fill('#libelle', 'Épargne de précaution');
+    expect(await page.evaluate(inspect)).toEqual([]);
+    await page.press('#libelle', 'Enter');
+    const link = page.locator('#view a', { hasText: 'Épargne de précaution' });
+    await expect.poll(() => link.count()).toBe(1);
+    await link.click();
+    await expect.poll(() => page.locator('h1').innerText()).toBe('Épargne de précaution');
+    expect(await page.locator('#view').innerText()).toContain(`Nom dans les fichiers : ${name}`);
+    await page.locator('#title').click({ button: 'right' });
+    await page.keyboard.press('Escape');
+    expect(await page.getByRole('menuitem').count()).toBe(0);
+    await page.getByRole('button', { name: 'Renommer' }).click();
+    await page.fill('#libelle', '');
+    await page.press('#libelle', 'Enter');
+    await expect.poll(() => page.locator('h1').innerText()).toBe(name);
+
+    await show(page, '/#/prets');
+    await page.locator('#view a', { hasText: 'Second prêt' }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Renommer' }).click();
+    await page.fill('#libelle', 'Prêt d’exemple');
+    await page.press('#libelle', 'Enter');
+    await expect.poll(() => page.locator('#error').innerText()).toBe('Ce nom est déjà utilisé.');
+    await page.fill('#libelle', 'Maison');
+    await page.press('#libelle', 'Enter');
+    await page.locator('#view a', { hasText: 'Maison' }).click();
+    await expect.poll(() => page.locator('h1').innerText()).toBe('Maison');
+    await page.getByRole('button', { name: 'Renommer' }).click();
+    await page.fill('#libelle', '');
+    await page.press('#libelle', 'Enter');
+    await expect.poll(() => page.locator('h1').innerText()).toBe('Second prêt au nom assez long');
+    expect(errors).toEqual([]);
+  }, 60000);
+
   it('l’accueil présente les placements puis les prêts', async () => {
     const { page, errors } = await open('light');
     await signIn(page);

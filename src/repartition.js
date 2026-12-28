@@ -1,5 +1,5 @@
 // Synthèse : répartition des placements et des prêts en anneaux.
-import { byBank, holderOf } from './banks.js';
+import { byBank, holderOf, nameOf } from './banks.js';
 import { donutCard } from './donut.js';
 import { monthly, summaries } from './loantable.js';
 import { block } from './ui.js';
@@ -17,7 +17,7 @@ function placementViews(results) {
 /** Un prêt remboursé n'a plus de part. */
 function loanViews(state) {
   const rows = byBank(monthly(summaries(state)), (s) => s.loan).flatMap(([bank, own]) => own
-    .map((s) => ({ bank, loan: s.loan.name, remaining: s.remaining, payment: s.payment })));
+    .map((s) => ({ bank, loan: nameOf(s.loan), remaining: s.remaining, payment: s.payment })));
   const view = (label, unit, value) => ({ label, unit, rows, key: 'bank', then: 'loan', value });
   return rows.some((r) => r.remaining > 0) ? [view('Capital restant dû', 'restant dû', 'remaining'), view('Mensualités', 'par mois', 'payment')] : null;
 }

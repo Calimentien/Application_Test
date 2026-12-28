@@ -15,6 +15,13 @@ export const byBank = (items, loan = (item) => item) => [...groupBy(items, (item
  */
 export const holderOf = (placement) => placement?.banque || placement?.organisme;
 
+/** Le nom affiché d'un placement ou d'un prêt : celui qu'on lui a donné, sinon celui de ses fichiers (« name »). */
+export const nameOf = (item) => item.libelle || item.name;
+
+/** La clé d'un prêt désigné par le nom de ses fichiers ou par son nom affiché ; sinon ce nom, pour un nouveau prêt. */
+export const loanKey = (loans = {}, name) => (Object.hasOwn(loans, name) ? name
+  : Object.keys(loans).find((key) => nameOf(loans[key]) === name) ?? name);
+
 /** Les placements qu'une banque peut détenir : on peut en choisir la banque. */
 const BANKABLE = ['Livrets', 'Assurance-vie / PER', 'PEA / compte-titres'];
 export const bankable = (placement) => BANKABLE.includes(placement.category) || Boolean(placement.banque);

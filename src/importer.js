@@ -1,4 +1,5 @@
 // Lecture d'un fichier déposé : quel format, et quelles questions poser.
+import { nameOf } from './banks.js';
 import readExcelFile from 'read-excel-file/browser';
 import { FORMATS, refusal } from './formats/index.js';
 import { askDate, askFile, askKnown, askLoan, askProfile, askSheet } from './dialogs.js';
@@ -87,7 +88,8 @@ async function loanImport(rows, file, loans = {}) {
   const schedule = readSchedule(rows);
   const names = Object.keys(loans);
   const suggestion = names.length === 1 ? names[0] : 'Prêt immobilier';
-  const answer = await askLoan(file.name, suggestion, loans[suggestion]?.organisme);
+  const known = loans[suggestion]; // un prêt renommé est proposé sous son nom affiché
+  const answer = await askLoan(file.name, known ? nameOf(known) : suggestion, known?.organisme);
   return answer && { loan: { ...answer, schedule } };
 }
 

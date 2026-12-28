@@ -10,6 +10,7 @@ import { menu } from './menu.js';
 import { bindBackup, partChoices } from './backup.js';
 import { holderOf, organismeCounts, organismesOf } from './banks.js';
 import { placeOf } from './place.js';
+import { bindRename } from './rename.js';
 import { placementPath, routeOf } from './router.js';
 import { setSearch } from './placementviews.js';
 import { emptyState, merge, recordImport, removeLoan, removePlacement, setLoan, updatePlacement } from './store.js';
@@ -80,7 +81,7 @@ const FIXED = {
   },
   donnees() {
     $('part').hidden = !hasData();
-    $('part-choice').innerHTML = partChoices(organismesOf(state), Object.keys(state.loans ?? {}));
+    $('part-choice').innerHTML = partChoices(organismesOf(state), state.loans ?? {});
   },
 };
 
@@ -165,6 +166,7 @@ window.addEventListener('drop', (e) => { e.preventDefault(); over(false); import
 /* ---------- Page « Exporter / Restaurer » ---------- */
 
 bindBackup({ state: () => state, save, saveWithUndo, notify, hasData });
+bindRename({ state: () => state, canRename: () => !readOnly, save: saveWithUndo });
 
 $('demo').onclick = () => {
   if (hasData()) { notify('Les données d’exemple ne s’ajoutent qu’à une application vide.'); return; }

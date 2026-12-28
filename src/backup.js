@@ -1,7 +1,7 @@
 // Page « Exporter / Restaurer » : sauvegardes complètes ou d'un seul placement ou prêt.
 import { toCsv } from './export.js';
 import { esc, todayIso } from './format.js';
-import { organismesOf } from './banks.js';
+import { nameOf, organismesOf } from './banks.js';
 import { extract, restorePart } from './store.js';
 import { isValidState } from './validate.js';
 
@@ -16,10 +16,11 @@ function download(data, name, format = 'json') {
   URL.revokeObjectURL(link.href);
 }
 
-/** La liste déroulante « un seul placement ou prêt ». */
+/** La liste déroulante « un seul placement ou prêt ». loans : les prêts de l'état, par clé. */
 export function partChoices(organismes, loans) {
-  const group = (title, kind, names) => (names.length ? `<optgroup label="${title}">${names.map((n) => `<option value="${esc(`${kind}:${n}`)}">${esc(n)}</option>`).join('')}</optgroup>` : '');
-  return group('Placements', 'organisme', organismes) + group('Prêts', 'loan', loans);
+  const group = (title, kind, entries) => (entries.length ? `<optgroup label="${title}">${entries.map(([key, name]) => `<option value="${esc(`${kind}:${key}`)}">${esc(name)}</option>`).join('')}</optgroup>` : '');
+  return group('Placements', 'organisme', organismes.map((o) => [o, o]))
+    + group('Prêts', 'loan', Object.entries(loans).map(([key, loan]) => [key, nameOf(loan)]));
 }
 
 async function readBackup(file) {
@@ -32,8 +33,9 @@ async function readBackup(file) {
 /** Sauvegarde d'un seul placement ou prêt : le reste n'est pas touché. */
 function restoreOne(app, data) {
   const state = app.state();
-  const names = [...organismesOf(data), ...Object.keys(data.loans ?? {})];
-  const existing = names.filter((n) => organismesOf(state).includes(n) || Object.hasOwn(state.loans ?? {}, n));
+  const names = [...organismesOf(data), ...Object.values(data.loans ?? {}).map(nameOf)];
+  const existing = [...organismesOf(data).filter((n) => organismesOf(state).includes(n)),
+    ...Object.entries(data.loans ?? {}).filter(([key]) => Object.hasOwn(state.loans ?? {}, key)).map(([, loan]) => nameOf(loan))];
   if (existing.length && !confirm(`Remplacer les données de ${existing.join(', ')} par cette sauvegarde ?`)) return;
   app.saveWithUndo(restorePart(state, data), `Restauré : ${names.join(', ')}.`);
 }
@@ -44,7 +46,8 @@ export function bindBackup(app) {
   $('backup-part').onclick = () => {
     const [kind, ...rest] = $('part-choice').value.split(':');
     const name = rest.join(':');
-    const fileName = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_');
+    const shown = kind === 'loan' ? nameOf(app.state().loans[name]) : name;
+    const fileName = shown.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_');
     download(extract(app.state(), { [kind]: name }), `${kind === 'loan' ? 'pret' : 'placement'}-${fileName}`, $('part-format').value);
   };
   $('restore').onchange = async (e) => {

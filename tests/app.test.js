@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeText, parseCsv, parseDate, parseNumber } from '../src/parse.js';
 import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/import.js';
 import { isValidState } from '../src/validate.js';
-import { emptyState, extract, merge, recordImport, removeLoan, restorePart, setLoan, updatePlacement } from '../src/store.js';
+import { emptyState, extract, merge, recordImport, removeLoan, renameItem, restorePart, setLoan, updatePlacement } from '../src/store.js';
 import { byYear, insuranceIncluded, isSchedule, loanCurves, loanRate, loanSummary, readSchedule } from '../src/loans.js';
 import { isBienPreter, readBienPreter } from '../src/formats/bienpreter.js';
 import { isPremiereBrique, readPremiereBrique } from '../src/formats/premierebrique.js';
@@ -11,7 +11,8 @@ import { analyseAll } from '../src/perf.js';
 import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/formats/releve.js';
 import { isLivret, readLivret } from '../src/formats/livret.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
-import { byBank, holderOf, knownBanks, organismeCounts } from '../src/banks.js';
+import { byBank, holderOf, knownBanks, nameOf, organismeCounts } from '../src/banks.js';
+import { nameTaken } from '../src/rename.js';
 import { OTHERS, slices } from '../src/donut.js';
 import { bell, bulb, isStale, lastDataOf, staleData } from '../src/alerts.js';
 import { formatVersion } from '../version.js';
@@ -574,5 +575,39 @@ describe('banque d’un placement', () => {
       expect(back.values.map((v) => v.id).sort()).toEqual(['BoursoBank|Livret A', 'BoursoBank|PER']);
       expect(back.placements['BoursoBank|PER'].banque).toBe('BNP Paribas');
     }
+  });
+});
+
+describe('renommage', () => {
+  const data = { values: [{ id: 'B|Livret A', organisme: 'B', name: 'Livret A', date: '2026-01-01', value: 100 }, { id: 'B|PER', organisme: 'B', name: 'PER', date: '2026-01-01', value: 200 }], flows: [] };
+  const schedule = [['2026-01-05', 1, 1, 0, 0, 0]];
+  const state = setLoan(setLoan(merge(emptyState(), data, 'Livrets').state, 'credit', schedule, 'Banque'), 'auto', schedule);
+  const renamed = renameItem(renameItem(state, 'placement', 'B|Livret A', 'Précaution'), 'prets', 'credit', 'Maison');
+
+  it('change le nom affiché, pas l’identité ni la règle brut ou net', () => {
+    const placement = renamed.placements['B|Livret A'];
+    expect([nameOf(placement), placement.name]).toEqual(['Précaution', 'Livret A']);
+    expect(isValidState(renamed)).toBe(true);
+    expect(isValidState(renameItem(state, 'prets', 'auto', 5))).toBe(false);
+    expect(renameItem(renamed, 'placement', 'B|Livret A', '').placements['B|Livret A']).not.toHaveProperty('libelle');
+  });
+
+  it('un nouvel import garde le nom choisi, sans doublon', () => {
+    const next = merge(renamed, data, 'Livrets').state;
+    expect(Object.keys(next.placements)).toHaveLength(2);
+    expect(nameOf(next.placements['B|Livret A'])).toBe('Précaution');
+    for (const typed of ['credit', 'Maison']) {
+      const loans = setLoan(renamed, typed, schedule).loans;
+      expect(Object.keys(loans)).toEqual(['credit', 'auto']);
+      expect(loans.credit).toMatchObject({ libelle: 'Maison', organisme: 'Banque' });
+    }
+  });
+
+  it('refuse un nom déjà utilisé', () => {
+    expect(nameTaken(renamed, 'placement', 'B|PER', 'precaution')).toBe(true);
+    expect(nameTaken(renamed, 'placement', 'B|PER', 'Livret A')).toBe(true);
+    expect(nameTaken(renamed, 'placement', 'B|Livret A', 'Précaution')).toBe(false);
+    expect(nameTaken(renamed, 'prets', 'auto', 'Maison')).toBe(true);
+    expect(nameTaken(renamed, 'prets', 'auto', 'Voiture')).toBe(false);
   });
 });

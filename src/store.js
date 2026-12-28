@@ -1,7 +1,7 @@
 // État de l'application et fusion des imports (sans doublons).
 // Un état n'est jamais modifié : chaque fonction en renvoie un nouveau, qui partage avec l'ancien tout ce qui n'a pas
 // changé. « Annuler » ne coûte donc presque pas de mémoire, et les calculs déjà faits restent valables (memo).
-import { holderOf } from './banks.js';
+import { holderOf, loanKey } from './banks.js';
 import { byDate, byMoment } from './dates.js';
 
 export const emptyState = () => ({ version: 1, placements: {}, values: [], flows: [], profiles: {}, imports: [] });
@@ -90,8 +90,18 @@ export const removePlacement = (state, id) => removePlacements(state, (p) => p =
 
 /** Un nouvel échéancier du même nom remplace l'ancien ; sans organisme indiqué, on garde le précédent. */
 export function setLoan(state, name, schedule, organisme) {
-  const bank = organisme ?? state.loans?.[name]?.organisme;
-  return { ...state, loans: { ...state.loans, [name]: { name, ...(bank && { organisme: bank }), schedule } } };
+  const key = loanKey(state.loans, name);
+  const { libelle, organisme: previous } = state.loans?.[key] ?? {};
+  const bank = organisme ?? previous;
+  const loan = { name: key, ...(libelle && { libelle }), ...(bank && { organisme: bank }), schedule };
+  return { ...state, loans: { ...state.loans, [key]: loan } };
+}
+
+/** Change le nom affiché d'un placement (kind : « placement ») ou d'un prêt ; vide, on revient à celui des fichiers. */
+export function renameItem(state, kind, key, libelle) {
+  const list = kind === 'placement' ? 'placements' : 'loans';
+  const item = { ...without(state[list][key], 'libelle'), ...(libelle && { libelle }) };
+  return { ...state, [list]: { ...state[list], [key]: item } };
 }
 
 export const removeLoan = (state, name) => ({ ...state, loans: without(state.loans, name) });

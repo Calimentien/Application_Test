@@ -23,12 +23,12 @@ const isDetails = numbersExcept({
   date: (v) => v === '' || isDate(v), months: listOf(numbersExcept({ month: isMonth })), operations: listOf(isOperation),
 });
 const isPlacement = shape({
-  organisme: isText, banque: optional(isText), name: isText, category: optional(isText), taxes: optional(oneOf('', 'brut', 'net')), details: optional(isDetails),
+  organisme: isText, banque: optional(isText), name: isText, libelle: optional(isText), category: optional(isText), taxes: optional(oneOf('', 'brut', 'net')), details: optional(isDetails),
 });
 
 // Prêt : des échéances [date, mensualité, capital, intérêts, assurance, restant dû].
 const isDueDate = (r) => Array.isArray(r) && r.length === 6 && isDate(r[0]) && r.slice(1).every((x) => isNumber(x));
-const isLoan = shape({ name: isText, organisme: optional(isText), schedule: (v) => listOf(isDueDate)(v) && v.length > 0 });
+const isLoan = shape({ name: isText, libelle: optional(isText), organisme: optional(isText), schedule: (v) => listOf(isDueDate)(v) && v.length > 0 });
 
 // Description d'un format de fichier donnée par l'utilisateur. Seul l'organisme est exigé, pour accepter les plus anciennes.
 const isProfile = shape({

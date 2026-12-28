@@ -1,6 +1,6 @@
 // Placements : la liste (« Liste placements » et page d'un organisme) et leurs réglages.
 import { bulb, isStale } from './alerts.js';
-import { bankable, byOrganisme, holderOf } from './banks.js';
+import { bankable, byOrganisme, holderOf, nameOf } from './banks.js';
 import { bindFilters, isOpen } from './fold.js';
 import { day, esc, eur, pct, sign } from './format.js';
 import { CATEGORIES, normalize } from './import.js';
@@ -11,7 +11,7 @@ import { block, cardTable, tileRow } from './ui.js';
 
 const filters = { text: '', category: '', organisme: '' };
 export const setSearch = (text) => { Object.assign(filters, { text, category: '', organisme: '' }); };
-export const label = (p) => (p.name === holderOf(p) ? p.name : `${holderOf(p)} · ${p.name}`);
+export const label = (p) => (nameOf(p) === holderOf(p) ? nameOf(p) : `${holderOf(p)} · ${nameOf(p)}`);
 export const latestOf = (results) => results.reduce((m, r) => (r.date > m ? r.date : m), '');
 
 const RATE_NOTE = {
@@ -52,7 +52,7 @@ export function placementTable(results, alerts, { grouped = false, short = false
   };
   const one = (r, extra = {}) => ({
     ...(alerts && { lead: bulb(isStale(alerts, r.placement)) }),
-    ...row(`<a href="${placementPath(r.placement.id)}">${esc(grouped || short ? r.placement.name : label(r.placement))}</a>${
+    ...row(`<a href="${placementPath(r.placement.id)}">${esc(grouped || short ? nameOf(r.placement) : label(r.placement))}</a>${
       r.pending ? ' <span class="badge" title="Opérations postérieures à la dernière valeur">à actualiser</span>' : ''}`, r, r.placement.category, basisOf([r])),
     ...extra,
   });

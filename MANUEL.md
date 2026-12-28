@@ -131,6 +131,17 @@ placement sous cette banque. Son historique ne change pas. Videz le champ pour r
 Les fichiers continuent de se rattacher à l'organisme qui les a fournis : un nouveau fichier du même organisme met à
 jour le même placement. Un fichier exporté depuis une autre banque crée un placement distinct.
 
+### Renommer un placement ou un prêt
+
+Faites un **clic droit** sur son nom (dans une liste, ou sur le titre de sa page), puis choisissez **Renommer**. Le bouton
+**Renommer**, en haut de la page du placement ou du prêt, fait la même chose : utilisez-le sur téléphone ou au clavier.
+
+![Renommer par clic droit](manuel/renommer.png)
+
+Le nouveau nom apparaît partout. L'historique ne change pas, un nouvel import met toujours à jour le même placement ou
+prêt, et la règle brut ou net d'impôts suit le nom d'origine, qui reste indiqué sur la page. Laissez le champ vide pour
+reprendre ce nom d'origine. Un nom déjà utilisé est refusé.
+
 ### Synthèse
 
 En haut de la page, deux anneaux montrent la **répartition** :
