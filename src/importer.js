@@ -5,7 +5,7 @@ import { askKnown, askLoanName, askProfile, askSheet } from './dialogs.js';
 import { extractRecords, headersOf, signatureOf } from './import.js';
 import { decodeText, parseCsv } from './parse.js';
 import { isSchedule, readSchedule } from './loans.js';
-import { isSwaper, isSwaperLoanList, readSwaper, ORGANISME as SWAPER } from './swaper.js';
+import { isPeerBerry, isSwaper, isSwaperLoanList, readPeerBerry, readSwaper } from './releve.js';
 
 async function readRows(file) {
   const buffer = await file.arrayBuffer();
@@ -33,9 +33,12 @@ export async function readImport(file, state) {
   }
   // Format reconnu d'office : aucune question à poser.
   if (isBienPreter(rows)) return { result: readBienPreter(rows), organisme: BIENPRETER, category: 'Crowdlending' };
-  if (isSwaper(rows)) {
-    const known = state.placements[`${SWAPER}|${SWAPER}`]?.details?.operations;
-    return { result: readSwaper(rows, known), organisme: SWAPER, category: 'Crowdlending' };
+  // Relevés d'opérations : on complète ce qui a déjà été importé.
+  const statement = [[isSwaper, readSwaper, 'Swaper'], [isPeerBerry, readPeerBerry, 'PeerBerry']].find(([is]) => is(rows));
+  if (statement) {
+    const [, read, organisme] = statement;
+    const known = state.placements[`${organisme}|${organisme}`]?.details?.operations;
+    return { result: read(rows, known), organisme, category: 'Crowdlending' };
   }
   if (isSwaperLoanList(rows)) throw new Error('liste des prêts en cours Swaper : importez plutôt le relevé de compte (« Account statement »).');
 

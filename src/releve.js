@@ -1,25 +1,34 @@
-// Relevé de compte Swaper (« Booking date, Transaction type, Amount… ») : la valeur du compte est reconstituée.
+// Relevés de compte Swaper et PeerBerry (une ligne par opération) : la valeur du compte est reconstituée.
 import { normalize } from './import.js';
 import { parseDate, parseNumber } from './parse.js';
 
-export const ORGANISME = 'Swaper';
-const ID = `${ORGANISME}|${ORGANISME}`;
-
-const COLUMNS = ['booking date', 'transaction type', 'amount', 'loan number', 'loan originator'];
 // V : dépôt, R : retrait, I : investissement, C : capital récupéré, T : intérêts.
-const CODES = {
-  funding: 'V', withdrawal: 'R', investment: 'I',
-  repayment_principal: 'C', buyback_principal: 'C', investment_sell: 'C',
-  repayment_interest: 'T', extension_interest: 'T', buyback_interest: 'T',
+// Les deux plateformes nomment leurs opérations de la même façon, à quelques exceptions près.
+const COMMON = {
+  withdrawal: 'R', investment: 'I',
+  repayment_principal: 'C', buyback_principal: 'C', repayment_interest: 'T', buyback_interest: 'T',
 };
-// Les montants Swaper ont jusqu'à huit décimales : on les additionne en entiers.
+const SWAPER = {
+  organisme: 'Swaper',
+  columns: ['booking date', 'transaction type', 'amount', 'loan number'],
+  codes: { ...COMMON, funding: 'V', investment_sell: 'C', extension_interest: 'T' },
+};
+const PEERBERRY = {
+  organisme: 'PeerBerry',
+  columns: ['date', 'type', 'amount', 'loan id'],
+  codes: { ...COMMON, deposit: 'V' },
+};
+
+// Les montants ont jusqu'à huit décimales : on les additionne en entiers.
 const UNIT = 1e8;
 const euros = (units) => Math.round(units / (UNIT / 100)) / 100 || 0; // jamais « -0 »
 
 const headersOf = (rows) => (rows[0] ?? []).map(normalize);
-export const isSwaper = (rows) => COLUMNS.every((c) => headersOf(rows).includes(c));
+const has = (rows, columns) => columns.every((c) => headersOf(rows).includes(c));
+export const isSwaper = (rows) => has(rows, [...SWAPER.columns, 'loan originator']);
+export const isPeerBerry = (rows) => has(rows, [...PEERBERRY.columns, 'currency', 'loan status']);
 /** L'autre export Swaper, la liste des prêts en cours : sans dépôts ni prêts remboursés. */
-export const isSwaperLoanList = (rows) => ['loan number', 'loan progress status', 'own amount'].every((c) => headersOf(rows).includes(c));
+export const isSwaperLoanList = (rows) => has(rows, ['loan number', 'loan progress status', 'own amount']);
 
 /** Certains exports Swaper répètent toutes leurs lignes une seconde fois. */
 function withoutRepeat(lines) {
@@ -28,12 +37,14 @@ function withoutRepeat(lines) {
   return same ? lines.slice(0, half) : lines;
 }
 
-function operationsOf(rows) {
-  const col = COLUMNS.map((c) => headersOf(rows).indexOf(c));
+function operationsOf({ organisme, columns, codes }, rows) {
+  const col = columns.map((c) => headersOf(rows).indexOf(c));
+  const currency = headersOf(rows).indexOf('currency');
   const lines = withoutRepeat(rows.slice(1).filter((r) => normalize(r[col[1]])));
   return lines.map((r) => {
-    const code = CODES[normalize(r[col[1]])];
-    if (!code) throw new Error(`type d’opération Swaper inconnu : « ${r[col[1]]} ».`);
+    const code = codes[normalize(r[col[1]])];
+    if (!code) throw new Error(`type d’opération ${organisme} inconnu : « ${r[col[1]]} ».`);
+    if (currency >= 0 && normalize(r[currency]) !== 'eur') throw new Error(`devise non prise en charge : « ${r[currency]} » (euros seulement).`);
     const date = parseDate(r[col[0]]);
     const amount = parseNumber(r[col[2]]);
     if (!date || amount === null) throw new Error('une ligne n’a pas de date ou de montant lisible.');
@@ -62,13 +73,15 @@ function combine(known, added) {
 const incomplete = () => new Error('export incomplet : commencez par les opérations depuis l’ouverture du compte.');
 
 /** `known` : les opérations des imports précédents (details.operations). */
-export function readSwaper(rows, known = []) {
-  const added = operationsOf(rows);
+function read(format, rows, known = []) {
+  const { organisme } = format;
+  const id = `${organisme}|${organisme}`;
+  const added = operationsOf(format, rows);
   if (!added.length) return { values: [], flows: [], skipped: 0 };
   const days = combine(known, added);
   if (!days[0][1].some(([, code]) => code === 'V')) throw incomplete();
 
-  const base = { id: ID, organisme: ORGANISME, name: ORGANISME };
+  const base = { id, organisme, name: organisme };
   const open = new Map(); // capital restant par prêt
   const months = new Map();
   const values = [];
@@ -109,5 +122,8 @@ export function readSwaper(rows, known = []) {
     months: list.map((m) => ({ month: m.month, capital: euros(m.capital), interest: euros(m.interest) })),
     operations: days.flatMap(([, operations]) => operations),
   };
-  return { values, flows, skipped: 0, details: { [ID]: details } };
+  return { values, flows, skipped: 0, details: { [id]: details } };
 }
+
+export const readSwaper = (rows, known) => read(SWAPER, rows, known);
+export const readPeerBerry = (rows, known) => read(PEERBERRY, rows, known);

@@ -4,7 +4,7 @@ import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/i
 import { emptyState, merge, removeLoan, setLoan } from '../src/store.js';
 import { byYear, isSchedule, loanSummary, readSchedule } from '../src/loans.js';
 import { isBienPreter, readBienPreter } from '../src/bienpreter.js';
-import { isSwaper, readSwaper } from '../src/swaper.js';
+import { isPeerBerry, isSwaper, readPeerBerry, readSwaper } from '../src/releve.js';
 import { lastDataOf } from '../src/views.js';
 import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
@@ -271,5 +271,27 @@ describe('prêt', () => {
     expect(twice.loans['Prêt'].schedule).toHaveLength(2);
     expect(twice.placements).toEqual({});
     expect(removeLoan(twice, 'Prêt').loans).toEqual({});
+  });
+});
+
+describe('PeerBerry', () => {
+  // Chiffres inventés, du plus récent au plus ancien comme dans l'export.
+  const file = [['ID', 'Date', 'Type', 'Amount', 'Currency', 'Loan ID', 'Country', 'Loan Status'],
+    [5, '2025-03-01', 'BUYBACK_INTEREST', '2.00', 'EUR', 11, 'X', 'FINISHED'],
+    [4, '2025-03-01', 'BUYBACK_PRINCIPAL', '300.00', 'EUR', 11, 'X', 'FINISHED'],
+    [3, '2025-02-01', 'INVESTMENT', '-300.00', 'EUR', 11, 'X', 'FINISHED'],
+    [2, '2025-01-02', 'WITHDRAWAL', '-100.00', 'EUR', 0, null, null],
+    [1, '2025-01-01', 'DEPOSIT', '1000.00', 'EUR', 0, null, null]];
+  it('reconstitue la valeur du compte', () => {
+    expect([isPeerBerry(file), isSwaper(file)]).toEqual([true, false]);
+    const r = readPeerBerry(file);
+    expect(r.values.map((v) => [v.organisme, v.value])).toEqual([['PeerBerry', 1000], ['PeerBerry', 900], ['PeerBerry', 900], ['PeerBerry', 902]]);
+    expect(r.flows.map((f) => [f.kind, f.amount])).toEqual([['versement', 1000], ['retrait', 100]]);
+    expect(r.details['PeerBerry|PeerBerry']).toMatchObject({ lent: 0, cash: 902, interest: 2, capital: 300, closedLoans: 1 });
+  });
+  it('refuse une autre devise ou une opération inconnue', () => {
+    const bad = (i, value) => [file[0], file[5].map((c, j) => (j === i ? value : c))];
+    expect(() => readPeerBerry(bad(4, 'PLN'))).toThrow('devise');
+    expect(() => readPeerBerry(bad(2, 'AUTRE'))).toThrow('PeerBerry inconnu');
   });
 });

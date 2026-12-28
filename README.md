@@ -14,7 +14,7 @@ tout envoi réseau. Conséquence : un autre appareil ou navigateur ne voit pas v
 3. Si un export ne contient pas la valeur du placement, ajoutez-la avec « Saisir une valeur ».
 
 Deux formats sont reconnus sans aucune question : l'export des opérations de **Bienprêter**
-(complet, depuis l'ouverture) et le relevé de compte de **Swaper** (le premier import part de
+(complet, depuis l'ouverture) et le relevé de compte de **Swaper** ou de **PeerBerry** (le premier import part de
 l'ouverture ; les suivants peuvent ne couvrir qu'une période, à condition de reprendre une date
 déjà importée).
 
