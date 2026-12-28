@@ -23,16 +23,16 @@ async function readRows(file) {
 }
 
 /** Les relevés d'opérations complètent ce qui a déjà été importé ; les autres moteurs l'ignorent. */
-function recognised({ organisme, category, read, name }, rows, state) {
+function recognised({ organisme, category, read, name }, rows, state, file) {
   const known = state.placements[`${organisme}|${name?.(rows) ?? organisme}`]?.details?.operations;
-  return { result: read(rows, known), organisme, category };
+  return { result: read(rows, known, file), organisme, category };
 }
 
 /** Renvoie { loan }, ou { result, organisme, category, profile?, key? }, ou undefined si l'utilisateur annule. */
 export async function readImport(file, state) {
   const rows = await readRows(file);
   if (!rows) return;
-  if (rows.format) return recognised(rows.format, rows.sheets, state);
+  if (rows.format) return recognised(rows.format, rows.sheets, state, file.name);
   if (isSchedule(rows)) {
     const schedule = readSchedule(rows);
     const known = Object.keys(state.loans ?? {});
@@ -42,7 +42,7 @@ export async function readImport(file, state) {
   }
   // Format reconnu d'office : aucune question à poser.
   const format = FORMATS.find((f) => !f.workbook && f.matches(rows));
-  if (format) return recognised(format, rows, state);
+  if (format) return recognised(format, rows, state, file.name);
   const refused = refusal(rows);
   if (refused) throw new Error(refused);
 

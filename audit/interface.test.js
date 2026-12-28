@@ -9,6 +9,7 @@ import { createApp } from '../server/app.js';
 import { setPassword } from '../server/auth.js';
 import { createStorage } from '../server/storage.js';
 import { readBienPreter } from '../src/formats/bienpreter.js';
+import { readPerOperations, readPerPositions } from '../src/formats/per.js';
 import { readLivret } from '../src/formats/livret.js';
 import { demoData } from '../src/demo.js';
 import { emptyState, merge, setLoan } from '../src/store.js';
@@ -42,10 +43,13 @@ function fakeState() {
     ['2024-01-02', '2024-01-02', 'VIR Virement interne', 1000, '000', 'Livret A au nom assez long', 1000],
     ['2025-01-02', '2024-12-31', '*INTER.BRUTS 31/12/24', 30, '000', 'Livret A au nom assez long', 1000],
   ]);
+  const perFlows = readPerOperations([['Date', 'Nature', 'Compartiment', 'Statut', 'Montant'], ['2024-02-01', 'Versement', 'C1', 'Validé', '2000']]);
+  const perValue = readPerPositions([['valeur', 'quantité', 'Prix revient', 'Cours', '+/- latentes', 'Montant'], ['Fonds', 1, 1, 1, 0, 2100]], undefined, 'per-01-02-2025.csv');
   const demo = demoData();
   let state = merge(merge(emptyState(), demo, 'Autre').state, loans, 'Crowdlending').state;
   state = merge(merge(state, swaper, 'Crowdlending').state, peerberry, 'Crowdlending').state;
   state = merge(state, livret, 'Livrets').state;
+  state = merge(merge(state, perFlows, 'Assurance-vie / PER').state, perValue, 'Assurance-vie / PER').state;
   for (const [id, category] of Object.entries(demo.categories)) state.placements[id].category = category;
   // Prêt inventé, assez long pour remplir la page.
   const schedule = Array.from({ length: 240 }, (_, i) => [new Date(Date.UTC(2020, i, 5)).toISOString().slice(0, 10), 1070, 1000, 50, 20, 240000 - 1000 * (i + 1)]);

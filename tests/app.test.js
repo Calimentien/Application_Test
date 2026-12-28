@@ -9,6 +9,7 @@ import { basisOf } from '../src/taxes.js';
 import { analyseAll } from '../src/perf.js';
 import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/formats/releve.js';
 import { isLivret, readLivret } from '../src/formats/livret.js';
+import { readPerOperations, readPerPositions } from '../src/formats/per.js';
 import { lastDataOf } from '../src/views.js';
 import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
@@ -433,5 +434,25 @@ describe('Livret BoursoBank', () => {
     const known = readLivret([header, interest, opened]).details['BoursoBank|Livret A (test)'].operations;
     expect(() => readLivret([header, out, interest])).toThrow('incomplet');
     expect(readLivret([header, out, interest], known).values.at(-1).value).toBe(1000);
+  });
+});
+
+describe('PER BoursoBank', () => {
+  const op = (date, nature, amount, status = 'Validé') => [date, nature, 'C1', status, amount];
+  const operations = [['Date', 'Nature', 'Compartiment', 'Statut', 'Montant'],
+    op('2025-01-10', 'Versement initial', '1 000,00 €'), op('2025-02-01', 'Frais de gestion', '-2,00 €'),
+    op('2025-03-01', 'Arbitrage en sortie', '-50,00 €'), op('2025-04-01', 'Versement', '500,00 €', 'En cours'), op('2025-05-01', 'Frais de gestion', null)];
+  const positions = [['valeur', 'quantité', 'Prix revient', 'Cours', '+/- latentes', '+/- %', 'Montant'],
+    ['Fonds A', '1', '1', '1', '0', '0%', '600.10'], ['Fonds B', '1', '1', '1', '0', '0%', '450.20']];
+
+  it('ne compte que les versements validés, et prend la valeur à la date du nom de fichier', () => {
+    const flows = readPerOperations(operations);
+    expect(flows.flows.map((f) => [f.name, f.date, f.kind, f.amount])).toEqual([['PER', '2025-01-10', 'versement', 1000]]);
+    const value = readPerPositions(positions, undefined, 'export-positions-per-15-06-2025_10-00-00.csv');
+    expect(value.values.map((v) => [v.date, v.value])).toEqual([['2025-06-15', 1050.3]]);
+    const state = merge(merge(emptyState(), flows, 'Autre').state, value, 'Autre').state;
+    expect(analyseAll(state)[0]).toMatchObject({ invested: 1000, complete: true });
+    expect(() => readPerPositions(positions, undefined, 'positions.csv')).toThrow('nom');
+    expect(() => readPerOperations([operations[0], op('2025-01-01', 'Rachat', '-1 €')])).toThrow('inconnu');
   });
 });

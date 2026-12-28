@@ -10,6 +10,8 @@ export function account(organisme, unit = 100, name = organisme) {
   const months = new Map();
 
   return {
+    /** Pour un compte sans détail propre : la valeur et les versements seulement. */
+    plain: () => ({ values, flows, skipped: 0 }),
     value(date, amount) { values.push({ ...base, date, value: euros(amount) }); },
     flow(date, kind, amount) { flows.push({ ...base, date, kind, amount: euros(Math.abs(amount)) }); },
     /** Ajoute au mois de cette date : { capital, interest, tax }. */
