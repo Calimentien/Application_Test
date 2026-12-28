@@ -136,3 +136,6 @@ tr.in-bank td.lead + td, tr.in-group td.lead + td { padding-left: 24px; }
 .loan-progress.inline { display: inline-block; width: 90px; margin: 0 8px 0 0; vertical-align: middle; }
 .loans th, .loans td { padding-left: 5px; padding-right: 5px; } /* tableau large : resserré */
 .loans .loan-progress.inline { width: 50px; margin-right: 5px; }
+/* Accueil : le salut centré, et de l'air entre les vignettes et les cartes d'une catégorie. */
+.greeting { text-align: center; font-size: 1.5rem; font-weight: 600; margin: 0 0 8px; }
+.home .projects { margin-top: 14px; }

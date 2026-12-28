@@ -1,4 +1,5 @@
 import './style.css';
+import './horloge.js';
 import { bell, staleData } from './alerts.js';
 import { renderAlertSettings } from './alertview.js';
 import { hideTip } from './charts.js';
@@ -28,6 +29,7 @@ const store = (import.meta.env.MODE === 'server' ? serverStore : localStore)((me
 let { state } = store;
 let role = store.remote ? null : 'admin'; // inconnu tant que le serveur n'a pas répondu
 let readOnly = !role;
+let user = ''; // connu sur le serveur seulement
 
 function save(next) {
   state = next;
@@ -104,7 +106,7 @@ function render() {
   if (route.page === 'prets') renderLoans(view, state, route.name, actions, readOnly);
   else if (route.page === 'banque') renderBank(view, state, route.name);
   else if (route.page === 'notifications') renderAlertSettings(view, state, actions.delay);
-  else if (!view.hidden) renderView(view, state, route, actions, readOnly);
+  else if (!view.hidden) renderView(view, state, route, actions, readOnly, user);
   if (route.page === 'prets') bindFolds(view);
 }
 
@@ -213,7 +215,7 @@ if (store.remote) {
   $('sidebar').addEventListener('click', (e) => { if (e.target.matches('[data-logout]')) store.logout(); });
   // Les commandes de modification n'apparaissent que pour un administrateur (le serveur vérifie aussi).
   store.open().then(([me, loaded]) => {
-    ({ role } = me);
+    ({ role, user } = me);
     readOnly = role !== 'admin';
     $('who').textContent = readOnly ? `${me.user} (lecture seule)` : me.user;
     state = loaded;

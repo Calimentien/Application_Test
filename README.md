@@ -82,6 +82,12 @@ suivi séparément pour chacun. Les prêts, suivis par leur échéancier, ne son
 Dans « Liste placements », une ampoule précède chaque nom : verte si les données sont à jour, rouge
 avec un point d’exclamation si une notification demande de les mettre à jour.
 
+## Accueil et bandeau
+
+L’accueil salue l’utilisateur connecté, puis présente « Mes placements » et « Mes prêts » (totaux, puis une
+carte par établissement). La date et l’heure s’affichent au milieu du bandeau quand il y a la place ; sur un
+téléphone elle est masquée. Plus la fenêtre est étroite, plus la forme est courte : jusqu’à l’heure seule.
+
 ## Version
 
 Le bandeau indique la version « Année.Mois.Jour_Heure » (heure de Paris) du dernier changement du code.

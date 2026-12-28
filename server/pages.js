@@ -13,6 +13,7 @@ export const STATIC = {
   '/oeil.js': asset('./oeil.js', 'text/javascript; charset=utf-8'),
   '/plis.js': asset('./plis.js', 'text/javascript; charset=utf-8'),
   '/veille.js': asset('../src/veille.js', 'text/javascript; charset=utf-8'),
+  '/horloge.js': asset('../src/horloge.js', 'text/javascript; charset=utf-8'),
 };
 
 // Même barre et même menu que l'application.
@@ -31,12 +32,12 @@ const shell = (title, content, current, { isAdmin, organismes, prets, csrf, vers
 main{max-width:560px}main:has(.activite){max-width:900px}.activite td{white-space:normal;overflow-wrap:anywhere}h2{margin-top:20px}label{display:block;margin:8px 0}label>input:not([type=checkbox]),label>select{display:block;width:100%;margin-top:4px}fieldset{border:1px solid var(--border);border-radius:10px;margin:14px 0;padding:12px;background:var(--surface)}.ok{border-left:4px solid var(--good);padding-left:8px}.erreur{border-left:4px solid var(--bad);padding-left:8px}
 .sidebar form{margin:8px 10px}
 @media(max-width:800px){.layout{flex-direction:column;align-items:stretch}.sidebar{display:block;position:static;order:2;width:auto;height:auto;box-shadow:none;border-top:1px solid var(--border)}}`,
-  `<header class="topbar"><a class="brand" href="/">📈 Mes placements${version ? `<small class="version" title="Version de l’application">${esc(version)}</small>` : ''}</a><span class="spacer"></span>${bell(alerts, '/')}</header><div class="layout">
+  `<header class="topbar"><a class="brand" href="/">📈 Mes placements${version ? `<small class="version" title="Version de l’application">${esc(version)}</small>` : ''}</a><span class="spacer"></span>${bell(alerts, '/')}<time class="clock" id="clock"></time></header><div class="layout">
 <nav class="sidebar" aria-label="Menu principal">${menu({
     base: '/', current, organismes, prets, canWrite: isAdmin, remote: true, admin: isAdmin,
     logout: form('/deconnexion', csrf, {}, '<button>Se déconnecter</button>'),
   })}</nav>
-<main><h1>${title}</h1>${content}</main></div><script src="/plis.js" defer></script><script src="/veille.js" defer></script>`);
+<main><h1>${title}</h1>${content}</main></div><script src="/plis.js" defer></script><script src="/veille.js" defer></script><script src="/horloge.js" defer></script>`);
 };
 
 const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="barre" d="M4 3l16 18"/></svg>';

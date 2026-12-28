@@ -281,7 +281,8 @@ describe('usages', () => {
     const { page, errors } = await open('light');
     await signIn(page);
     await show(page, '/#/accueil');
-    expect(await page.locator('#view h2.section').allInnerTexts()).toEqual(['Placements', 'Prêts', 'Mes placements', 'Mes prêts']);
+    expect(await page.locator('#view .greeting').innerText()).toBe('Bonjour audit');
+    expect(await page.locator('#view h2.section').allInnerTexts()).toEqual(['Mes placements', 'Mes prêts']);
     await page.locator('#view a.project', { hasText: 'Banque non précisée' }).click();
     await expect.poll(() => page.locator('h1').innerText()).toBe('Banque non précisée');
     expect(errors).toEqual([]);
@@ -307,6 +308,40 @@ describe('usages', () => {
     await expect.poll(() => page.locator('#crumbs').innerText()).toContain('Placements / BoursoBank / Livret A');
     expect(await page.locator('#view .setting').count()).toBe(1);
     expect(await page.locator('#sidebar a[aria-current=page]').innerText()).toBe('BoursoBank (2)');
+    expect(errors).toEqual([]);
+  }, 60000);
+
+  it('la date et l’heure sont au milieu du bandeau, et avancent chaque minute', async () => {
+    const { page, errors } = await open('light');
+    await page.clock.install({ time: new Date('2026-05-04T10:15:30') });
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await signIn(page);
+    for (const path of ['/#/accueil', '/compte']) {
+      await show(page, path);
+      const clock = page.locator('#clock');
+      await expect.poll(() => clock.innerText()).toContain('10:1');
+      expect(await clock.innerText()).toContain('2026');
+      expect(await clock.evaluate((e) => getComputedStyle(e).fontStyle)).toBe('italic');
+      const [box, bar] = [await clock.boundingBox(), await page.locator('.topbar').boundingBox()];
+      expect(Math.abs(box.x + box.width / 2 - (bar.x + bar.width / 2))).toBeLessThan(2);
+      expect(Math.abs(box.y + box.height / 2 - (bar.y + bar.height / 2))).toBeLessThan(2);
+      const before = await clock.innerText();
+      await page.clock.fastForward(60000);
+      await expect.poll(() => clock.innerText()).not.toBe(before);
+    }
+    // Plus la fenêtre est étroite, plus la date se fait petite, sans jamais recouvrir une commande.
+    await show(page, '/#/accueil');
+    for (const width of [1280, 1100, 900, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(100);
+      await page.clock.runFor(100);
+      expect(await page.evaluate(() => {
+        const clock = document.getElementById('clock').getBoundingClientRect();
+        return [...document.querySelectorAll('.topbar button, .topbar input, .topbar label, .topbar a, .topbar summary')]
+          .filter((e) => { const r = e.getBoundingClientRect(); return e.checkVisibility() && r.width && clock.width && r.left < clock.right && r.right > clock.left; })
+          .map((e) => `${window.innerWidth} px : ${e.tagName} ${e.textContent.trim().slice(0, 20)} (date « ${document.getElementById('clock').textContent} » ${Math.round(clock.left)}-${Math.round(clock.right)})`);
+      })).toEqual([]);
+    }
     expect(errors).toEqual([]);
   }, 60000);
 

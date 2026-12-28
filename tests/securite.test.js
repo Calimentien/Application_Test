@@ -45,7 +45,7 @@ describe('A01 contrôle d’accès', () => {
 
 describe('A02 configuration', () => {
   it('en-têtes de protection sur toutes les réponses', async () => {
-    for (const path of ['/login', '/api/state', '/oeil.js']) {
+    for (const path of ['/login', '/api/state', '/oeil.js', '/horloge.js']) {
       const { headers } = await fetch(url + path);
       expect(headers.get('content-security-policy')).toContain("default-src 'self'");
       expect(headers.get('content-security-policy')).toContain("frame-ancestors 'none'");

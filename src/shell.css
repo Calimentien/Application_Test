@@ -4,6 +4,10 @@
 .topbar .brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; font-size: 1.05rem; text-decoration: none; white-space: nowrap; }
 .topbar .version { display: block; font-size: .68rem; font-weight: 400; line-height: 1.2; color: #cfdcef; }
 .topbar .spacer { flex: 1; }
+.topbar input[type=search] { width: clamp(130px, 18vw, 240px); }
+/* Date et heure, exactement au milieu du bandeau. */
+.topbar .clock { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-style: italic; font-size: .85rem; line-height: 1.25; text-align: center; white-space: pre; color: #cfdcef; pointer-events: none; }
+.topbar .clock[hidden] { display: none; }
 .topbar .muted { color: #cfdcef; }
 .topbar button, .topbar .button { white-space: nowrap; background: transparent; border-color: #6f8fbb; color: #fff; }
 .topbar .button.primary { background: #fff; border-color: #fff; color: #123a6b; font-weight: 600; }
