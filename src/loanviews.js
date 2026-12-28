@@ -13,6 +13,24 @@ const folded = (key, title, heads, rows) => `<details class="card fold" data-fol
 
 const MONEY = ['Mensualité', 'Capital', 'Intérêts', 'Assurance', 'Restant dû'];
 
+const insured = (s) => s.insurancePaid + s.insuranceDue > 0;
+
+/** Ce que coûte le crédit, en cumulé. Sans assurance, seuls les intérêts sont montrés. */
+function costSection(s, index) {
+  const amount = (title, paid, due) => [title, euros(paid), `sur ${euros(paid + due)} au total`];
+  const tiles = [amount('Intérêts payés à ce jour', s.interestPaid, s.interestDue)];
+  if (insured(s)) {
+    tiles.push(amount('Assurance payée à ce jour', s.insurancePaid, s.insuranceDue),
+      amount('Coût du crédit à ce jour', s.interestPaid + s.insurancePaid, s.interestDue + s.insuranceDue));
+  }
+  const legend = (insured(s) ? ['Intérêts + assurance', 'Intérêts', 'Assurance'] : ['Intérêts'])
+    .map((name, i) => `<label><span class="swatch" style="background:var(--s${i + 1})"></span>${name}</label>`).join('');
+  return `<div class="tiles">${tiles.map(tile).join('')}</div>
+    <section class="card"><h2>Coût du crédit cumulé</h2>
+      <div class="legend">${legend}<span class="muted">Trait plein : payé · pointillé : à venir</span></div>
+      <div data-cost-chart="${index}"></div></section>`;
+}
+
 function section(loan, index, today, readOnly) {
   const s = loanSummary(loan, today);
   const progress = Math.round((s.repaid / (s.borrowed || 1)) * 100);
@@ -26,12 +44,9 @@ function section(loan, index, today, readOnly) {
       ['Prochaine échéance', s.next ? euros(s.next[1]) : '—', s.next ? `le ${day(s.next[0])}` : 'prêt soldé'],
       ['Capital remboursé', euros(s.repaid)],
       ['Fin du prêt', day(s.end)],
-      ['Intérêts payés', euros(s.interestPaid), `encore ${euros(s.interestDue)} à payer`],
-      ['Assurance payée', euros(s.insurancePaid), `encore ${euros(s.insuranceDue)} à payer`],
     ].map(tile).join('')}</div>
-    <section class="card"><h2>Capital et intérêts restant dus</h2>
-      <div class="legend"><label><span class="swatch" style="background:var(--s1)"></span>Capital restant dû</label><label><span class="swatch" style="background:var(--s2)"></span>Intérêts restant dus</label></div>
-      <div data-loan-chart="${index}"></div></section>
+    <section class="card"><h2>Capital restant dû</h2><div data-loan-chart="${index}"></div></section>
+    ${costSection(s, index)}
     ${folded(`annees:${loan.name}`, 'Par année', ['Année', 'Échéances', ...MONEY], byYear(loan).map((y) => [y.year, y.count,
       ...[y.payment, y.capital, y.interest, y.insurance, y.remaining].map(euros)]))}
     ${folded(`echeances:${loan.name}`, 'Toutes les échéances', ['Date', ...MONEY], loan.schedule.map(([date, ...amounts]) => [day(date), ...amounts.map(euros)]))}
@@ -107,9 +122,12 @@ export function renderLoans(root, state, name, actions, readOnly) {
     const serie = (name, key, extra) => ({ name, ...extra, points: curves.map((c) => ({ date: c.date, y: c[key] })) });
     lineChart(root.querySelector(`[data-loan-chart="${i}"]`), [
       serie('Capital restant dû', 'remaining', { color: 'var(--s1)' }),
-      serie('Intérêts restant dus', 'interestDue', { color: 'var(--s2)' }),
       serie('Capital remboursé ce mois', 'capital', { hidden: true }),
     ], euros, { today, axis: eur });
+    const costs = insured(loanSummary(loan, today))
+      ? [serie('Intérêts + assurance', 'cost', { color: 'var(--s1)' }), serie('Intérêts', 'interest', { color: 'var(--s2)' }), serie('Assurance', 'insurance', { color: 'var(--s3)' })]
+      : [serie('Intérêts', 'interest', { color: 'var(--s1)' })];
+    lineChart(root.querySelector(`[data-cost-chart="${i}"]`), costs, euros, { today, axis: eur, ahead: true, endLabels: true });
   });
   for (const el of root.querySelectorAll('[data-remove-loan]')) el.onclick = () => actions.removeLoan(el.dataset.removeLoan);
 }

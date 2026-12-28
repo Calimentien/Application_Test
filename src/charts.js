@@ -54,12 +54,13 @@ function ticks(min, max) {
 
 /**
  * series : [{name, color, points: [{date, y}], hidden?}] ; une série « hidden » n'est pas tracée,
- * mais figure dans la bulle et le tableau des chiffres. today : date marquée d'un trait rouge.
+ * mais figure dans la bulle et le tableau des chiffres. today : date marquée d'un trait rouge ;
+ * ahead : au-delà de cette date les courbes sont en pointillé. endLabels : dernière valeur écrite au bout de chaque courbe.
  */
-export function lineChart(container, series, format, { today, axis = format } = {}) {
+export function lineChart(container, series, format, { today, axis = format, ahead = false, endLabels = false } = {}) {
   const W = width();
   const H = 320;
-  const m = { l: 70, r: 16, t: 10, b: 26 };
+  const m = { l: 70, r: endLabels ? 84 : 16, t: 10, b: 26 };
   const drawn = series.filter((s) => !s.hidden);
   const all = drawn.flatMap((s) => s.points);
   if (all.length < 2) { container.innerHTML = '<p class="muted">Il faut au moins deux dates de valeur pour tracer une courbe.</p>'; return; }
@@ -79,10 +80,14 @@ export function lineChart(container, series, format, { today, axis = format } = 
   const marker = now >= t0 && now <= t1
     ? `<line x1="${x(today)}" x2="${x(today)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--bad)" stroke-width="2"/>
       <text class="strong" x="${x(today) + (x(today) > W / 2 ? -6 : 6)}" y="${m.t + 12}" text-anchor="${x(today) > W / 2 ? 'end' : 'start'}">Aujourd’hui</text>` : '';
+  const polyline = (s, points, dashed) => `<polyline fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" ${dashed ? 'stroke-dasharray="6 5"' : ''} points="${points.map((p) => `${x(p.date)},${y(p.y)}`).join(' ')}"/>`;
   const lines = drawn.map((s) => {
     const last = s.points[s.points.length - 1];
-    return `<polyline fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${s.points.map((p) => `${x(p.date)},${y(p.y)}`).join(' ')}"/>
-      <circle cx="${x(last.date)}" cy="${y(last.y)}" r="4" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/>`;
+    const paid = ahead && today ? s.points.filter((p) => p.date <= today) : s.points;
+    const due = s.points.slice(Math.max(0, paid.length - 1));
+    return `${polyline(s, paid)}${paid.length < s.points.length ? polyline(s, due, true) : ''}
+      <circle cx="${x(last.date)}" cy="${y(last.y)}" r="4" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/>
+      ${endLabels ? `<text class="strong" x="${x(last.date) + 8}" y="${y(last.y) + 4}">${esc(axis(last.y))}</text>` : ''}`;
   }).join('');
   const dates = [...new Set(all.map((p) => p.date))].sort();
   const at = (s, date) => (date > s.points.at(-1).date ? undefined : s.points.filter((q) => q.date <= date).pop());

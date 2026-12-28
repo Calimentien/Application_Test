@@ -70,12 +70,15 @@ export function loanRate({ schedule }) {
   return rates.length ? rates[Math.floor(rates.length / 2)] : null;
 }
 
-/** Courbes du prêt : après chaque échéance, le capital et les intérêts restant à payer ; le capital remboursé ce mois-là. */
+/** Courbes du prêt, après chaque échéance : capital restant dû, capital du mois, intérêts et assurance payés depuis le début. */
 export function loanCurves({ schedule }) {
-  let interest = total(schedule, 3);
-  return schedule.map(([date, , capital, paid, , remaining]) => {
-    interest -= paid;
-    return { date, remaining, interestDue: Math.max(0, Math.round(interest * 100) / 100), capital };
+  let interest = 0;
+  let insurance = 0;
+  const cents = (n) => Math.round(n * 100) / 100;
+  return schedule.map(([date, , capital, paid, premium, remaining]) => {
+    interest += paid;
+    insurance += premium;
+    return { date, remaining, capital, interest: cents(interest), insurance: cents(insurance), cost: cents(interest + insurance) };
   });
 }
 

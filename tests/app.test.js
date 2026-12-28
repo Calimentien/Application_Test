@@ -265,9 +265,9 @@ describe('prêt', () => {
     expect(loanSummary(loan, '2027-01-01')).toMatchObject({ remaining: 0, next: null });
     expect(byYear(loan).map((y) => [y.year, y.count, y.capital, y.remaining])).toEqual([['2025', 2, 2000, 1000], ['2026', 1, 1000, 0]]);
   });
-  it('suit les intérêts restant dus et le capital de chaque mois', () => {
-    expect(loanCurves(loan).map((c) => [c.remaining, c.interestDue, c.capital]))
-      .toEqual([[2000, 10, 1000], [1000, 3, 1000], [0, 0, 1000]]);
+  it('cumule les intérêts et l’assurance, avec le capital de chaque mois', () => {
+    expect(loanCurves(loan).map((c) => [c.remaining, c.capital, c.interest, c.insurance, c.cost]))
+      .toEqual([[2000, 1000, 10, 5, 15], [1000, 1000, 17, 10, 27], [0, 1000, 20, 15, 35]]);
   });
   it('déduit le taux annuel des intérêts', () => {
     expect(loanRate(loan)).toBeCloseTo(0.04, 6); // médiane de 4 %, 4,2 % et 3,6 %
