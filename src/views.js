@@ -220,7 +220,11 @@ export function renderView(root, state, route, actions, readOnly = false) {
   const empty = '<div class="card empty"><p>Aucun placement ici pour le moment.</p></div>';
 
   // Synthèse et comparaison ont une partie « Placements » et une partie « Prêts ».
-  const parts = (placements, loans) => `<h2 class="section">Placements</h2>${placements}<h2 class="section">Prêts</h2>${loans}`;
+  const part = (key, title, content) => {
+    const fold = `partie:${route.page}:${key}`;
+    return `<details class="part" data-fold="${fold}" ${isOpen(fold, true) ? 'open' : ''}><summary><h2>${title}</h2></summary>${content}</details>`;
+  };
+  const parts = (placements, loans) => part('placements', 'Placements', placements) + part('prets', 'Prêts', loans);
 
   if (route.page === 'accueil') root.innerHTML = home(state, results, { readOnly });
   else if (route.page === 'synthese') root.innerHTML = parts(own.length ? synthesis(own) : empty, loanSynthesis(state));

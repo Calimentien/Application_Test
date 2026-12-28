@@ -95,3 +95,8 @@ tr[hidden] { display: none !important; } /* les cartes sur téléphone imposent 
 #part-choice { max-width: 100%; min-width: 0; }
 /* En-têtes sur deux lignes plutôt qu’un tableau coupé sur les écrans moyens. */
 .cards th { white-space: normal; vertical-align: bottom; }
+/* Parties repliables de la synthèse et de la comparaison, séparées par un trait. */
+.part { margin-top: 12px; }
+.part > summary { cursor: pointer; padding: 6px 0; }
+.part > summary h2 { display: inline; font-size: 1.25rem; }
+.part + .part { margin-top: 32px; padding-top: 20px; border-top: 3px solid var(--axis); }

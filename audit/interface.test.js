@@ -68,7 +68,7 @@ function inspect() {
 
   for (const e of visible) {
     const style = getComputedStyle(e);
-    if (e.matches('.table-wrap') && !e.closest('details, dialog, #page-import') && e.querySelector('table.cards') && e.scrollWidth > e.clientWidth) {
+    if (e.matches('.table-wrap') && !e.closest('details:not(.part), dialog, #page-import') && e.querySelector('table.cards') && e.scrollWidth > e.clientWidth) {
       defects.push(`tableau coupé de ${e.scrollWidth - e.clientWidth} px`);
     }
     if (e.matches('input:not([type=hidden]):not([type=file]), select, textarea') && !e.labels.length && !e.getAttribute('aria-label')) {
