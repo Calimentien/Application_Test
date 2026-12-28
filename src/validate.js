@@ -30,14 +30,20 @@ const isPlacement = shape({
 const isDueDate = (r) => Array.isArray(r) && r.length === 6 && isDate(r[0]) && r.slice(1).every((x) => isNumber(x));
 const isLoan = shape({ name: isText, organisme: optional(isText), schedule: (v) => listOf(isDueDate)(v) && v.length > 0 });
 
+// Description d'un format de fichier donnée par l'utilisateur. Seul l'organisme est exigé, pour accepter les plus anciennes.
+const isProfile = shape({
+  organisme: isText, category: optional(isText), fixedName: optional(isText), signature: optional(isText), amountKind: optional(isText),
+  headerRow: optional((v) => Number.isInteger(v) && v >= 0), mapping: optional(mapOf(Number.isInteger)), typeMap: optional(mapOf(isText)),
+});
+
 export const isValidState = shape({
   version: oneOf(1),
   placements: mapOf(isPlacement),
   values: listOf(shape({ id: isText, date: isDate, value: isNumber })),
   flows: listOf(shape({ id: isText, date: isDate, kind: oneOf('versement', 'retrait', 'revenu'), amount: isNumber })),
-  profiles: mapOf(isObject),
+  profiles: mapOf(isProfile),
   loans: optional(mapOf(isLoan)),
   // Délais des notifications, par type de placement : des mois entiers, de 1 à 18.
   delays: optional(mapOf((m) => Number.isInteger(m) && m >= 1 && m <= MAX_MONTHS)),
-  imports: optional(listOf(shape({ file: isText, at: isText }))),
+  imports: optional(listOf(shape({ file: isText, at: isText, organisme: optional(isText) }))),
 });

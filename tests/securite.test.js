@@ -1,7 +1,7 @@
 // Contrôles de sécurité (OWASP Top 10) : voir SECURITE.md.
 import { execFileSync } from 'node:child_process';
 import { scryptSync } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app.js';
 import { setPassword } from '../server/auth.js';
 import { BLOCKED, REFUSED, createJournal, isFailure } from '../server/journal.js';
+import { createLimiter } from '../server/limiter.js';
 import { demoData } from '../src/demo.js';
 import { emptyState, merge } from '../src/store.js';
 import { isValidState } from '../src/validate.js';
@@ -100,6 +101,44 @@ describe('A07 inactivité', () => {
   });
 });
 
+describe('A03 versions figées', () => {
+  it('désigne les actions GitHub et les images Docker par leur empreinte', async () => {
+    const root = new URL('../', import.meta.url);
+    const flows = await readdir(new URL('.github/workflows/', root));
+    const text = (await Promise.all([...flows.map((f) => `.github/workflows/${f}`), 'Dockerfile', 'docker-compose.yml'].map((f) => readFile(new URL(f, root), 'utf8')))).join('\n');
+    const used = [...text.matchAll(/^\s*(?:- )?(?:uses:|FROM|image:)\s+(\S+)/gm)].map((m) => m[1]).filter((name) => !name.startsWith('./'));
+    expect(used.length).toBeGreaterThan(5);
+    expect(used.filter((name) => !/@(?:[0-9a-f]{40}|sha256:[0-9a-f]{64})$/.test(name))).toEqual([]);
+  });
+});
+
+describe('A06 vérifications simultanées', () => {
+  it('n’en fait que deux à la fois, dans l’ordre, et refuse au-delà de la file', async () => {
+    const run = createLimiter({ active: 2, waiting: 3, refusal: () => new Error('plein') });
+    let now = 0; let most = 0; const order = [];
+    const task = (i) => async () => { most = Math.max(most, ++now); await new Promise((r) => setTimeout(r, 5)); now--; order.push(i); if (i === 1) throw new Error('raté'); return i; };
+    const results = await Promise.allSettled(Array.from({ length: 7 }, (_, i) => run(task(i))));
+    expect(results.map((r) => r.value ?? r.reason.message)).toEqual([0, 'raté', 2, 3, 4, 'plein', 'plein']);
+    expect([most, order]).toEqual([2, [0, 1, 2, 3, 4]]);
+    expect(await run(task(9))).toBe(9); // une tâche ratée a bien rendu sa place
+  });
+});
+
+describe('A08 profils et historique d’import', () => {
+  const state = (fields) => isValidState({ ...emptyState(), ...fields });
+  const full = { organisme: 'O', category: 'Autre', headerRow: 0, mapping: { date: 0, name: -1 }, typeMap: { depot: 'versement' }, fixedName: '', signature: 'a|b' };
+  it('accepte les profils complets ou anciens', () => {
+    for (const p of [full, { organisme: 'O' }, { ...full, amountKind: 'versement' }]) expect(state({ profiles: { k: p } })).toBe(true);
+    for (const organisme of [undefined, 'O']) expect(state({ imports: [{ file: 'a', at: 'b', organisme }] })).toBe(true);
+  });
+  it('refuse les champs du mauvais type', () => {
+    for (const bad of [{ organisme: undefined }, { organisme: {} }, { mapping: [] }, { mapping: { date: '0' } }, { headerRow: -1 }, { typeMap: { a: {} } }, { signature: 1 }, { fixedName: [] }]) {
+      expect(state({ profiles: { k: { ...full, ...bad } } })).toBe(false);
+    }
+    expect(state({ imports: [{ file: 'a', at: 'b', organisme: { a: 1 } }] })).toBe(false);
+  });
+});
+
 describe('A09 journal', () => {
   it('trace les échecs sans recopier les saisies', async () => {
     logs.length = 0;
@@ -153,6 +192,44 @@ describe('données d’un prêt', () => {
       { x: { name: 'x', schedule: [[...row.slice(0, 5), '1']] } }, { x: { name: 1, schedule: [row] } }, JSON.parse('{"__proto__":{}}')]) {
       expect(isValidState(withLoans(loans))).toBe(false);
     }
+  });
+});
+
+describe('A03 versions figées', () => {
+  it('désigne les actions GitHub et les images Docker par leur empreinte', async () => {
+    const root = new URL('../', import.meta.url);
+    const flows = await readdir(new URL('.github/workflows/', root));
+    const text = (await Promise.all([...flows.map((f) => `.github/workflows/${f}`), 'Dockerfile', 'docker-compose.yml'].map((f) => readFile(new URL(f, root), 'utf8')))).join('\n');
+    const used = [...text.matchAll(/^\s*(?:- )?(?:uses:|FROM|image:)\s+(\S+)/gm)].map((m) => m[1]).filter((name) => !name.startsWith('./'));
+    expect(used.length).toBeGreaterThan(5);
+    expect(used.filter((name) => !/@(?:[0-9a-f]{40}|sha256:[0-9a-f]{64})$/.test(name))).toEqual([]);
+  });
+});
+
+describe('A06 vérifications simultanées', () => {
+  it('n’en fait que deux à la fois, dans l’ordre, et refuse au-delà de la file', async () => {
+    const run = createLimiter({ active: 2, waiting: 3, refusal: () => new Error('plein') });
+    let now = 0; let most = 0; const order = [];
+    const task = (i) => async () => { most = Math.max(most, ++now); await new Promise((r) => setTimeout(r, 5)); now--; order.push(i); if (i === 1) throw new Error('raté'); return i; };
+    const results = await Promise.allSettled(Array.from({ length: 7 }, (_, i) => run(task(i))));
+    expect(results.map((r) => r.value ?? r.reason.message)).toEqual([0, 'raté', 2, 3, 4, 'plein', 'plein']);
+    expect([most, order]).toEqual([2, [0, 1, 2, 3, 4]]);
+    expect(await run(task(9))).toBe(9); // une tâche ratée a bien rendu sa place
+  });
+});
+
+describe('A08 profils et historique d’import', () => {
+  const state = (fields) => isValidState({ ...emptyState(), ...fields });
+  const full = { organisme: 'O', category: 'Autre', headerRow: 0, mapping: { date: 0, name: -1 }, typeMap: { depot: 'versement' }, fixedName: '', signature: 'a|b' };
+  it('accepte les profils complets ou anciens', () => {
+    for (const p of [full, { organisme: 'O' }, { ...full, amountKind: 'versement' }]) expect(state({ profiles: { k: p } })).toBe(true);
+    for (const organisme of [undefined, 'O']) expect(state({ imports: [{ file: 'a', at: 'b', organisme }] })).toBe(true);
+  });
+  it('refuse les champs du mauvais type', () => {
+    for (const bad of [{ organisme: undefined }, { organisme: {} }, { mapping: [] }, { mapping: { date: '0' } }, { headerRow: -1 }, { typeMap: { a: {} } }, { signature: 1 }, { fixedName: [] }]) {
+      expect(state({ profiles: { k: { ...full, ...bad } } })).toBe(false);
+    }
+    expect(state({ imports: [{ file: 'a', at: 'b', organisme: { a: 1 } }] })).toBe(false);
   });
 });
 

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { createAttempts, networkOf, WAIT_MINUTES } from './attempts.js';
 import { readJson, writeJson } from './files.js';
+import { createLimiter } from './limiter.js';
 import { BLOCKED, REFUSED, createJournal } from './journal.js';
 
 const derive = promisify(scrypt);
@@ -14,12 +15,15 @@ const IDLE_MS = 16 * 60 * 1000;
 // Paramètres scrypt recommandés par l'OWASP (N=2^15, r=8, p=3). Les comptes plus anciens n'en portent pas.
 const COST = { N: 2 ** 15, r: 8, p: 3 };
 const LEGACY = { N: 2 ** 14, r: 8, p: 1 };
-const hashOf = (password, salt, cost) => derive(password, salt, 64, { ...cost, maxmem: 64 * 1024 * 1024 });
 export const TOO_MANY = `Trop d’essais. Réessayez dans ${WAIT_MINUTES} minutes.`;
 export const ROLES = { lecteur: 'Lecture seule', admin: 'Administrateur' };
 
 /** Erreur dont le message peut être affiché à l'utilisateur. */
 export class AccountError extends Error {}
+
+// Ce calcul est volontairement lourd : deux à la fois, pour que l'application réponde aux autres pendant une rafale d'essais.
+const oneOfTwo = createLimiter({ active: 2, waiting: 30, refusal: () => new AccountError('Trop de connexions en cours. Réessayez dans un instant.') });
+const hashOf = (password, salt, cost) => oneOfTwo(() => derive(password, salt, 64, { ...cost, maxmem: 64 * 1024 * 1024 }));
 
 const sameName = (a, b) => a.toLocaleLowerCase('fr') === b.toLocaleLowerCase('fr');
 const find = (users, name) => users.find((u) => sameName(u.user, name));

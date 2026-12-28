@@ -18,7 +18,7 @@ flowchart TB
   end
   subgraph srv["Serveur du VPS (server/)"]
     app["<b>Routes et droits</b><br/>app.js · http.js"]
-    comptes["<b>Comptes</b><br/>auth.js · attempts.js · journal.js<br/>accounts.js · pages.js"]
+    comptes["<b>Comptes</b><br/>auth.js · attempts.js<br/>limiter.js · journal.js<br/>accounts.js · pages.js"]
     stock["<b>Stockage</b><br/>storage.js · files.js"]
   end
   disque[("Dossier data/<br/>un dossier par organisme")]

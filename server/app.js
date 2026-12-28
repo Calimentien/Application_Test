@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { isValidState } from '../src/validate.js';
 import { createAccounts } from './accounts.js';
-import { createAuth, TOO_MANY } from './auth.js';
+import { AccountError, createAuth, TOO_MANY } from './auth.js';
 import { HEADERS, HTML, TEXT, readBody, readForm, responder } from './http.js';
 import { loginPage, STATIC } from './pages.js';
 import { createStorage } from './storage.js';
@@ -33,7 +33,11 @@ export function createApp({ dataDir, distDir, secureCookie = true, trustProxy = 
     if (!(await auth.configured())) return page(503, 'Aucun mot de passe défini sur le serveur.');
     if (req.method !== 'POST') return page(200, req.url.endsWith('?inactif') ? 'Déconnecté après 15 minutes d’inactivité.' : undefined);
     const form = await readForm(req);
-    const created = await auth.login(ip, form.get('user') ?? '', form.get('password') ?? '');
+    let created;
+    try { created = await auth.login(ip, form.get('user') ?? '', form.get('password') ?? ''); } catch (error) {
+      if (!(error instanceof AccountError)) throw error;
+      return page(503, error.message);
+    }
     if (created === 'blocked') return page(429, TOO_MANY);
     if (!created) return page(401, 'Identifiant ou mot de passe incorrect.');
     return send(303, '', { Location: '/', 'Set-Cookie': cookie(created, auth.maxAge) });
