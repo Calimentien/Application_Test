@@ -12,6 +12,7 @@ import { bankPage, loanList } from './loantable.js';
 import { loanPage } from './loanviews.js';
 import { analyseAll } from './perf.js';
 import { placementList, placementSettings, placementTable, placementTiles } from './placementviews.js';
+import { repartition } from './repartition.js';
 import { monthlySection, synthesis } from './synthese.js';
 import { emptyCard, stack } from './ui.js';
 
@@ -62,7 +63,8 @@ function placementPage(context) {
 
 const PAGES = {
   accueil: home,
-  synthese: ({ state, results }) => twoParts('synthese', results.length ? synthesis(results) : NONE, loanSynthesis(state)),
+  synthese: ({ state, results }) => stack(repartition(state, results),
+    twoParts('synthese', results.length ? synthesis(results) : NONE, loanSynthesis(state))),
   comparaison: comparePage,
   placements: ({ state, results }) => (results.length ? placementList(results, staleData(state)) : NONE),
   organisme: organismePage,

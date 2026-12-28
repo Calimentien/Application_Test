@@ -122,8 +122,17 @@ souhaitez, l'organisme prêteur. Réimporter sous le même nom remplace l'éché
 
 ### Synthèse
 
-Compare les types de placement et, dans chacun, les organismes : valeur, part du total, gain, rendement. Elle montre
-aussi le rendement mois par mois. Les parties « Placements » et « Prêts » se replient.
+En haut de la page, deux anneaux montrent la **répartition** :
+
+- **des placements**, par type ou par organisme (valeur connue de chaque placement) ;
+- **des prêts**, en capital restant dû ou en mensualités, par banque.
+
+Survolez une part pour voir son montant et son pourcentage. Cliquez sur une part, ou sur sa ligne dans la liste, pour
+voir son détail ; **← Tout** revient à l'ensemble. Au-delà de huit parts, les plus petites sont regroupées sous
+« Autres ». Sous 5 %, le pourcentage n'est écrit que dans la liste.
+
+En dessous, la page compare les types de placement et, dans chacun, les organismes : valeur, part du total, gain,
+rendement. Elle montre aussi le rendement mois par mois. Les parties « Placements » et « Prêts » se replient.
 
 ![Synthèse](manuel/synthese.png)
 

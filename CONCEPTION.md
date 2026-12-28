@@ -9,8 +9,8 @@ Les blocs, les flux d'informations et les règles qui gardent l'application rapi
 flowchart TB
   subgraph nav["Navigateur (src/)"]
     main["<b>Chef d'orchestre</b><br/>main.js · router.js · place.js"]
-    ecrans["<b>Écrans</b><br/>views.js · home.js · comparison.js<br/>synthese.js · placementviews.js<br/>loantable.js · loanviews.js · loanoverview.js"]
-    dessin["<b>Morceaux d'écran</b><br/>ui.js · charts.js · linechart.js<br/>fold.js · menu.js · format.js"]
+    ecrans["<b>Écrans</b><br/>views.js · home.js · comparison.js<br/>synthese.js · repartition.js · placementviews.js<br/>loantable.js · loanviews.js · loanoverview.js"]
+    dessin["<b>Morceaux d'écran</b><br/>ui.js · charts.js · linechart.js · donut.js<br/>fold.js · menu.js · format.js"]
     calculs["<b>Calculs</b><br/>perf.js · months.js · loans.js<br/>alerts.js · taxes.js · banks.js"]
     etat["<b>État</b><br/>store.js · validate.js"]
     lecture["<b>Lecture des fichiers</b><br/>importer.js · parse.js · import.js<br/>formats/ : un moteur par organisme"]

@@ -141,3 +141,24 @@ tr.in-bank td.lead + td, tr.in-group td.lead + td { padding-left: 24px; }
 .zone-title { background: #123a6b; color: #fff; font-size: 1.25rem; padding: 10px 16px; border-radius: 10px; margin: 14px 0 0; }
 .home h3 { font-size: 1.05rem; margin: 18px 0 10px; }
 .home .card h3 { margin: 0 0 4px; }
+/* Synthèse : les anneaux de répartition, côte à côte quand la place le permet. */
+.donuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; margin: 14px 0; }
+.donuts .card { margin: 0; min-width: 0; }
+.donut-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.choice { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.choice button { min-height: 32px; padding: 4px 10px; font-size: .9rem; }
+.choice button[aria-pressed=true] { background: #123a6b; border-color: #123a6b; color: #fff; }
+.crumb { min-height: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+button.link { border: 0; background: none; padding: 4px 0; min-height: 32px; color: var(--link); text-decoration: underline; }
+.donut-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+svg.donut { width: 240px; max-width: 100%; flex: none; }
+.donut path { stroke: var(--surface); stroke-width: 2; transition: transform .12s, opacity .12s; }
+.donut path.off { opacity: .35; }
+.donut text.total { font-size: 19px; font-weight: 700; }
+.donut-body ul { list-style: none; margin: 0; padding: 0; flex: 1; min-width: min(100%, 220px); }
+.donut-body li > * { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 4px; border: 0; border-bottom: 1px solid var(--grid); border-radius: 0; background: none; text-align: left; }
+.donut-body li > .on { background: var(--grid); }
+.donut-body .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.donut-body b { white-space: nowrap; }
+.donut-body .muted { margin: 0; min-width: 40px; text-align: right; }
+.swatch.dot { width: 12px; height: 12px; flex: none; }

@@ -12,6 +12,7 @@ import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } 
 import { isLivret, readLivret } from '../src/formats/livret.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
 import { byBank, organismeCounts } from '../src/banks.js';
+import { OTHERS, slices } from '../src/donut.js';
 import { bell, bulb, isStale, lastDataOf, staleData } from '../src/alerts.js';
 import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
@@ -522,5 +523,22 @@ describe('PER BoursoBank', () => {
     expect(() => readPerPositions(positions, undefined, 'positions.csv')).toThrow('date');
     expect(readPerPositions(positions, undefined, 'positions.csv', '2025-06-20').values[0].date).toBe('2025-06-20');
     expect(() => readPerOperations([operations[0], op('2025-01-01', 'Rachat', '-1 €')])).toThrow('inconnu');
+  });
+});
+
+describe('répartition en anneau', () => {
+  const rows = (n) => Array.from({ length: n }, (_, i) => ({ name: `O${i + 1}`, value: n - i }));
+
+  it('additionne par nom, de la plus grosse part à la plus petite, sans les montants nuls', () => {
+    const list = slices([{ name: 'A', value: 1 }, { name: 'B', value: 5 }, { name: 'A', value: 2 }, { name: 'C', value: 0 }], 'name', 'value');
+    expect(list.map((s) => [s.name, s.amount])).toEqual([['B', 5], ['A', 3]]);
+  });
+
+  it('au-delà de huit parts, les plus petites forment « Autres »', () => {
+    expect(slices(rows(8), 'name', 'value')).toHaveLength(8);
+    const list = slices(rows(10), 'name', 'value');
+    expect(list).toHaveLength(8);
+    expect(list.at(-1)).toMatchObject({ name: OTHERS, others: true, amount: 6 });
+    expect(list.at(-1).rows.map((r) => r.name)).toEqual(['O8', 'O9', 'O10']);
   });
 });

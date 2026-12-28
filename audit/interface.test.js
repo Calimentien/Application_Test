@@ -277,6 +277,32 @@ describe('usages', () => {
     expect(errors).toEqual([]);
   }, 60000);
 
+  it('la synthèse répartit placements et prêts, avec le détail au clic', async () => {
+    const { page, errors } = await open('light');
+    await signIn(page);
+    await show(page, '/#/synthese');
+    const card = page.locator('#donut-placements');
+    const parts = await card.locator('.donut path').count();
+    expect(parts).toBeGreaterThan(1);
+    await card.locator('li button', { hasText: 'Crowdlending' }).press('Enter');
+    await expect.poll(() => card.locator('.crumb').innerText()).toContain('Crowdlending');
+    expect(await card.locator('li', { hasText: 'Swaper' }).count()).toBe(1);
+    expect(await page.evaluate(() => document.activeElement.textContent)).toBe('← Tout');
+    expect(await page.evaluate(inspect)).toEqual([]);
+    await card.locator('[data-back]').click();
+    await expect.poll(() => card.locator('.donut path').count()).toBe(parts);
+    await card.getByRole('button', { name: 'Par organisme' }).click();
+    expect(await card.locator('li').count()).toBe(8); // les plus petits organismes forment « Autres »
+    await card.locator('li button', { hasText: 'Autres' }).click();
+    await expect.poll(() => card.locator('.crumb').innerText()).toContain('Autres');
+    expect(await card.locator('li').count()).toBeGreaterThan(1);
+    const loans = page.locator('#donut-prets');
+    await loans.getByRole('button', { name: 'Mensualités' }).click();
+    await loans.locator('li button', { hasText: 'Banque non précisée' }).click();
+    await expect.poll(() => loans.locator('li', { hasText: 'Second prêt' }).count()).toBe(1);
+    expect(errors).toEqual([]);
+  }, 60000);
+
   it('l’accueil présente les placements puis les prêts', async () => {
     const { page, errors } = await open('light');
     await signIn(page);
