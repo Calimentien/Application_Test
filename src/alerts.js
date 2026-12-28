@@ -1,5 +1,5 @@
 // Notifications : les placements dont les données sont trop anciennes. Partagé avec les pages du serveur.
-import { organismesOf } from './banks.js';
+import { holderOf, organismesOf } from './banks.js';
 import { addMonths, byDate } from './dates.js';
 import { day, esc, todayIso } from './format.js';
 import { memo } from './lists.js';
@@ -18,13 +18,13 @@ const latest = (dates) => dates.reduce((m, date) => (date > m ? date : m), '');
 const lastDates = memo((state) => {
   const found = new Map();
   for (const placement of Object.values(state.placements)) {
-    const { organisme } = placement;
+    const organisme = holderOf(placement);
     if (!found.has(organisme)) found.set(organisme, new Map());
     found.get(organisme).set(typeOf(placement), '');
   }
   for (const r of [...state.values, ...state.flows]) {
     const placement = state.placements[r.id];
-    const types = found.get(placement?.organisme);
+    const types = found.get(holderOf(placement));
     if (types && r.date > types.get(typeOf(placement))) types.set(typeOf(placement), r.date);
   }
   return found;
@@ -52,7 +52,7 @@ export function staleData(state, today = todayIso()) {
 }
 
 /** Vrai si une notification demande de mettre à jour ce placement. */
-export const isStale = (alerts, p) => alerts.some((a) => a.organisme === p.organisme && a.type === typeOf(p));
+export const isStale = (alerts, p) => alerts.some((a) => a.organisme === holderOf(p) && a.type === typeOf(p));
 
 // Ampoule : verte à jour, rouge avec un point d'exclamation sinon (pour ne pas reposer sur la seule couleur).
 const bulbSvg = (mark) => `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2zM8.5 18.5h7V20h-7zM10 21h4v1.5h-4z"/>${mark}</svg>`;

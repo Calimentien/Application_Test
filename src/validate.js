@@ -23,7 +23,7 @@ const isDetails = numbersExcept({
   date: (v) => v === '' || isDate(v), months: listOf(numbersExcept({ month: isMonth })), operations: listOf(isOperation),
 });
 const isPlacement = shape({
-  organisme: isText, name: isText, category: optional(isText), taxes: optional(oneOf('', 'brut', 'net')), details: optional(isDetails),
+  organisme: isText, banque: optional(isText), name: isText, category: optional(isText), taxes: optional(oneOf('', 'brut', 'net')), details: optional(isDetails),
 });
 
 // Prêt : des échéances [date, mensualité, capital, intérêts, assurance, restant dû].

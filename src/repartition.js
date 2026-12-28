@@ -1,5 +1,5 @@
 // Synthèse : répartition des placements et des prêts en anneaux.
-import { byBank } from './banks.js';
+import { byBank, holderOf } from './banks.js';
 import { donutCard } from './donut.js';
 import { monthly, summaries } from './loantable.js';
 import { block } from './ui.js';
@@ -9,7 +9,7 @@ const loanChoice = { view: 0 };
 
 function placementViews(results) {
   const rows = results.filter((r) => r.value > 0)
-    .map((r) => ({ type: r.placement.category, organisme: r.placement.organisme, value: r.value }));
+    .map((r) => ({ type: r.placement.category, organisme: holderOf(r.placement), value: r.value }));
   const view = (label, key, then) => ({ label, unit: 'placés', rows, key, then, value: 'value' });
   return rows.length ? [view('Par type', 'type', 'organisme'), view('Par organisme', 'organisme', 'type')] : null;
 }

@@ -1,6 +1,6 @@
 // Accueil : les placements, les prêts puis les activités, chacun dans sa zone.
 import { lastData } from './alerts.js';
-import { byOrganisme } from './banks.js';
+import { byOrganisme, holderOf } from './banks.js';
 import { days } from './dates.js';
 import { esc, eur, pct, sign, todayIso } from './format.js';
 import { loanHome } from './loanoverview.js';
@@ -31,7 +31,7 @@ function reminder(r, today) {
 function todoList(results) {
   const today = todayIso();
   return results.map((r) => [r.placement, reminder(r, today)]).filter(([, text]) => text)
-    .map(([p, text]) => `<li><a href="${orgPath(p.organisme)}">${esc(label(p))}</a> : ${text}</li>`);
+    .map(([p, text]) => `<li><a href="${orgPath(holderOf(p))}">${esc(label(p))}</a> : ${text}</li>`);
 }
 
 const activity = (imports = []) => imports.slice(-RECENT).reverse().map(({ file, organisme, at }) => `<li><strong>${esc(file)}</strong>

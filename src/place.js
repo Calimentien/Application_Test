@@ -1,5 +1,5 @@
 // Où l'on est : titre de la page, chemin qui y mène et entrée du menu à signaler.
-import { bankOf } from './banks.js';
+import { bankOf, holderOf } from './banks.js';
 import { PAGES, bankPath, orgPath } from './router.js';
 
 const NAMED = {
@@ -8,7 +8,7 @@ const NAMED = {
   // Dans le menu, un placement est rangé sous son organisme, et un prêt sous sa banque.
   placement({ name }, { placements }) {
     const p = placements[name];
-    return p ? { title: p.name, trail: ['Placements', p.organisme], current: orgPath(p.organisme) }
+    return p ? { title: p.name, trail: ['Placements', holderOf(p)], current: orgPath(holderOf(p)) }
       : { title: 'Placement', trail: ['Placements'], current: orgPath(name) };
   },
   prets({ name }, { loans }) {

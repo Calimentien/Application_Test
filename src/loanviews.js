@@ -1,4 +1,5 @@
 // Page d'un prêt : où il en est, ce qu'il coûte et son échéancier.
+import { knownBanks } from './banks.js';
 import { isOpen } from './fold.js';
 import { day, esc, eur, euros, todayIso } from './format.js';
 import { lineChart } from './linechart.js';
@@ -45,7 +46,7 @@ function detail(loan, s, readOnly) {
     ${folded(`echeances:${loan.name}`, 'Toutes les échéances', ['Date', ...MONEY], loan.schedule.map(([date, ...amounts]) => [day(date), ...amounts.map(euros)]))}
     <p class="muted">Calculé à partir de l’échéancier importé, à la date du jour. Seul le tableau d’amortissement de votre banque fait foi.</p>
     ${readOnly ? (loan.organisme ? `<p class="muted">Organisme : ${esc(loan.organisme)}</p>` : '')
-    : `<p><label>Organisme prêteur <input type="text" data-lender="${esc(loan.name)}" maxlength="60" value="${esc(loan.organisme ?? '')}"></label></p>`}
+    : `<p><label>Organisme prêteur <input type="text" data-lender="${esc(loan.name)}" list="banks" maxlength="60" value="${esc(loan.organisme ?? '')}"></label></p>`}
     ${readOnly ? '' : `<p><button class="danger" data-remove-loan="${esc(loan.name)}">Supprimer ce prêt</button></p>`}`;
 }
 
@@ -68,7 +69,8 @@ export function loanPage({ state, route: { name }, actions, readOnly }) {
   const today = todayIso();
   const s = loanSummary(loan, today);
   return block(`<p class="muted">Vos crédits sont suivis à part : ils n’entrent ni dans la valeur ni dans le rendement de vos placements.</p>
-    ${detail(loan, s, readOnly)}`, (root) => {
+    ${detail(loan, s, readOnly)}
+    <datalist id="banks">${knownBanks(state).map((b) => `<option value="${esc(b)}"></option>`).join('')}</datalist>`, (root) => {
     drawCurves(root, loan, s, today);
     if (readOnly) return;
     root.querySelector('[data-lender]').onchange = (e) => actions.lender(name, e.target.value.trim());

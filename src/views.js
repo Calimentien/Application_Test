@@ -2,6 +2,7 @@
 import { lastData, staleData } from './alerts.js';
 import { alertSettings } from './alertview.js';
 import { accountDetails } from './accountview.js';
+import { holderOf, knownBanks } from './banks.js';
 import { bindTips, measure } from './charts.js';
 import { allocation, comparison, history, typeChoice } from './comparison.js';
 import { bindFolds, isOpen } from './fold.js';
@@ -40,12 +41,12 @@ const table = (state, own, title, note = '') => `<section class="card"><h2>${tit
 const intro = (date, own) => `<p class="muted">${date[0].toUpperCase()}${date.slice(1)}</p>${placementTiles(own)}`;
 const curves = ({ state, route, rerender }, own) => stack(history(state, own), monthlySection(own), comparison(route.name, own, rerender));
 const details = (own) => own.map((r) => accountDetails(r.placement)).join('');
-const settings = ({ readOnly, actions }, own) => (readOnly ? '' : placementSettings(own, actions));
+const settings = ({ readOnly, actions, state }, own) => (readOnly ? '' : placementSettings(own, actions, knownBanks(state)));
 
 /** Comme pour une banque et ses prêts : avec plusieurs placements, l'organisme les résume et chacun a sa page. */
 function organismePage(context) {
   const { state, route: { name } } = context;
-  const own = context.results.filter((r) => r.placement.organisme === name);
+  const own = context.results.filter((r) => holderOf(r.placement) === name);
   if (!own.length) return NONE;
   const top = intro(lastData(state, name), own);
   if (own.length > 1) {

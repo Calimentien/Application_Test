@@ -1,4 +1,5 @@
 // Extraction d'un placement ou d'un prêt au format CSV, lisible par Excel en français.
+import { holderOf } from './banks.js';
 
 // Point-virgule et virgule décimale. Un texte commençant par = + - @ serait exécuté comme formule : on le neutralise.
 const cell = (value) => {
@@ -25,5 +26,5 @@ export function toCsv(part) {
     ...part.flows.map((f) => [f.date, f.id, KINDS[f.kind], f.amount]),
   ].sort((a, b) => a[0].localeCompare(b[0]));
   return csv([['Date', 'Organisme', 'Placement', 'Type', 'Montant'],
-    ...lines.map(([day, id, kind, amount]) => [date(day), part.placements[id].organisme, part.placements[id].name, kind, amount])]);
+    ...lines.map(([day, id, kind, amount]) => [date(day), holderOf(part.placements[id]), part.placements[id].name, kind, amount])]);
 }

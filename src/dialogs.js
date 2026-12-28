@@ -1,3 +1,4 @@
+import { holderOf } from './banks.js';
 import { CATEGORIES, KINDS, extractRecords, findHeaderRow, guessKind, guessMapping, headersOf, signatureOf, typeValues } from './import.js';
 import { parseDate, parseNumber } from './parse.js';
 import { day, esc, eur, todayIso as today } from './format.js';
@@ -152,7 +153,7 @@ function manualEntry({ organisme, name, category, date, value, paid }) {
 }
 
 export function askValue(placements) {
-  const list = placements.map((p) => [p.id, `${p.organisme} · ${p.name}`]);
+  const list = placements.map((p) => [p.id, `${holderOf(p)} · ${p.name}`]);
   return open(`<h2>Saisir une valeur</h2>
     ${field('Placement', `<select id="id">${options([...list, ['', 'Nouveau placement…']], list[0]?.[0] ?? '')}</select>`)}
     <p class="muted">Pour un nouveau placement, renseignez les trois champs suivants.</p>

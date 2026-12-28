@@ -1,6 +1,7 @@
 // État de l'application et fusion des imports (sans doublons).
 // Un état n'est jamais modifié : chaque fonction en renvoie un nouveau, qui partage avec l'ancien tout ce qui n'a pas
 // changé. « Annuler » ne coûte donc presque pas de mémoire, et les calculs déjà faits restent valables (memo).
+import { holderOf } from './banks.js';
 import { byDate, byMoment } from './dates.js';
 
 export const emptyState = () => ({ version: 1, placements: {}, values: [], flows: [], profiles: {}, imports: [] });
@@ -99,9 +100,11 @@ export const removeLoan = (state, name) => ({ ...state, loans: without(state.loa
 export function extract(state, { organisme, loan }) {
   const part = { ...emptyState(), partial: true };
   if (loan !== undefined) return { ...part, loans: { [loan]: state.loans[loan] } };
-  const own = (item) => item.organisme === organisme;
-  const placements = pick(state.placements, own);
+  const placements = pick(state.placements, (p) => holderOf(p) === organisme);
   const kept = (r) => Object.hasOwn(placements, r.id);
+  // Formats et fichiers importés suivent l'organisme qui a fourni les données.
+  const sources = new Set(Object.values(placements).map((p) => p.organisme));
+  const own = (item) => sources.has(item.organisme);
   return {
     ...part, placements, values: state.values.filter(kept), flows: state.flows.filter(kept),
     profiles: pick(state.profiles, own), imports: (state.imports ?? []).filter(own),
@@ -110,8 +113,11 @@ export function extract(state, { organisme, loan }) {
 
 /** Remet en place une sauvegarde partielle : seuls les placements et prêts qu'elle contient sont remplacés. */
 export function restorePart(state, part) {
-  const organismes = new Set(Object.values(part.placements).map((p) => p.organisme));
-  const rest = removePlacements(state, (p) => organismes.has(p.organisme));
+  const restored = Object.entries(part.placements);
+  const organismes = new Set(restored.map(([, p]) => p.organisme));
+  const holders = new Set(restored.map(([, p]) => holderOf(p)));
+  // Un placement qui a changé de banque depuis la sauvegarde est remplacé lui aussi.
+  const rest = removePlacements(state, (p) => holders.has(holderOf(p)) || restored.some(([id]) => state.placements[id] === p));
   const imports = (state.imports ?? []).filter((e) => !organismes.has(e.organisme));
   return {
     ...rest,

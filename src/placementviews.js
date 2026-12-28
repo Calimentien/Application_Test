@@ -1,6 +1,6 @@
 // Placements : la liste (« Liste placements » et page d'un organisme) et leurs réglages.
 import { bulb, isStale } from './alerts.js';
-import { byOrganisme } from './banks.js';
+import { bankable, byOrganisme, holderOf } from './banks.js';
 import { bindFilters, isOpen } from './fold.js';
 import { day, esc, eur, pct, sign } from './format.js';
 import { CATEGORIES, normalize } from './import.js';
@@ -11,7 +11,7 @@ import { block, cardTable, tileRow } from './ui.js';
 
 const filters = { text: '', category: '', organisme: '' };
 export const setSearch = (text) => { Object.assign(filters, { text, category: '', organisme: '' }); };
-export const label = (p) => (p.name === p.organisme ? p.name : `${p.organisme} · ${p.name}`);
+export const label = (p) => (p.name === holderOf(p) ? p.name : `${holderOf(p)} · ${p.name}`);
 export const latestOf = (results) => results.reduce((m, r) => (r.date > m ? r.date : m), '');
 
 const RATE_NOTE = {
@@ -76,14 +76,21 @@ function bindSettings(root, actions) {
   for (const [key, patch] of Object.entries(SETTINGS)) {
     for (const el of root.querySelectorAll(`[data-${key}]`)) el.onchange = () => actions.update(el.dataset[key], patch(el));
   }
+  for (const el of root.querySelectorAll('[data-bank]')) el.onchange = () => actions.bank(el.dataset.bank, el.value.trim());
   for (const el of root.querySelectorAll('[data-remove]')) el.onclick = () => actions.remove(el.dataset.remove);
 }
 
-export const placementSettings = (results, actions) => block(`<section class="card"><h2>Réglages des placements</h2>
+/** La banque qui détient le placement ; vide, on revient à l'organisme des fichiers. */
+const bankField = (p) => (bankable(p)
+  ? `<label>Organisme bancaire <input type="text" data-bank="${esc(p.id)}" list="banks" maxlength="60" value="${esc(holderOf(p))}"></label>` : '');
+
+export const placementSettings = (results, actions, banks) => block(`<section class="card"><h2>Réglages des placements</h2>
+  <datalist id="banks">${banks.map((b) => `<option value="${esc(b)}"></option>`).join('')}</datalist>
   ${results.map((r) => {
     const id = esc(r.placement.id);
     return `<fieldset class="setting"><legend>${esc(label(r.placement))}</legend>
       <label>Type <select data-category="${id}">${CATEGORIES.map((c) => `<option ${c === r.placement.category ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      ${bankField(r.placement)}
       <label title="Les versements importés remontent à l’ouverture"><input type="checkbox" data-complete="${id}" ${r.complete ? 'checked' : ''} ${r.value === null ? 'disabled' : ''}> Historique complet</label>
       ${knownTaxes(r.placement) ? '' : `<label>Montants <select data-taxes="${id}">${[['', 'non précisé'], ['brut', 'bruts (avant impôts)'], ['net', 'nets (après impôts)']]
         .map(([v, t]) => `<option value="${v}" ${v === taxesOf(r.placement) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`}
@@ -91,7 +98,7 @@ export const placementSettings = (results, actions) => block(`<section class="ca
   }).join('')}</section>`, (root) => bindSettings(root, actions));
 
 const matching = (results) => results.filter((r) => (!filters.category || r.placement.category === filters.category)
-  && (!filters.organisme || r.placement.organisme === filters.organisme)
+  && (!filters.organisme || holderOf(r.placement) === filters.organisme)
   && normalize(label(r.placement)).includes(normalize(filters.text)));
 
 /** « Liste placements » : seul le tableau est redessiné pendant la saisie. */

@@ -1,4 +1,5 @@
 // Rendement mensuel par organisme, et synthèse par type de placement.
+import { holderOf } from './banks.js';
 import { barChart } from './charts.js';
 import { monthEnd } from './dates.js';
 import { isOpen } from './fold.js';
@@ -19,7 +20,7 @@ const YEAR = 12;
 const figuresOf = (own) => ({ own, total: totals(own), months: monthlyReturns(own), basis: basisOf(own) });
 
 /** Les organismes présents, du plus gros encours au plus petit, avec leurs chiffres. */
-const perOrganisme = (results) => [...groupBy(results, (r) => r.placement.organisme)]
+const perOrganisme = (results) => [...groupBy(results, (r) => holderOf(r.placement))]
   .map(([name, own]) => ({ name, ...figuresOf(own) })).sort((a, b) => b.total.value - a.total.value);
 
 const rateCell = (rate, basis) => [rateHtml(rate, basis), sign(rate)];

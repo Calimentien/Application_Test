@@ -120,6 +120,17 @@ souhaitez, l'organisme prêteur. Réimporter sous le même nom remplace l'éché
 
 ## 5. Suivre vos placements
 
+### Changer un livret, un PER ou un PEA de banque
+
+Ouvrez le placement : dans **Réglages des placements**, le champ **Organisme bancaire** indique sa banque. Choisissez une
+banque déjà connue ou saisissez-en une nouvelle. Le menu, la liste, l'accueil, la Synthèse et la cloche rangent alors le
+placement sous cette banque. Son historique ne change pas. Videz le champ pour revenir à l'organisme d'origine.
+
+![Organisme bancaire d'un placement](manuel/banque.png)
+
+Les fichiers continuent de se rattacher à l'organisme qui les a fournis : un nouveau fichier du même organisme met à
+jour le même placement. Un fichier exporté depuis une autre banque crée un placement distinct.
+
 ### Synthèse
 
 En haut de la page, deux anneaux montrent la **répartition** :

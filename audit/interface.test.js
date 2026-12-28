@@ -303,6 +303,26 @@ describe('usages', () => {
     expect(errors).toEqual([]);
   }, 60000);
 
+  it('un livret se rattache à une banque : le menu et la liste suivent', async () => {
+    const { page, errors } = await open('light');
+    await signIn(page);
+    const id = 'BoursoBank%7CLivret%20A%20au%20nom%20assez%20long';
+    await show(page, `/#/placement/${id}`);
+    const field = page.getByLabel('Organisme bancaire');
+    expect(await field.inputValue()).toBe('BoursoBank');
+    await field.fill('Banque de test');
+    await field.press('Tab');
+    await expect.poll(() => page.locator('#sidebar a', { hasText: 'Banque de test (1)' }).count()).toBe(1);
+    await expect.poll(() => page.locator('#crumbs').innerText()).toContain('Banque de test');
+    await page.reload();
+    await expect.poll(() => field.inputValue()).toBe('Banque de test');
+    await field.fill('');
+    await field.press('Tab');
+    await expect.poll(() => field.inputValue()).toBe('BoursoBank');
+    await expect.poll(() => page.locator('#sidebar a', { hasText: 'Banque de test' }).count()).toBe(0);
+    expect(errors).toEqual([]);
+  }, 60000);
+
   it('l’accueil présente les placements puis les prêts', async () => {
     const { page, errors } = await open('light');
     await signIn(page);

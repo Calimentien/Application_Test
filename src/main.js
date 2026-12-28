@@ -8,9 +8,9 @@ import { bindFolds, isOpen } from './fold.js';
 import { esc } from './format.js';
 import { menu } from './menu.js';
 import { bindBackup, partChoices } from './backup.js';
-import { organismeCounts, organismesOf } from './banks.js';
+import { holderOf, organismeCounts, organismesOf } from './banks.js';
 import { placeOf } from './place.js';
-import { routeOf } from './router.js';
+import { placementPath, routeOf } from './router.js';
 import { setSearch } from './placementviews.js';
 import { emptyState, merge, recordImport, removeLoan, removePlacement, setLoan, updatePlacement } from './store.js';
 import { localStore, serverStore } from './stores.js';
@@ -52,6 +52,12 @@ function saveWithUndo(next, message) {
 const actions = {
   delay: (type, months) => save({ ...state, delays: { ...state.delays, [type]: months } }),
   update: (id, patch) => save(updatePlacement(state, id, patch)),
+  bank(id, value) {
+    const banque = value && value !== state.placements[id].organisme ? value : undefined;
+    save(updatePlacement(state, id, { banque }));
+    // La page d'un organisme ne contient plus ce placement : on le suit.
+    if (routeOf(location.hash).page === 'organisme') location.hash = placementPath(id);
+  },
   lender: (name, organisme) => save(setLoan(state, name, state.loans[name].schedule, organisme)),
   removeLoan: (name) => { if (confirm('Supprimer ce prêt et son échéancier ?')) save(removeLoan(state, name)); },
   remove: (id) => { if (confirm('Supprimer ce placement et tout son historique ?')) save(removePlacement(state, id)); },

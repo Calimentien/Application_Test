@@ -11,7 +11,7 @@ import { analyseAll } from '../src/perf.js';
 import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/formats/releve.js';
 import { isLivret, readLivret } from '../src/formats/livret.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
-import { byBank, organismeCounts } from '../src/banks.js';
+import { byBank, holderOf, knownBanks, organismeCounts } from '../src/banks.js';
 import { OTHERS, slices } from '../src/donut.js';
 import { bell, bulb, isStale, lastDataOf, staleData } from '../src/alerts.js';
 import { formatVersion } from '../version.js';
@@ -540,5 +540,39 @@ describe('répartition en anneau', () => {
     expect(list).toHaveLength(8);
     expect(list.at(-1)).toMatchObject({ name: OTHERS, others: true, amount: 6 });
     expect(list.at(-1).rows.map((r) => r.name)).toEqual(['O8', 'O9', 'O10']);
+  });
+});
+
+describe('banque d’un placement', () => {
+  const record = (organisme, name, value) => ({ id: `${organisme}|${name}`, organisme, name, date: '2026-01-01', value });
+  const data = { values: [record('BoursoBank', 'Livret A', 100), record('BoursoBank', 'PER', 200)], flows: [] };
+  const state = merge(emptyState(), data, 'Livrets').state;
+  const moved = updatePlacement(state, 'BoursoBank|PER', { banque: 'BNP Paribas' });
+
+  it('le placement est rangé sous sa banque, sans changer d’identité', () => {
+    expect(organismeCounts(moved.placements)).toEqual([['BNP Paribas', 1], ['BoursoBank', 1]]);
+    expect(holderOf(moved.placements['BoursoBank|PER'])).toBe('BNP Paribas');
+    expect(isValidState(moved)).toBe(true);
+    expect(isValidState(updatePlacement(state, 'BoursoBank|PER', { banque: 3 }))).toBe(false);
+  });
+
+  it('un nouvel import du même fichier garde la banque choisie', () => {
+    const next = merge(moved, data, 'Livrets').state;
+    expect(next.placements['BoursoBank|PER'].banque).toBe('BNP Paribas');
+    expect(next.values).toHaveLength(2);
+  });
+
+  it('les banques des prêts et des placements sont proposées ensemble', () => {
+    expect(knownBanks(setLoan(moved, 'Maison', [['2026-01-05', 1, 1, 0, 0, 0]], 'Crédit Modèle'))).toEqual(['BNP Paribas', 'BoursoBank', 'Crédit Modèle']);
+  });
+
+  it('la sauvegarde d’une banque se restaure sans doublon, même après un nouveau changement', () => {
+    const part = extract(moved, { organisme: 'BNP Paribas' });
+    expect(Object.keys(part.placements)).toEqual(['BoursoBank|PER']);
+    for (const current of [moved, state]) {
+      const back = restorePart(current, part);
+      expect(back.values.map((v) => v.id).sort()).toEqual(['BoursoBank|Livret A', 'BoursoBank|PER']);
+      expect(back.placements['BoursoBank|PER'].banque).toBe('BNP Paribas');
+    }
   });
 });
