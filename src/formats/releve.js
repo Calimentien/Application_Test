@@ -1,7 +1,7 @@
 // Relevés de compte Swaper, PeerBerry et Hive5 (une ligne par opération) : la valeur du compte est reconstituée.
 import { normalize } from '../import.js';
 import { parseDate, parseNumber } from '../parse.js';
-import { account } from './compte.js';
+import { account, combine, incomplete } from './compte.js';
 
 // V : dépôt, R : retrait, I : investissement, C : capital récupéré, T : intérêts,
 // P : remboursement dont le relevé ne dit pas la part de capital.
@@ -64,31 +64,12 @@ function operationsOf({ organisme, columns, codes, unsigned }, rows) {
   });
 }
 
-const byDay = (operations) => operations.reduce((days, op) => days.set(op[0], [...(days.get(op[0]) ?? []), op]), new Map());
-
-/**
- * Réunit les opérations déjà importées et celles du fichier, ce qui permet d'importer par périodes.
- * Pour une date présente des deux côtés, on garde la version la plus fournie.
- */
-function combine(known, added) {
-  const days = byDay(known);
-  const fresh = byDay(added);
-  const range = (map) => [...map.keys()].sort();
-  const [before, after] = [range(days), range(fresh)];
-  if (before.length && (after[0] > before.at(-1) || after.at(-1) < before[0])) {
-    throw new Error(`il manque une période : l’export doit reprendre une date déjà importée (du ${before[0]} au ${before.at(-1)}).`);
-  }
-  for (const [date, ops] of fresh) if (ops.length >= (days.get(date)?.length ?? 0)) days.set(date, ops);
-  return [...days].sort(([a], [b]) => a.localeCompare(b));
-}
-
 /** Part de capital d'un remboursement global, connaissant la mise qui reste due sur ce prêt. */
 function capitalOf(amount, due) {
   if (amount >= due) return due; // le prêt est soldé, le surplus sont les intérêts
   return amount > due * MAX_INTEREST ? amount : 0;
 }
 
-const incomplete = () => new Error('export incomplet : commencez par les opérations depuis l’ouverture du compte.');
 
 /** `known` : les opérations des imports précédents (details.operations). */
 function read(format, rows, known = []) {

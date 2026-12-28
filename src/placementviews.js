@@ -3,7 +3,7 @@ import { day, esc, eur, sign } from './format.js';
 import { CATEGORIES, normalize } from './import.js';
 import { totals } from './perf.js';
 import { orgPath } from './router.js';
-import { basisOf, isKnownOrganisme, rateHtml, taxesOf } from './taxes.js';
+import { basisOf, knownTaxes, rateHtml, taxesOf } from './taxes.js';
 import { cardTable } from './ui.js';
 
 const filters = { text: '', category: '', organisme: '' };
@@ -36,7 +36,7 @@ export const placementSettings = (results) => `<section class="card"><h2>Réglag
     return `<fieldset class="setting"><legend>${esc(label(r.placement))}</legend>
       <label>Type <select data-category="${id}">${CATEGORIES.map((c) => `<option ${c === r.placement.category ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
       <label title="Les versements importés remontent à l’ouverture"><input type="checkbox" data-complete="${id}" ${r.complete ? 'checked' : ''} ${r.value === null ? 'disabled' : ''}> Historique complet</label>
-      ${isKnownOrganisme(r.placement.organisme) ? '' : `<label>Montants <select data-taxes="${id}">${[['', 'non précisé'], ['brut', 'bruts (avant impôts)'], ['net', 'nets (après impôts)']]
+      ${knownTaxes(r.placement) ? '' : `<label>Montants <select data-taxes="${id}">${[['', 'non précisé'], ['brut', 'bruts (avant impôts)'], ['net', 'nets (après impôts)']]
         .map(([v, t]) => `<option value="${v}" ${v === taxesOf(r.placement) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`}
       <button class="danger" data-remove="${id}">Supprimer</button></fieldset>`;
   }).join('')}</section>`;

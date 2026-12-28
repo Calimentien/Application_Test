@@ -23,8 +23,8 @@ async function readRows(file) {
 }
 
 /** Les relevés d'opérations complètent ce qui a déjà été importé ; les autres moteurs l'ignorent. */
-function recognised({ organisme, category, read }, rows, state) {
-  const known = state.placements[`${organisme}|${organisme}`]?.details?.operations;
+function recognised({ organisme, category, read, name }, rows, state) {
+  const known = state.placements[`${organisme}|${name?.(rows) ?? organisme}`]?.details?.operations;
   return { result: read(rows, known), organisme, category };
 }
 

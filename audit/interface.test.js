@@ -9,13 +9,14 @@ import { createApp } from '../server/app.js';
 import { setPassword } from '../server/auth.js';
 import { createStorage } from '../server/storage.js';
 import { readBienPreter } from '../src/formats/bienpreter.js';
+import { readLivret } from '../src/formats/livret.js';
 import { demoData } from '../src/demo.js';
 import { emptyState, merge, setLoan } from '../src/store.js';
 import { readPeerBerry, readSwaper } from '../src/formats/releve.js';
 
 const WIDTHS = [1280, 1100, 960, 900, 390, 320];
 const PAGES = ['/#/accueil', '/#/synthese', '/#/comparaison', '/#/placements', '/#/prets', '/#/prets/Pr%C3%AAt%20d%E2%80%99exemple', '/#/organisme/Exemple%20Vie',
-  '/#/organisme/Bienpr%C3%AAter', '/#/organisme/Swaper', '/#/organisme/PeerBerry',
+  '/#/organisme/Bienpr%C3%AAter', '/#/organisme/Swaper', '/#/organisme/PeerBerry', '/#/organisme/BoursoBank',
   '/#/import', '/#/donnees', '/admin', '/activites', '/compte'];
 const password = 'mot-de-passe-d-audit';
 
@@ -37,9 +38,14 @@ function fakeState() {
     [1, '2025-01-01', 'DEPOSIT', '3000', 'EUR', 0, null, null], [2, '2025-01-05', 'INVESTMENT', '-2500', 'EUR', 7, 'X', 'CURRENT'],
     [3, '2025-08-01', 'REPAYMENT_INTEREST', '90', 'EUR', 7, 'X', 'CURRENT'],
   ]);
+  const livret = readLivret([['Date Opération', 'Date Valeur', 'Libellé', 'Solde', 'Numéro Compte', 'Libellé Compte', 'Solde'],
+    ['2024-01-02', '2024-01-02', 'VIR Virement interne', 1000, '000', 'Livret A au nom assez long', 1000],
+    ['2025-01-02', '2024-12-31', '*INTER.BRUTS 31/12/24', 30, '000', 'Livret A au nom assez long', 1000],
+  ]);
   const demo = demoData();
   let state = merge(merge(emptyState(), demo, 'Autre').state, loans, 'Crowdlending').state;
   state = merge(merge(state, swaper, 'Crowdlending').state, peerberry, 'Crowdlending').state;
+  state = merge(state, livret, 'Livrets').state;
   for (const [id, category] of Object.entries(demo.categories)) state.placements[id].category = category;
   // Prêt inventé, assez long pour remplir la page.
   const schedule = Array.from({ length: 240 }, (_, i) => [new Date(Date.UTC(2020, i, 5)).toISOString().slice(0, 10), 1070, 1000, 50, 20, 240000 - 1000 * (i + 1)]);

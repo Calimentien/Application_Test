@@ -1,10 +1,20 @@
-// Détail d'un compte de prêts : ce que son moteur a calculé.
+// Détail d'un compte (prêts ou livret) : ce que son moteur a calculé.
 import { isOpen } from './fold.js';
 import { day, esc, euros } from './format.js';
 import { tileRow } from './ui.js';
 
-export function loanDetails({ id, details: d }) {
+/** Un livret n'a que des intérêts, versés une fois par an. */
+function savingsDetails(d) {
+  const years = new Map();
+  for (const m of d.months) years.set(m.month.slice(0, 4), (years.get(m.month.slice(0, 4)) ?? 0) + Math.round(m.interest * 100));
+  return `<div class="card"><h2>Intérêts reçus : ${euros(d.interest)}</h2><div class="table-wrap"><table>
+    <thead><tr><th>Année</th><th>Intérêts</th></tr></thead>
+    <tbody>${[...years].reverse().map(([year, cents]) => `<tr><td>${year}</td><td>${euros(cents / 100)}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+
+export function accountDetails({ id, details: d }) {
   if (!d) return '';
+  if (d.lent === undefined) return savingsDetails(d);
   // Certains relevés ne contiennent aucun prélèvement : ni tuile ni colonnes dans ce cas.
   const taxed = d.tax !== undefined;
   const cells = (m) => [m.capital, m.interest, ...(taxed ? [m.tax, m.interest - m.tax] : [])].map((v) => `<td>${euros(v)}</td>`).join('');

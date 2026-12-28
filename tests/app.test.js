@@ -8,6 +8,7 @@ import { isPremiereBrique, readPremiereBrique } from '../src/formats/premierebri
 import { basisOf } from '../src/taxes.js';
 import { analyseAll } from '../src/perf.js';
 import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/formats/releve.js';
+import { isLivret, readLivret } from '../src/formats/livret.js';
 import { lastDataOf } from '../src/views.js';
 import { formatVersion } from '../version.js';
 import { routeOf } from '../src/router.js';
@@ -402,5 +403,35 @@ describe('rendement brut ou net', () => {
     expect(basisOf([of('Swaper'), of('Bienprêter')])).toBe('brut + net');
     expect(basisOf([of('Swaper'), of('Ma banque')])).toBe('brut/net ?');
     expect(isValidState({ ...emptyState(), placements: { a: { id: 'a', organisme: 'o', name: 'n', taxes: 'autre' } } })).toBe(false);
+  });
+});
+
+describe('Livret BoursoBank', () => {
+  const header = ['Date Opération', 'Date Valeur', 'Libellé', 'Solde', 'Numéro Compte', 'Libellé Compte', 'Solde'];
+  const line = (booked, value, label, amount, balance) => [booked, value, label, amount, '000', 'Livret A (test)', balance];
+  const opened = ['2024-01-02', '2024-01-02', 'VIR Virement interne', '1 000,00', '000', 'Livret A (test)', 1000];
+  // Le solde de la ligne d'intérêts ne les compte pas encore : sa date de valeur précède son enregistrement.
+  const interest = line('2025-01-02', '2024-12-31', '*INTER.BRUTS 31/12/24', '30,00', 1000);
+  const out = line('2025-03-01', '2025-03-01', 'VIR Virement depuis LIVRET A', '-30,00', 1000);
+  const file = [header, out, interest, opened];
+
+  it('reconstitue le solde, et sépare les intérêts des versements', () => {
+    expect(isLivret(file)).toBe(true);
+    const r = readLivret(file);
+    expect(r.values.map((v) => [v.name, v.date, v.value])).toEqual([
+      ['Livret A (test)', '2024-01-02', 1000], ['Livret A (test)', '2024-12-31', 1030], ['Livret A (test)', '2025-03-01', 1000]]);
+    // Une opération en cours d'année ne reste pas un relevé après l'import suivant.
+    const later = [header, line('2025-04-01', '2025-04-01', 'VIR', '5,00', 1000), ...file.slice(1)];
+    const state = merge(merge(emptyState(), r, 'Livrets').state, readLivret(later), 'Livrets').state;
+    expect(state.values.map((v) => v.date)).toEqual(['2024-01-02', '2024-12-31', '2025-04-01']);
+    expect(r.flows.map((f) => [f.kind, f.amount])).toEqual([['versement', 1000], ['retrait', 30]]);
+    expect(r.details['BoursoBank|Livret A (test)']).toMatchObject({ interest: 30 });
+    expect(isValidState(merge(emptyState(), r, 'Livrets').state)).toBe(true);
+  });
+
+  it('complète par périodes, mais refuse un premier import tronqué', () => {
+    const known = readLivret([header, interest, opened]).details['BoursoBank|Livret A (test)'].operations;
+    expect(() => readLivret([header, out, interest])).toThrow('incomplet');
+    expect(readLivret([header, out, interest], known).values.at(-1).value).toBe(1000);
   });
 });

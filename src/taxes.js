@@ -3,8 +3,11 @@ import { pct } from './format.js';
 import { formatOf } from './formats/index.js';
 
 // Les exports reconnus disent ce qu'ils contiennent ; pour les autres placements, l'utilisateur le précise.
-export const isKnownOrganisme = (organisme) => !!formatOf(organisme);
-export const taxesOf = (placement) => formatOf(placement.organisme)?.taxes ?? (placement.taxes || '');
+export function knownTaxes({ organisme, name }) {
+  const taxes = formatOf(organisme)?.taxes;
+  return (typeof taxes === 'function' ? taxes(name) : taxes) || '';
+}
+export const taxesOf = (placement) => knownTaxes(placement) || placement.taxes || '';
 
 /** La mention d'un taux calculé sur plusieurs placements. */
 export function basisOf(results) {

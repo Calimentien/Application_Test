@@ -3,7 +3,7 @@ import { CATEGORIES } from './import.js';
 import { analyseAll, days, totalSeries, totals } from './perf.js';
 import { barChart, hideTip, lineChart, showTip } from './charts.js';
 import { day, esc, eur, pct, sign, todayIso } from './format.js';
-import { loanDetails } from './accountview.js';
+import { accountDetails } from './accountview.js';
 import { bindPlacementFilters, label, latestOf, placementList, placementSettings, placementTable } from './placementviews.js';
 import { orgPath } from './router.js';
 import { legend, tileRow } from './ui.js';
@@ -174,7 +174,7 @@ export function renderView(root, state, route, actions, readOnly = false) {
   else if (route.page === 'placements') root.innerHTML = placementList(organismesOf(state), own);
   else {
     const dated = lastData(state, route.name);
-    root.innerHTML = `<p class="muted">${dated[0].toUpperCase()}${dated.slice(1)}</p>${tiles(own)}${own.map((r) => loanDetails(r.placement)).join('')}${history()}${monthlySection(own)}${comparison(own, view)}
+    root.innerHTML = `<p class="muted">${dated[0].toUpperCase()}${dated.slice(1)}</p>${tiles(own)}${own.map((r) => accountDetails(r.placement)).join('')}${history()}${monthlySection(own)}${comparison(own, view)}
       <section class="card"><h2>Placements</h2>${placementTable(own)}</section>${readOnly ? '' : placementSettings(own)}`;
   }
 

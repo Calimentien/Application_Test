@@ -17,7 +17,12 @@ export function merge(state, { values, flows, details = {} }, category) {
   // Détail propre à un organisme : on garde celui de l'export le plus récent.
   for (const [id, detail] of Object.entries(details)) {
     const placement = next.placements[id];
-    if (placement && !(placement.details?.date > detail.date)) placement.details = detail;
+    if (!placement || placement.details?.date > detail.date) continue;
+    placement.details = detail;
+    if (detail.rewrites) {
+      const dates = new Set(values.filter((v) => v.id === id).map((v) => v.date));
+      next.values = next.values.filter((v) => v.id !== id || dates.has(v.date));
+    }
   }
 
   const byDate = new Map(next.values.map((v) => [`${v.id}|${v.date}`, v]));
