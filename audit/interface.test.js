@@ -143,6 +143,11 @@ describe.each(['light', 'dark'])('thème %s', (scheme) => {
       for (const path of PAGES) {
         await show(page, path);
         await check(`${path} à ${width} px`);
+        // Les polices diffèrent d'un appareil à l'autre : sur le plus petit écran, on élargit le texte.
+        if (width === Math.min(...WIDTHS)) {
+          await page.addStyleTag({ content: 'body, body * { letter-spacing: .06em !important }' });
+          await check(`${path} à ${width} px, police large`);
+        }
       }
     }
     expect([...found, ...errors]).toEqual([]);
