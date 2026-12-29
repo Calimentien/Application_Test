@@ -15,6 +15,7 @@ import { isAfranga, readAfranga } from '../src/formats/afranga.js';
 import { isBondora, readBondora } from '../src/formats/bondora.js';
 import { isDebitum, readDebitum } from '../src/formats/debitum.js';
 import { isLendermarket, readLendermarket } from '../src/formats/lendermarket.js';
+import { isMaclear, readMaclear } from '../src/formats/maclear.js';
 import { isNectaro, readNectaro } from '../src/formats/nectaro.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
 import { byBank, holderOf, knownBanks, nameOf, organismeCounts } from '../src/banks.js';
@@ -801,5 +802,40 @@ describe('Lendermarket', () => {
     expect(next.values.at(-1).value).toBe(1012.5);
     expect(next.details['Lendermarket|Lendermarket'].openLoans).toBeUndefined();
     expect(() => readLendermarket([header, line('2025-01-01', '', 'Autre', '1')])).toThrow('inconnu');
+  });
+});
+
+describe('Maclear', () => {
+  const summary = (from, opening, to, closing, lines) => [['Summary transaction', 'Amount', 'Currency'], [`Opening balance (${from})`, String(opening), 'EUR'],
+    ...Object.entries(lines).map(([title, amount]) => [title, String(amount), 'EUR']), [`Closing balance (${to})`, String(closing), 'EUR']];
+  const first = summary('01.01.2025', 0, '30.06.2025', 110, { Deposits: 1000, Investments: -900, 'Interest payments': 10 });
+  const later = summary('30.06.2025', 110, '20.07.2025', 140, { Deposits: 500, Investments: -600, 'Principal repayments': 100, 'Interest payments': 20, Cashback: 10 });
+  const id = 'Maclear|Maclear';
+  const add = (state, rows) => merge(state, readMaclear(rows, state.placements[id]?.details.operations), 'Crowdlending').state;
+
+  it('valeur, versements et gain depuis le résumé ; sans dates, pas de mois inventé', () => {
+    expect(isMaclear(first)).toBe(true);
+    const r = readMaclear(first);
+    expect(r.values.map((v) => [v.date, v.value])).toEqual([['2025-06-30', 1010]]);
+    expect(r.flows.map((f) => [f.date, f.kind, f.amount])).toEqual([['2025-06-30', 'versement', 1000]]);
+    expect(r.details[id]).toMatchObject({ lent: 900, cash: 110, interest: 10, capital: 0, months: [] });
+  });
+  it('un résumé suivant ou un nouvel export depuis l’ouverture date ce qui a changé', () => {
+    const state = add(add(emptyState(), first), later);
+    expect(state.values.map((v) => v.value)).toEqual([1010, 1540]);
+    expect(state.flows.map((f) => [f.date, f.amount])).toEqual([['2025-06-30', 1000], ['2025-07-20', 500]]);
+    expect(state.placements[id].details).toMatchObject({ lent: 1400, cash: 140, interest: 30, capital: 100, bonus: 10, months: [{ month: '2025-07', capital: 100, interest: 20 }] });
+    const whole = summary('01.01.2025', 0, '20.07.2025', 140, { Deposits: 1500, Investments: -1500, 'Principal repayments': 100, 'Interest payments': 30, Cashback: 10 });
+    expect(add(add(emptyState(), first), whole).values).toEqual(state.values);
+    expect(isValidState(state)).toBe(true);
+  });
+  it('un export plus ancien répartit autrement les versements, sans les compter deux fois', () => {
+    const older = summary('01.01.2025', 0, '31.03.2025', 0, { Deposits: 400, Investments: -400 });
+    const state = add(add(emptyState(), first), older);
+    expect(state.flows.map((f) => [f.date, f.amount])).toEqual([['2025-03-31', 400], ['2025-06-30', 600]]);
+  });
+  it('refuse une période sans son début et une rubrique inconnue', () => {
+    expect(() => readMaclear(later)).toThrow('depuis l’ouverture');
+    expect(() => readMaclear(summary('01.01.2025', 0, '30.06.2025', 0, { Autre: 1 }))).toThrow('inconnue');
   });
 });

@@ -5,6 +5,7 @@ import { isBondora, readBondora } from './bondora.js';
 import { isDebitum, readDebitum } from './debitum.js';
 import { isLendermarket, readLendermarket } from './lendermarket.js';
 import { isLivret, livretName, readLivret } from './livret.js';
+import { isMaclear, readMaclear } from './maclear.js';
 import { isNectaro, readNectaro } from './nectaro.js';
 import { dateInName, isPerOperations, isPerPositions, readPerOperations, readPerPositions } from './per.js';
 import { isPremiereBrique, readPremiereBrique } from './premierebrique.js';
@@ -37,6 +38,7 @@ export const FORMATS = [
   { organisme: 'Debitum', category: 'Crowdlending', taxes: 'net', workbook: true, matches: isDebitum, read: readDebitum },
   { organisme: 'Nectaro', category: 'Crowdlending', taxes: 'net', workbook: true, matches: isNectaro, read: readNectaro },
   { organisme: 'Lendermarket', category: 'Crowdlending', taxes: 'brut', matches: isLendermarket, read: readLendermarket },
+  { organisme: 'Maclear', category: 'Crowdlending', taxes: 'brut', matches: isMaclear, read: readMaclear },
   { organisme: 'La Première Brique', category: 'Crowdfunding', taxes: 'brut', workbook: true, matches: isPremiereBrique, read: readPremiereBrique },
   { organisme: 'BoursoBank', category: 'Livrets', taxes: boursoTaxes, name: livretName, matches: isLivret, read: readLivret },
   { ...PER, part: 'le fichier des opérations (Excel)', matches: isPerOperations, read: readPerOperations },

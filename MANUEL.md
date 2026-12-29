@@ -90,11 +90,17 @@ revient en arrière, tant que vous ne changez pas de page. Réimporter un même 
 | Bondora (Go & Grow) | Relevé de compte (Excel) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Debitum | Relevé de compte (Excel, « Account statement ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Lendermarket | Relevé de compte (Excel ou CSV, une colonne par information) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
+| Maclear | Résumé des transactions (Excel, « Summary transaction ») | Voir « Maclear » ci-dessous |
 | Nectaro | Relevé de compte (Excel, avec la feuille « Portefeuille ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Swaper, PeerBerry, Hive5 | Relevé de compte | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | La Première Brique | Classeur « Mes prêts » et « Mes revenus » | Les liquidités du compte n'y figurent pas |
 | BoursoBank, compte d'épargne | Export CSV du compte | Le premier import part de l'ouverture du compte |
 | BoursoBank, PER | **Deux fichiers Excel** : opérations et positions | À choisir ensemble, ou le second quand l'application le demande |
+
+**Maclear** ne donne que des totaux sur une période. Commencez par un export depuis l'ouverture du compte : la valeur et
+le gain sont exacts à sa date, mais aucun rendement annuel ne peut encore être calculé. Importez ensuite un export
+chaque mois (depuis l'ouverture, ou depuis la date du précédent) : les versements, les intérêts et le rendement sont
+alors datés au mois. Pour retrouver le passé, importez aussi des exports arrêtés à la fin de mois passés.
 
 Pour le PER, la date de la valeur est lue dans le nom d'origine du fichier. Si vous l'avez renommé, l'application vous
 la demande.

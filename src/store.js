@@ -50,6 +50,7 @@ function newFlows(known, incoming) {
 export function merge(state, { values, flows, details = {} }, category) {
   const placements = addPlacements(state.placements, [...values, ...flows], category);
   let known = state.values;
+  let movements = state.flows;
   // Détail propre à un organisme : on garde celui de l'export le plus récent.
   for (const [id, detail] of Object.entries(details)) {
     if (!placements[id] || placements[id].details?.date > detail.date) continue;
@@ -57,11 +58,13 @@ export function merge(state, { values, flows, details = {} }, category) {
     if (!detail.rewrites) continue;
     const dates = new Set(values.filter((v) => v.id === id).map((v) => v.date));
     known = known.filter((v) => v.id !== id || dates.has(v.date));
+    const moves = new Set(flows.filter((f) => f.id === id).map(flowKey));
+    movements = movements.filter((f) => f.id !== id || moves.has(flowKey(f)));
   }
   const merged = mergeValues(known, values);
-  const added = newFlows(state.flows, flows);
+  const added = newFlows(movements, flows);
   return {
-    state: { ...state, placements, values: merged.values, flows: [...state.flows, ...added].sort(byDate) },
+    state: { ...state, placements, values: merged.values, flows: [...movements, ...added].sort(byDate) },
     added: merged.added + added.length,
     updated: merged.updated,
   };

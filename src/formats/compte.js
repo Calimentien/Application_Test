@@ -23,7 +23,7 @@ export function account(organisme, unit = 100, name = organisme) {
       months.set(month, m);
     },
     /** Totaux et mois en euros ; lent, cash et bonus sont en unités, le reste est recopié tel quel. */
-    result({ lent, cash, bonus = 0, keys = ['capital', 'interest'], ...rest }) {
+    result({ lent, cash, bonus = 0, keys = ['capital', 'interest'], totals = {}, ...rest }) {
       const list = [...months.values()];
       const total = (key) => euros(list.reduce((s, m) => s + (m[key] ?? 0), 0));
       const details = {
@@ -32,6 +32,7 @@ export function account(organisme, unit = 100, name = organisme) {
         ...(cash !== undefined && { cash: euros(cash) }),
         ...rest,
         ...Object.fromEntries(keys.map((key) => [key, total(key)])),
+        ...totals, // donnés par le relevé lui-même quand tout ne peut pas être placé dans un mois
         bonus: euros(bonus),
         months: list.map((m) => ({ month: m.month, ...Object.fromEntries(keys.map((key) => [key, euros(m[key] ?? 0)])) })),
       };

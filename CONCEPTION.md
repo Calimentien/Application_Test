@@ -93,6 +93,9 @@ sequenceDiagram
 | `links` | site Internet (https) de chaque organisme, sous le nom qui l'affiche (banque ou prêteur) |
 | `delays`, `imports` | délais des notifications, historique des fichiers |
 
+Un moteur qui recalcule tout son historique à chaque import (livret, Maclear) pose `rewrites` dans son détail :
+`merge` remplace alors les relevés et les mouvements de ce compte.
+
 ## Règles à respecter
 
 1. **Un état n'est jamais modifié.** Chaque fonction de `store.js` en renvoie un nouveau, qui partage ce qui n'a pas
