@@ -14,6 +14,7 @@ import { isLivret, readLivret } from '../src/formats/livret.js';
 import { isAfranga, readAfranga } from '../src/formats/afranga.js';
 import { isBondora, readBondora } from '../src/formats/bondora.js';
 import { isDebitum, readDebitum } from '../src/formats/debitum.js';
+import { isLendermarket, readLendermarket } from '../src/formats/lendermarket.js';
 import { isNectaro, readNectaro } from '../src/formats/nectaro.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
 import { byBank, holderOf, knownBanks, nameOf, organismeCounts } from '../src/banks.js';
@@ -767,5 +768,38 @@ describe('Bondora', () => {
     expect(() => readBondora(workbook(rows.slice(2)))).toThrow('incomplet');
     expect(() => readBondora(workbook([...rows, ['04/04/2025', 'Frais', null, 1, 899.16]]))).toThrow('inconnu');
     expect(() => readBondora(workbook([...rows, ['04/04/2025', 'Paiement SEPA', 5, null, 999]]))).toThrow('incohérent');
+  });
+});
+
+describe('Lendermarket', () => {
+  // Données inventées, avec les colonnes de l'export.
+  const header = ['Record Date', 'Entry Date', 'Loan ID', 'Investment ID', 'Loan Originator', 'Payment Type', 'Amount', 'Balance', 'Currency'];
+  const line = (date, investment, type, amount) => [date, date, '', investment, 'X', type, amount, '', 'EUR'];
+  const rows = [header,
+    line('2025-01-01', '', 'Deposit', '1000.00'),
+    line('2025-01-01', '', 'Campaign rewards and Bonuses', '10.00'),
+    line('2025-01-02', 'a', 'Investment', '-500.00'),
+    line('2025-01-02', 'b', 'Investment', '-100.00'),
+    line('2025-02-01', 'b', 'Loan repayment principal received', '60.00'),
+    line('2025-02-01', 'b', 'Loan buyback principal received', '40.00'),
+    line('2025-02-01', 'b', 'Loan repayment interest received', '1.00'),
+    line('2025-02-01', 'b', 'Loan buyback delayed interest received', '0.50'),
+  ];
+
+  it('reconstitue la valeur et n’enregistre qu’un total par jour et par type', () => {
+    expect(isLendermarket(rows)).toBe(true);
+    const r = readLendermarket(rows);
+    expect(r.flows.map((f) => [f.kind, f.amount])).toEqual([['versement', 1000]]);
+    expect(r.values.at(-1).value).toBe(1011.5);
+    expect(r.details['Lendermarket|Lendermarket']).toMatchObject({ lent: 500, cash: 511.5, capital: 100, interest: 1.5, bonus: 10, openLoans: 1, closedLoans: 1 });
+    expect(r.details['Lendermarket|Lendermarket'].operations).toHaveLength(5);
+  });
+  it('sans les achats dans le fichier, ne compte pas les prêts ; refuse un type inconnu', () => {
+    const reward = line('2025-01-15', '', 'Campaign rewards and Bonuses', '1.00');
+    const known = readLendermarket([...rows.slice(0, 5), reward]).details['Lendermarket|Lendermarket'].operations;
+    const next = readLendermarket([header, reward, ...rows.slice(5)], known);
+    expect(next.values.at(-1).value).toBe(1012.5);
+    expect(next.details['Lendermarket|Lendermarket'].openLoans).toBeUndefined();
+    expect(() => readLendermarket([header, line('2025-01-01', '', 'Autre', '1')])).toThrow('inconnu');
   });
 });

@@ -89,6 +89,7 @@ revient en arrière, tant que vous ne changez pas de page. Réimporter un même 
 | Afranga | Relevé de compte (Excel) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Bondora (Go & Grow) | Relevé de compte (Excel) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Debitum | Relevé de compte (Excel, « Account statement ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
+| Lendermarket | Relevé de compte (Excel ou CSV, une colonne par information) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Nectaro | Relevé de compte (Excel, avec la feuille « Portefeuille ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Swaper, PeerBerry, Hive5 | Relevé de compte | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | La Première Brique | Classeur « Mes prêts » et « Mes revenus » | Les liquidités du compte n'y figurent pas |

@@ -21,7 +21,8 @@ export function accountDetails({ id, details: d }) {
   const rows = [...d.months].reverse().map((m) => `<tr><td>${m.month.split('-').reverse().join('/')}</td>${cells(m)}</tr>`).join('');
   return `<h2 class="section">Détail des prêts au ${day(d.date)}</h2>
     ${tileRow([
-      ['Capital en cours de prêt', euros(d.lent), '', `${d.openLoans} prêt(s) en cours, ${d.closedLoans} remboursé(s)`],
+      // Un import partiel ne permet pas toujours de compter les prêts.
+      ['Capital en cours de prêt', euros(d.lent), '', d.openLoans === undefined ? '' : `${d.openLoans} prêt(s) en cours, ${d.closedLoans} remboursé(s)`],
       ...(d.cash === undefined ? [] : [['Liquidités sur le compte', euros(d.cash)]]),
       ['Intérêts bruts reçus', euros(d.interest)],
       ...(taxed ? [
