@@ -1,8 +1,7 @@
 // Relevé de compte Lendermarket (Excel ou CSV), une ligne par opération : des dizaines de milliers de lignes.
 import { normalize } from '../import.js';
-import { groupBy } from '../lists.js';
 import { parseDate, parseNumber } from '../parse.js';
-import { account, combine, replay } from './compte.js';
+import { fromLines } from './compte.js';
 
 const ORGANISME = 'Lendermarket';
 const COLUMNS = { date: 'record date', investment: 'investment id', originator: 'loan originator', type: 'payment type', amount: 'amount' };
@@ -14,7 +13,6 @@ const CODES = {
   'loan buyback interest received': 'T', 'loan buyback delayed interest received': 'T',
   'loan extension interest received': 'T',
 };
-const UNIT = 100;
 
 const columnsOf = (rows) => {
   const headers = (rows[0] ?? []).map(normalize);
@@ -28,33 +26,12 @@ function lineOf(row, col) {
   const date = parseDate(row[col.date]);
   const amount = parseNumber(row[col.amount]);
   if (!date || amount === null) throw new Error('une ligne n’a pas de date ou de montant lisible.');
-  return { date, code, investment: String(row[col.investment] ?? ''), amount: Math.round(amount * UNIT) };
-}
-
-/** Prêts en cours et remboursés ; rien si le fichier ne contient pas l'achat de chaque prêt remboursé. */
-function loanCounts(lines) {
-  const left = new Map();
-  for (const { code, investment, amount } of lines) if (code === 'I') left.set(investment, (left.get(investment) ?? 0) - amount);
-  for (const { code, investment, amount } of lines) {
-    if (code !== 'C') continue;
-    if (!left.has(investment)) return {};
-    left.set(investment, left.get(investment) - amount);
-  }
-  const openLoans = [...left.values()].filter((v) => v > 0).length;
-  return { openLoans, closedLoans: left.size - openLoans };
+  return { date, code, investment: String(row[col.investment] ?? ''), amount: Math.round(amount * 100) };
 }
 
 /** `known` : les totaux par jour des imports précédents, pour pouvoir importer par périodes. */
 export function readLendermarket(rows, known = []) {
   const col = columnsOf(rows);
   const lines = rows.slice(1).filter((r) => normalize(r[col.type])).map((r) => lineOf(r, col));
-  if (!lines.length) return { values: [], flows: [], skipped: 0 };
-  // On n'enregistre qu'un total par jour et par type : le détail pèserait des centaines de kilo-octets.
-  const totals = [...groupBy(lines, (l) => `${l.date}|${l.code}`).values()]
-    .map((list) => [list[0].date, list[0].code, '', list.reduce((s, l) => s + l.amount, 0)]);
-  const days = combine(known, totals);
-
-  const compte = account(ORGANISME, UNIT);
-  const { cash, lent, bonus } = replay(compte, days, UNIT);
-  return compte.result({ lent, cash, bonus, ...loanCounts(lines), operations: days.flatMap(([, operations]) => operations) });
+  return fromLines(ORGANISME, lines, known);
 }

@@ -15,6 +15,7 @@ import { isAfranga, readAfranga } from '../src/formats/afranga.js';
 import { isBondora, readBondora } from '../src/formats/bondora.js';
 import { isDebitum, readDebitum } from '../src/formats/debitum.js';
 import { isLendermarket, readLendermarket } from '../src/formats/lendermarket.js';
+import { isLoanch, readLoanch } from '../src/formats/loanch.js';
 import { isMaclear, readMaclear } from '../src/formats/maclear.js';
 import { isNectaro, readNectaro } from '../src/formats/nectaro.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
@@ -837,5 +838,25 @@ describe('Maclear', () => {
   it('refuse une période sans son début et une rubrique inconnue', () => {
     expect(() => readMaclear(later)).toThrow('depuis l’ouverture');
     expect(() => readMaclear(summary('01.01.2025', 0, '30.06.2025', 0, { Autre: 1 }))).toThrow('inconnue');
+  });
+});
+
+describe('Loanch', () => {
+  const header = ['id', 'date', 'amount', 'transaction_type', 'investment_id', 'loan_id'];
+  const line = (date, amount, type, investment = '') => ['x', date, amount, type, investment, investment];
+  const rows = [header, line(45658, 1000, 'Deposit'), line(45659, -300, 'Placed Investment', 'a'), line(45659, -200, 'Placed Investment', 'b'),
+    line(45690, 200, 'Paid principal', 'b'), line(45690, 2.5, 'Paid interest', 'b'), line(45690, 5, 'Bonus')];
+
+  it('lit les dates Excel et reconstitue valeur, prêts et primes', () => {
+    expect(isLoanch(rows)).toBe(true);
+    const r = readLoanch(rows);
+    expect(r.flows.map((f) => [f.date, f.kind, f.amount])).toEqual([['2025-01-01', 'versement', 1000]]);
+    expect(r.values.at(-1).value).toBe(1007.5);
+    expect(r.details['Loanch|Loanch']).toMatchObject({ lent: 300, cash: 707.5, capital: 200, interest: 2.5, bonus: 5, openLoans: 1, closedLoans: 1 });
+  });
+  it('accepte un CSV et refuse un type inconnu', () => {
+    const csv = readLoanch(rows.map((r) => r.map(String)));
+    expect(csv.values.at(-1).value).toBe(1007.5);
+    expect(() => readLoanch([header, line(45658, 1, 'Autre')])).toThrow('inconnu');
   });
 });

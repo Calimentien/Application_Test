@@ -96,3 +96,31 @@ export function replay(compte, days, unit) {
   }
   return { cash, lent, bonus, loans };
 }
+
+/** Prêts en cours et remboursés ; rien si le fichier ne contient pas l'achat de chaque prêt remboursé. */
+function loanCounts(lines) {
+  const left = new Map();
+  for (const { code, investment, amount } of lines) if (code === 'I') left.set(investment, (left.get(investment) ?? 0) - amount);
+  for (const { code, investment, amount } of lines) {
+    if (code !== 'C') continue;
+    if (!left.has(investment)) return {};
+    left.set(investment, left.get(investment) - amount);
+  }
+  const openLoans = [...left.values()].filter((v) => v > 0).length;
+  return { openLoans, closedLoans: left.size - openLoans };
+}
+
+/**
+ * Pour les relevés d'une ligne par opération, très longs. lines : { date, code, investment, amount en centimes }.
+ * On n'enregistre qu'un total par jour et par code : le détail pèserait des centaines de kilo-octets.
+ */
+export function fromLines(organisme, lines, known) {
+  if (!lines.length) return { values: [], flows: [], skipped: 0 };
+  const totals = [...groupBy(lines, (l) => `${l.date}|${l.code}`).values()]
+    .map((list) => [list[0].date, list[0].code, '', list.reduce((s, l) => s + l.amount, 0)]);
+  const days = combine(known, totals);
+
+  const compte = account(organisme);
+  const { cash, lent, bonus } = replay(compte, days, 100);
+  return compte.result({ lent, cash, bonus, ...loanCounts(lines), operations: days.flatMap(([, operations]) => operations) });
+}
