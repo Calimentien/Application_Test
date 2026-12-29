@@ -12,6 +12,7 @@ import { analyseAll } from '../src/perf.js';
 import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/formats/releve.js';
 import { isLivret, readLivret } from '../src/formats/livret.js';
 import { isAfranga, readAfranga } from '../src/formats/afranga.js';
+import { isDebitum, readDebitum } from '../src/formats/debitum.js';
 import { isNectaro, readNectaro } from '../src/formats/nectaro.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
 import { byBank, holderOf, knownBanks, nameOf, organismeCounts } from '../src/banks.js';
@@ -704,5 +705,40 @@ describe('Afranga', () => {
     expect(readAfranga(rows.slice(0, 5), known).values.at(-1).value).toBe(943);
     expect(() => readAfranga(rows.slice(0, 5))).toThrow('incomplet');
     expect(() => readAfranga([header, [day('01-01'), 1, null, 'Autre chose', null, null, null, null, 1]])).toThrow('inconnu');
+  });
+});
+
+describe('Debitum', () => {
+  // Données inventées, avec les colonnes de l'export.
+  const header = ['Date', 'Transaction ID', 'Asset ID', 'Transaction Type', 'Total Turnover', 'Principal Invested', 'Principal Repaid',
+    'Interest Repaid', 'Penalty Repaid', 'Interest Boost Repaid'];
+  const line = (date, type, asset, total, ...parts) => [date, 't', asset, type, total, null, ...parts];
+  const rows = [
+    line('2025-01-01', 'DEPOSIT', null, 1000),
+    line('2025-01-02', 'SUBSCRIPTION', 'a', -400),
+    line('2025-01-03', 'INVESTMENT', 'a', -400),
+    line('2025-01-03', 'INVESTMENT', 'b', -100),
+    line('2025-01-03', 'AFFILIATE', 'a', 4, 400),
+    line('2025-02-01', 'REPAYMENT', 'b', 101.6, 100, 1, 0.5, 0.1),
+    line('2025-02-01', 'REPAYMENT', 'a', 2.5, null, 2.5),
+    line('2025-02-01', 'TAX', 'a', -0.2),
+    ['TOTAL', null, null, null, -1, -500],
+  ];
+  const workbook = (list) => [{ sheet: 'Overview', data: [['ACCOUNT STATEMENT']] }, { sheet: 'Detailed Balance', data: [header, ...list] }];
+
+  it('ignore les réservations et sépare capital, intérêts, impôt et primes', () => {
+    expect(isDebitum(workbook(rows))).toBe(true);
+    const r = readDebitum(workbook(rows));
+    expect(r.flows.map((f) => [f.kind, f.amount])).toEqual([['versement', 1000]]);
+    expect(r.values.at(-1).value).toBe(1007.9);
+    expect(r.details['Debitum|Debitum']).toMatchObject({ lent: 400, cash: 607.9, capital: 100, interest: 4, tax: 0.2, bonus: 4.1, openLoans: 1, closedLoans: 1 });
+    expect(r.details['Debitum|Debitum'].operations.filter((o) => o[1] === 'T')).toHaveLength(1);
+  });
+  it('complète par périodes, et refuse un export tronqué, un type inconnu ou un total inexpliqué', () => {
+    const known = readDebitum(workbook(rows.slice(0, 5))).details['Debitum|Debitum'].operations;
+    expect(readDebitum(workbook(rows.slice(2)), known).values.at(-1).value).toBe(1007.9);
+    expect(() => readDebitum(workbook(rows.slice(2)))).toThrow('incomplet');
+    expect(() => readDebitum(workbook([line('2025-01-01', 'AUTRE', null, 1)]))).toThrow('inconnu');
+    expect(() => readDebitum(workbook([line('2025-01-01', 'REPAYMENT', 'a', 5, 1)]))).toThrow('détail');
   });
 });
