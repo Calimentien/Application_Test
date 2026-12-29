@@ -86,6 +86,7 @@ revient en arrière, tant que vous ne changez pas de page. Réimporter un même 
 | Organisme | Fichier à télécharger | À savoir |
 |---|---|---|
 | Bienprêter | Export des opérations | Complet, depuis l'ouverture |
+| Nectaro | Relevé de compte (Excel, avec la feuille « Portefeuille ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Swaper, PeerBerry, Hive5 | Relevé de compte | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | La Première Brique | Classeur « Mes prêts » et « Mes revenus » | Les liquidités du compte n'y figurent pas |
 | BoursoBank, compte d'épargne | Export CSV du compte | Le premier import part de l'ouverture du compte |

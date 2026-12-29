@@ -11,6 +11,7 @@ import { basisOf } from '../src/taxes.js';
 import { analyseAll } from '../src/perf.js';
 import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/formats/releve.js';
 import { isLivret, readLivret } from '../src/formats/livret.js';
+import { isNectaro, readNectaro } from '../src/formats/nectaro.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
 import { byBank, holderOf, knownBanks, nameOf, organismeCounts } from '../src/banks.js';
 import { nameTaken } from '../src/rename.js';
@@ -640,5 +641,39 @@ describe('site web d’un organisme', () => {
     expect(extract(state, { loan: 'M' }).links).toEqual({ L: 'https://l.fr/' });
     expect(restorePart(setSite(state, 'B', ''), extract(state, { organisme: 'B' })).links).toEqual(state.links);
     expect(setSite(state, 'B', '').links).toEqual({ L: 'https://l.fr/' });
+  });
+});
+
+describe('Nectaro', () => {
+  // Données inventées, avec les colonnes de l'export.
+  const operations = [
+    ['2025-03-12', 'INVESTMENT', 'XX0000000002', -100],
+    ['2025-03-10', 'PRINCIPAL', 'Remboursement', 200],
+    ['2025-03-10', 'INTEREST', 'Intérêts', 10.12345],
+    ['2025-03-10', 'TAXATION', 'Impôt', -0.50617],
+    ['2025-02-01', 'REWARD', 'Prime', 20],
+    ['2025-02-01', 'REWARD_TAXATION', 'Impôt sur la prime', -1],
+    ['2025-01-02', 'INVESTMENT', 'XX0000000001', -800],
+    ['2025-01-01', 'DEPOSIT', 'Virement', 1000],
+  ];
+  const workbook = (list) => [
+    { sheet: 'Relevé de compte', data: [['Date', 'Type', 'Libellé', 'Montant'], ...list] },
+    { sheet: 'Portefeuille', data: [['Code ISIN', 'Montant investi', 'Solde de clôture'], ['XX0000000001', 800, 600], ['XX0000000002', 100, 100], ['XX0000000003', 50, 0]] },
+  ];
+
+  it('reconstitue la valeur, les versements et le détail net d’impôt', () => {
+    expect(isNectaro(workbook(operations))).toBe(true);
+    expect(isNectaro([workbook(operations)[0]])).toBe(false);
+    const r = readNectaro(workbook(operations));
+    expect(r.flows.map((f) => [f.kind, f.amount])).toEqual([['versement', 1000]]);
+    expect(r.values.at(-1)).toMatchObject({ id: 'Nectaro|Nectaro', date: '2025-03-12', value: 1028.62 });
+    expect(r.details['Nectaro|Nectaro']).toMatchObject({ lent: 700, cash: 328.62, interest: 10.12, tax: 0.51, capital: 200, bonus: 19, openLoans: 2, closedLoans: 1 });
+  });
+  it('complète par périodes, mais refuse un premier import tronqué ou un type inconnu', () => {
+    const first = readNectaro(workbook(operations.slice(4)));
+    const all = readNectaro(workbook(operations.slice(0, 6)), first.details['Nectaro|Nectaro'].operations);
+    expect(all.values.at(-1).value).toBe(1028.62);
+    expect(() => readNectaro(workbook(operations.slice(0, 6)))).toThrow('incomplet');
+    expect(() => readNectaro(workbook([['2025-01-01', 'AUTRE', '', 1]]))).toThrow('inconnu');
   });
 });
