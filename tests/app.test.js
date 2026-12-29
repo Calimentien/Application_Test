@@ -11,6 +11,7 @@ import { basisOf } from '../src/taxes.js';
 import { analyseAll } from '../src/perf.js';
 import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/formats/releve.js';
 import { isLivret, readLivret } from '../src/formats/livret.js';
+import { isAfranga, readAfranga } from '../src/formats/afranga.js';
 import { isNectaro, readNectaro } from '../src/formats/nectaro.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
 import { byBank, holderOf, knownBanks, nameOf, organismeCounts } from '../src/banks.js';
@@ -675,5 +676,33 @@ describe('Nectaro', () => {
     expect(all.values.at(-1).value).toBe(1028.62);
     expect(() => readNectaro(workbook(operations.slice(0, 6)))).toThrow('incomplet');
     expect(() => readNectaro(workbook([['2025-01-01', 'AUTRE', '', 1]]))).toThrow('inconnu');
+  });
+});
+
+describe('Afranga', () => {
+  // Données inventées, avec les colonnes de l'export.
+  const header = ['Date', 'ID de transaction', 'ID du prêt', 'Détails', 'Société de prêt partenaire', 'Montant brut', 'Retenue à la source %', 'Retenue à la source', 'Montant net'];
+  const day = (d) => new Date(`2025-${d}T23:45:00Z`);
+  const rows = [header,
+    [day('04-01'), 7, null, 'Fonds retirés Lemonway transaction #2', null, null, null, null, -100],
+    [day('03-01'), 6, '2', 'Investissements dans des prêts Invest in loan #2', 'X', null, null, null, -300],
+    [day('02-01'), 5, '1', 'Intérêts reçus Installment repayment loan #1', 'X', 20, 10, 2, 18],
+    [day('02-01'), 4, '1', 'Principal reçu Installment repayment loan #1', 'X', null, null, null, 500],
+    [day('01-15'), 3, null, 'Bonus d’inscription Registration bonus payment', null, null, null, null, 25],
+    [day('01-10'), 2, '1', 'Investissements dans des prêts Invest in loan #1', 'X', null, null, null, -500],
+    [day('01-01'), 1, null, 'Fonds déposés Lemonway transaction #1', null, null, null, null, 1000],
+  ];
+  it('reconstitue la valeur et le détail, intérêts nets de la retenue', () => {
+    expect(isAfranga(rows)).toBe(true);
+    const r = readAfranga(rows);
+    expect(r.flows.map((f) => [f.date, f.kind, f.amount])).toEqual([['2025-01-01', 'versement', 1000], ['2025-04-01', 'retrait', 100]]);
+    expect(r.values.at(-1)).toMatchObject({ id: 'Afranga|Afranga', value: 943 });
+    expect(r.details['Afranga|Afranga']).toMatchObject({ lent: 300, cash: 643, interest: 20, tax: 2, capital: 500, bonus: 25, openLoans: 1, closedLoans: 1 });
+  });
+  it('complète par périodes, mais refuse un premier import tronqué ou une opération inconnue', () => {
+    const known = readAfranga([header, ...rows.slice(3)]).details['Afranga|Afranga'].operations;
+    expect(readAfranga(rows.slice(0, 5), known).values.at(-1).value).toBe(943);
+    expect(() => readAfranga(rows.slice(0, 5))).toThrow('incomplet');
+    expect(() => readAfranga([header, [day('01-01'), 1, null, 'Autre chose', null, null, null, null, 1]])).toThrow('inconnu');
   });
 });

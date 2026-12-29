@@ -59,3 +59,39 @@ export function combine(known, added) {
 }
 
 export const incomplete = () => new Error('export incomplet : commencez par les opérations depuis l’ouverture du compte.');
+
+/**
+ * Rejoue des opérations [date, code, prêt, montant signé], groupées par jour, et tient liquidités et capital prêté.
+ * V : dépôt, R : retrait, I : investissement, C : capital récupéré, T : intérêts, X : impôt retenu, B : prime nette.
+ * La valeur du compte est la somme des deux soldes. Renvoie les soldes, les primes et le reste dû par prêt.
+ */
+export function replay(compte, days, unit) {
+  if (!days[0][1].some(([, code]) => code === 'V')) throw incomplete();
+  const loans = new Map();
+  let cash = 0;
+  let lent = 0;
+  let bonus = 0;
+  const lend = (loan, amount) => {
+    loans.set(loan, (loans.get(loan) ?? 0) + amount);
+    lent += amount;
+  };
+  const actions = {
+    V: (date, loan, amount) => compte.flow(date, 'versement', amount),
+    R: (date, loan, amount) => compte.flow(date, 'retrait', amount),
+    I(date, loan, amount) { lend(loan, -amount); compte.month(date, { capital: 0 }); },
+    C(date, loan, amount) { lend(loan, -amount); compte.month(date, { capital: amount }); },
+    T: (date, loan, amount) => compte.month(date, { interest: amount }),
+    X: (date, loan, amount) => compte.month(date, { tax: -amount }),
+    B: (date, loan, amount) => { bonus += amount; },
+  };
+  for (const [date, operations] of days) {
+    for (const [, code, loan, amount] of operations) {
+      cash += amount;
+      actions[code](date, loan, amount);
+    }
+    // Un solde négatif en fin de journée trahit un historique troué ; marge d'un euro pour les arrondis.
+    if (cash < -unit || lent < -unit) throw incomplete();
+    compte.value(date, cash + lent);
+  }
+  return { cash, lent, bonus, loans };
+}

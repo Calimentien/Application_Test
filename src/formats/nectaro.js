@@ -1,12 +1,12 @@
 // Export de Nectaro : un classeur avec le relevé de compte (une ligne par opération) et le portefeuille.
 import { normalize } from '../import.js';
 import { parseDate, parseNumber } from '../parse.js';
-import { account, combine, incomplete } from './compte.js';
+import { account, combine, replay } from './compte.js';
 
 const ORGANISME = 'Nectaro';
 const STATEMENT = ['date', 'type', 'libelle', 'montant'];
 const PORTFOLIO = ['code isin', 'solde de cloture'];
-// V : dépôt, R : retrait, I : investissement, C : capital récupéré, T : intérêts, X : impôt retenu, B : prime nette.
+// Les codes sont ceux de « replay » (compte.js).
 const CODES = {
   deposit: 'V', withdrawal: 'R', investment: 'I', principal: 'C', interest: 'T', taxation: 'X',
   reward: 'B', reward_taxation: 'B', correction_in: 'B',
@@ -43,30 +43,9 @@ export function readNectaro(sheets, known = []) {
   const added = operationsOf(sheetWith(sheets, STATEMENT));
   if (!added.length) return { values: [], flows: [], skipped: 0 };
   const days = combine(known, added);
-  if (!days[0][1].some(([, code]) => code === 'V')) throw incomplete();
 
   const compte = account(ORGANISME, UNIT);
-  let cash = 0;
-  let lent = 0;
-  let bonus = 0;
-  const actions = {
-    V: (date, amount) => compte.flow(date, 'versement', amount),
-    R: (date, amount) => compte.flow(date, 'retrait', amount),
-    I: (date, amount) => { lent -= amount; compte.month(date, { capital: 0 }); },
-    C: (date, amount) => { lent -= amount; compte.month(date, { capital: amount }); },
-    T: (date, amount) => compte.month(date, { interest: amount }),
-    X: (date, amount) => compte.month(date, { tax: -amount }),
-    B: (date, amount) => { bonus += amount; },
-  };
-  for (const [date, operations] of days) {
-    for (const [, code, , amount] of operations) {
-      cash += amount;
-      actions[code](date, amount);
-    }
-    // Un solde négatif en fin de journée trahit un historique troué ; marge d'un euro pour les arrondis.
-    if (cash < -UNIT || lent < -UNIT) throw incomplete();
-    compte.value(date, cash + lent);
-  }
+  const { cash, lent, bonus } = replay(compte, days, UNIT);
   return compte.result({
     lent, cash, bonus, ...loanCounts(sheetWith(sheets, PORTFOLIO)),
     keys: ['capital', 'interest', 'tax'], operations: days.flatMap(([, operations]) => operations),

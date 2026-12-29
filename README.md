@@ -16,7 +16,7 @@ Le mode d’emploi complet, illustré, est dans [MANUEL.md](MANUEL.md).
 3. Si un export ne contient pas la valeur du placement, ajoutez-la avec « Saisir une valeur ».
 
 Deux formats sont reconnus sans aucune question : l'export des opérations de **Bienprêter**
-(complet, depuis l'ouverture), le relevé Excel de **Nectaro** et le relevé de compte de **Swaper**, de **PeerBerry** ou de **Hive5** (le premier import part de
+(complet, depuis l'ouverture), le relevé Excel d’**Afranga** ou de **Nectaro** et le relevé de compte de **Swaper**, de **PeerBerry** ou de **Hive5** (le premier import part de
 l'ouverture ; les suivants peuvent ne couvrir qu'une période, à condition de reprendre une date
 déjà importée). Hive5 ne distingue pas capital et intérêts dans ses remboursements : un montant qui
 couvre la mise restante la solde et le surplus compte en intérêts ; un petit montant (20 % de la mise au
@@ -27,7 +27,7 @@ compte en versement à sa signature, le capital rendu en retrait, les intérêts
 L'export ne donne pas les liquidités du compte.
 
 Chaque taux de rendement est marqué **net** (impôts et prélèvements déduits) ou **brut**. Bienprêter est
-net, comme Nectaro (impôt retenu à la source) ; Swaper, PeerBerry, Hive5 et La Première Brique sont bruts ; les livrets réglementés BoursoBank (Livret A, LDDS, LEP, Jeune) sont nets. Un export de compte d’épargne **BoursoBank** (CSV) est aussi reconnu d’office : le premier import part de l’ouverture du compte. Le **PER BoursoBank** s’importe obligatoirement en deux fichiers, choisis ensemble ou l’un après l’autre quand l’application le demande (elle rappelle le premier et refuse qu’on le choisisse deux fois) : les opérations (les versements) et l’export des positions. Seuls des fichiers **Excel (.xlsx)** sont acceptés pour le PER : un export CSV est à enregistrer en .xlsx. La date de la valeur est lue dans le nom d’origine du fichier ; s’il a été renommé, l’application la demande. Pour les autres placements, précisez-le
+net, comme Nectaro et Afranga (impôt retenu à la source) ; Swaper, PeerBerry, Hive5 et La Première Brique sont bruts ; les livrets réglementés BoursoBank (Livret A, LDDS, LEP, Jeune) sont nets. Un export de compte d’épargne **BoursoBank** (CSV) est aussi reconnu d’office : le premier import part de l’ouverture du compte. Le **PER BoursoBank** s’importe obligatoirement en deux fichiers, choisis ensemble ou l’un après l’autre quand l’application le demande (elle rappelle le premier et refuse qu’on le choisisse deux fois) : les opérations (les versements) et l’export des positions. Seuls des fichiers **Excel (.xlsx)** sont acceptés pour le PER : un export CSV est à enregistrer en .xlsx. La date de la valeur est lue dans le nom d’origine du fichier ; s’il a été renommé, l’application la demande. Pour les autres placements, précisez-le
 dans leurs réglages.
 
 Pour essayer : « Voir avec des données d'exemple », ou importez `exemples/exemple-crowdlending.csv`.
