@@ -1,9 +1,10 @@
-// Renommer un placement ou un prêt : bouton « Renommer » de sa page, ou clic droit sur son nom.
-import { holderOf, nameOf, organismeCounts } from './banks.js';
-import { askName } from './dialogs.js';
+// Les actions sur un placement ou un prêt : renommer, saisir le site de son organisme. Boutons des pages et clic droit.
+import { holderOf, nameOf, organismeCounts, orgTitle } from './banks.js';
+import { askName, askSite } from './dialogs.js';
 import { normalize } from './import.js';
+import { linkOf } from './links.js';
 import { routeOf } from './router.js';
-import { renameItem } from './store.js';
+import { renameItem, setSite } from './store.js';
 
 const KINDS = {
   placement: { list: 'placements', what: 'ce placement' },
@@ -43,24 +44,26 @@ function targetOf(element, placements) {
 
 const closeMenu = () => document.getElementById('context-menu')?.remove();
 
-function showMenu(x, y, origin, choose) {
+/** entries : [[texte, action]]. */
+function showMenu(x, y, origin, entries) {
   closeMenu();
   const menu = document.createElement('div');
   menu.id = 'context-menu';
   menu.setAttribute('role', 'menu');
-  menu.innerHTML = '<button role="menuitem">Renommer</button>';
+  menu.innerHTML = entries.map(([text]) => `<button role="menuitem">${text}</button>`).join('');
   document.body.append(menu);
   menu.style.left = `${Math.min(x, window.innerWidth - menu.offsetWidth - 8)}px`;
   menu.style.top = `${Math.min(y, window.innerHeight - menu.offsetHeight - 8)}px`;
-  const button = menu.querySelector('button');
-  button.onclick = () => { closeMenu(); choose(); };
-  button.onkeydown = (e) => {
-    if (e.key !== 'Escape' && e.key !== 'Tab') return;
+  const buttons = [...menu.children];
+  buttons.forEach((button, i) => { button.onclick = () => { closeMenu(); entries[i][1](); }; });
+  menu.onkeydown = (e) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!step && e.key !== 'Escape' && e.key !== 'Tab') return;
     e.preventDefault();
-    closeMenu();
-    origin.focus();
+    if (step) buttons[(buttons.indexOf(document.activeElement) + step + buttons.length) % buttons.length].focus();
+    else { closeMenu(); origin.focus(); }
   };
-  button.focus();
+  buttons[0].focus();
 }
 
 /** app : { state(), canRename(), save(next, message) } */
@@ -73,17 +76,33 @@ export function bindRename(app) {
     const libelle = answer.name === item.name ? '' : answer.name;
     app.save(renameItem(app.state(), kind, key, libelle), `« ${nameOf(item)} » s’appelle maintenant « ${libelle || item.name} ».`);
   };
+  const editSite = async (organisme) => {
+    const title = orgTitle(app.state().placements, organisme);
+    const current = linkOf(app.state().links, organisme) ?? '';
+    const answer = await askSite(title, current);
+    if (!answer || answer.url === current) return;
+    app.save(setSite(app.state(), organisme, answer.url), `Site web de « ${title} » ${answer.url ? 'enregistré' : 'retiré'}.`);
+  };
+  /** Ce que propose le clic droit ; un prêt sans organisme n'a pas de site à saisir. */
+  const entries = (target) => {
+    const item = app.state()[KINDS[target.kind].list][target.key];
+    const organisme = target.kind === 'placement' ? holderOf(item) : item.organisme;
+    return [['Renommer', () => rename(target)],
+      ...(organisme ? [[`${linkOf(app.state().links, organisme) ? 'Modifier' : 'Ajouter'} le site web`, () => editSite(organisme)]] : [])];
+  };
   document.addEventListener('contextmenu', (e) => {
     closeMenu();
     const target = targetOf(e.target, app.state().placements);
     if (!app.canRename() || !exists(target)) return; // ailleurs : le menu habituel du navigateur
     e.preventDefault();
-    showMenu(e.clientX, e.clientY, e.target, () => rename(target));
+    showMenu(e.clientX, e.clientY, e.target, entries(target));
   });
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#context-menu')) closeMenu();
     const button = e.target.closest('button[data-rename]');
     if (button) rename(targetOf(button, app.state().placements));
+    const site = e.target.closest('button[data-site]');
+    if (site) editSite(site.dataset.site);
   });
   window.addEventListener('hashchange', closeMenu);
   window.addEventListener('scroll', closeMenu, true);

@@ -2,6 +2,7 @@
 import { knownBanks, nameOf } from './banks.js';
 import { isOpen } from './fold.js';
 import { day, esc, eur, euros, todayIso } from './format.js';
+import { siteLine } from './links.js';
 import { lineChart } from './linechart.js';
 import { byYear, loanCurves, loanSummary } from './loans.js';
 import { NO_LOAN, percent } from './loantable.js';
@@ -68,7 +69,7 @@ export function loanPage({ state, route: { name }, actions, readOnly }) {
   const loan = state.loans[name];
   const today = todayIso();
   const s = loanSummary(loan, today);
-  return block(`${readOnly ? '' : renameLine('prets', loan.name, loan)}<p class="muted">Vos crédits sont suivis à part : ils n’entrent ni dans la valeur ni dans le rendement de vos placements.</p>
+  return block(`${readOnly ? '' : renameLine('prets', loan.name, loan)}${siteLine(state.links, loan.organisme, { readOnly })}<p class="muted">Vos crédits sont suivis à part : ils n’entrent ni dans la valeur ni dans le rendement de vos placements.</p>
     ${detail(loan, s, readOnly)}
     <datalist id="banks">${knownBanks(state).map((b) => `<option value="${esc(b)}"></option>`).join('')}</datalist>`, (root) => {
     drawCurves(root, loan, s, today);

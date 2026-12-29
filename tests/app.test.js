@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { decodeText, parseCsv, parseDate, parseNumber } from '../src/parse.js';
 import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/import.js';
 import { isValidState } from '../src/validate.js';
-import { emptyState, extract, merge, recordImport, removeLoan, renameItem, restorePart, setLoan, updatePlacement } from '../src/store.js';
+import { emptyState, extract, merge, recordImport, removeLoan, renameItem, restorePart, setLoan, setSite, updatePlacement } from '../src/store.js';
+import { siteIcon, siteUrl } from '../src/links.js';
 import { byYear, insuranceIncluded, isSchedule, loanCurves, loanRate, loanSummary, readSchedule } from '../src/loans.js';
 import { isBienPreter, readBienPreter } from '../src/formats/bienpreter.js';
 import { isPremiereBrique, readPremiereBrique } from '../src/formats/premierebrique.js';
@@ -616,5 +617,28 @@ describe('renommage', () => {
     expect(nameTaken(renamed, 'placement', 'B|Livret A', 'Précaution')).toBe(false);
     expect(nameTaken(renamed, 'prets', 'auto', 'Maison')).toBe(true);
     expect(nameTaken(renamed, 'prets', 'auto', 'Voiture')).toBe(false);
+  });
+});
+
+describe('site web d’un organisme', () => {
+  it('n’accepte qu’une adresse https sans identifiant, et ajoute https au besoin', () => {
+    expect(siteUrl(' www.exemple.fr/connexion ')).toBe('https://www.exemple.fr/connexion');
+    for (const bad of ['http://exemple.fr', 'javascript:alert(1)', 'data:text/html,x', 'https://moi:secret@exemple.fr', 'exemple', '']) expect(siteUrl(bad)).toBeNull();
+    expect(isValidState({ ...emptyState(), links: { A: 'https://exemple.fr/' } })).toBe(true);
+    for (const bad of ['javascript:alert(1)', 'http://exemple.fr/', 5]) expect(isValidState({ ...emptyState(), links: { A: bad } })).toBe(false);
+  });
+  it('ouvre ailleurs, et échappe le nom', () => {
+    const icon = siteIcon({ 'A"b': 'https://exemple.fr/' }, 'A"b');
+    expect(icon).toContain('target="_blank" rel="noopener noreferrer"');
+    expect(icon).toContain('A&#34;b');
+    expect(siteIcon({}, 'constructor')).toBe('');
+  });
+  it('se retire, et suit la sauvegarde d’un seul organisme ou prêt', () => {
+    const base = { ...emptyState(), placements: { x: { organisme: 'P', banque: 'B', name: 'x' } }, loans: { M: { name: 'M', organisme: 'L', schedule: [] } } };
+    const state = setSite(setSite(base, 'B', 'https://b.fr/'), 'L', 'https://l.fr/');
+    expect(extract(state, { organisme: 'B' }).links).toEqual({ B: 'https://b.fr/' });
+    expect(extract(state, { loan: 'M' }).links).toEqual({ L: 'https://l.fr/' });
+    expect(restorePart(setSite(state, 'B', ''), extract(state, { organisme: 'B' })).links).toEqual(state.links);
+    expect(setSite(state, 'B', '').links).toEqual({ L: 'https://l.fr/' });
   });
 });

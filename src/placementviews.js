@@ -4,6 +4,7 @@ import { bankable, byOrganisme, holderOf, nameOf, titleOf } from './banks.js';
 import { bindFilters, isOpen } from './fold.js';
 import { day, esc, eur, pct, sign } from './format.js';
 import { CATEGORIES, normalize } from './import.js';
+import { withSite } from './links.js';
 import { totals } from './perf.js';
 import { placementPath } from './router.js';
 import { basisOf, knownTaxes, rateHtml, taxesOf } from './taxes.js';
@@ -39,7 +40,7 @@ const COLUMNS = ['Type', 'Valeur', 'Gain', 'Rendement / an', 'Investi net', 'Der
  * « grouped » : une ligne par organisme avec ses totaux, ses placements repliables en dessous ;
  * « short » : la page d'un organisme, où son nom est inutile devant chaque placement.
  */
-export function placementTable(results, alerts, { grouped = false, short = false } = {}) {
+export function placementTable(results, alerts, { grouped = false, short = false, links } = {}) {
   const row = (name, r, type, basis) => ({
     name,
     cells: [[esc(type)], [eur(r.value)], [eur(r.gain), sign(r.gain)], [rateHtml(r.rate, basis), sign(r.rate)],
@@ -61,8 +62,9 @@ export function placementTable(results, alerts, { grouped = false, short = false
     const open = isOpen(key, true) || filters.text !== ''; // une recherche montre ce qu'elle trouve
     // Repliée ou non, la ligne de l'organisme signale un retard parmi ses placements.
     const late = alerts && own.some((r) => isStale(alerts, r.placement));
+    const title = titleOf(organisme, own.map((r) => r.placement));
     return [{ attrs: 'class="type"', ...(late && { lead: bulb(true) }),
-      ...sumRow(`<button class="toggle" data-fold="${esc(key)}" aria-expanded="${open}">${esc(titleOf(organisme, own.map((r) => r.placement)))} (${own.length})</button>`, own) },
+      ...sumRow(withSite(`<button class="toggle" data-fold="${esc(key)}" aria-expanded="${open}">${esc(title)} (${own.length})</button>`, links, organisme, title), own) },
     ...own.map((r) => one(r, { attrs: `class="in-group" data-group="${esc(key)}" ${open ? '' : 'hidden'}` }))];
   }) : results.map((r) => one(r));
   if (results.length > 1) rows.push({ attrs: 'class="total"', ...sumRow('Total', results) });
@@ -102,8 +104,8 @@ const matching = (results) => results.filter((r) => (!filters.category || r.plac
   && normalize(label(r.placement)).includes(normalize(filters.text)));
 
 /** « Liste placements » : seul le tableau est redessiné pendant la saisie. */
-export function placementList(results, alerts) {
-  const table = () => placementTable(matching(results), alerts, { grouped: true });
+export function placementList(results, alerts, links) {
+  const table = () => placementTable(matching(results), alerts, { grouped: true, links });
   const organismes = byOrganisme(results, (r) => r.placement).map(([name, own]) => [name, titleOf(name, own.map((r) => r.placement))]);
   const choice = (name, all, values) => `<select id="f-${name}" aria-label="${all}"><option value="">${all}</option>
     ${values.map(([v, text]) => `<option value="${esc(v)}" ${v === filters[name] ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select>`;

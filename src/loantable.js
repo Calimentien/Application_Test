@@ -4,6 +4,7 @@ import { byBank, nameOf } from './banks.js';
 import { bindFilters, isOpen } from './fold.js';
 import { day, esc, euros, todayIso } from './format.js';
 import { normalize } from './import.js';
+import { withSite } from './links.js';
 import { insuranceIncluded, loanSummary } from './loans.js';
 import { loanPath } from './router.js';
 import { block, cardTable, emptyCard, tileRow } from './ui.js';
@@ -45,7 +46,7 @@ const progress = (s) => {
 const totalLine = (line, total) => ({ attrs: 'class="total"', ...line('Total', total) });
 
 /** Liste des prêts ; « grouped » : une ligne par banque avec ses totaux, ses prêts repliables en dessous. */
-export function loanTable(list, { grouped = false } = {}) {
+export function loanTable(list, { grouped = false, links } = {}) {
   const rows = monthly(list);
   const insurance = insuranceColumn(rows);
   const line = (name, s) => ({
@@ -56,7 +57,7 @@ export function loanTable(list, { grouped = false } = {}) {
   const lines = grouped ? byBank(rows, (s) => s.loan).flatMap(([bank, own]) => {
     const key = `banque:${bank}`;
     const open = isOpen(key, true);
-    return [{ attrs: 'class="type"', ...line(`<button class="toggle" data-fold="${esc(key)}" aria-expanded="${open}">${esc(bank)} (${own.length})</button>`, totalOf(own)) },
+    return [{ attrs: 'class="type"', ...line(withSite(`<button class="toggle" data-fold="${esc(key)}" aria-expanded="${open}">${esc(bank)} (${own.length})</button>`, links, bank), totalOf(own)) },
       ...own.map((s) => ({ attrs: `class="in-bank" data-group="${esc(key)}" ${open ? '' : 'hidden'}`, lead: bulb(false), ...line(loanLink(s), s) }))];
   }) : rows.map((s) => line(`${loanLink(s)}${under(s)}`, s));
   if (rows.length > 1) lines.push(totalLine(line, totalOf(rows)));
@@ -97,7 +98,7 @@ export function loanList({ state, readOnly }) {
   }
   const loans = list.map((s) => s.loan).sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'fr'));
   if (!loans.some((l) => l.name === filters.loan)) filters.loan = '';
-  const table = () => (matching(list).length ? loanTable(matching(list), { grouped: true }) : '<p class="muted">Aucun prêt ne correspond.</p>');
+  const table = () => (matching(list).length ? loanTable(matching(list), { grouped: true, links: state.links }) : '<p class="muted">Aucun prêt ne correspond.</p>');
   return block(`<section class="card">
     <div class="filters"><input type="text" id="p-text" aria-label="Filtrer par nom" placeholder="Filtrer par nom" value="${esc(filters.text)}">
       <select id="p-loan" aria-label="Tous les prêts"><option value="">Tous les prêts</option>

@@ -37,6 +37,7 @@ export function createStorage(root) {
   const revisionPath = join(root, 'revision.json');
   const loansPath = join(root, 'prets.json'); // les prêts ne relèvent d'aucun organisme de placement
   const delaysPath = join(root, 'delais.json'); // réglage des notifications, par type de placement
+  const linksPath = join(root, 'sites.json'); // site Internet de chaque organisme
   const dataPath = (folder) => join(base, folder, 'donnees.json');
   const revision = () => readJson(revisionPath, 0);
   /** Un fichier facultatif : absent de l'état quand il est vide. */
@@ -57,6 +58,7 @@ export function createStorage(root) {
         version: 1, placements: together('placements'), values: all('values').sort(byDate), flows: all('flows').sort(byDate),
         profiles: together('profiles'), imports: all('imports').sort(byMoment),
         ...(await optional('loans', loansPath)), ...(await optional('delays', delaysPath)),
+        ...(await optional('links', linksPath)),
       };
       return { state, revision: await revision() };
     },
@@ -78,6 +80,7 @@ export function createStorage(root) {
       }
       await writeJson(loansPath, state.loans ?? {}, { backup: true });
       await writeJson(delaysPath, state.delays ?? {}, { backup: true });
+      await writeJson(linksPath, state.links ?? {}, { backup: true });
       const next = (await revision()) + 1;
       await writeJson(revisionPath, next, { backup: true });
       return next;

@@ -2,6 +2,7 @@ import { holderOf, nameOf } from './banks.js';
 import { CATEGORIES, KINDS, extractRecords, findHeaderRow, guessKind, guessMapping, headersOf, signatureOf, typeValues } from './import.js';
 import { parseDate, parseNumber } from './parse.js';
 import { day, esc, eur, todayIso as today } from './format.js';
+import { siteUrl } from './links.js';
 
 const dialog = () => document.getElementById('dialog');
 const options = (list, selected) => list.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(selected) ? 'selected' : ''}>${esc(t)}</option>`).join('');
@@ -145,6 +146,17 @@ export function askName(what, current, original, taken) {
     <p class="muted">Nom dans les fichiers : ${esc(original)}. Laissez vide pour le reprendre.</p>`, () => {
     const name = dialog().querySelector('#libelle').value.trim() || original;
     return name !== original && taken(name) ? 'Ce nom est déjà utilisé.' : { name };
+  });
+}
+
+/** L'adresse du site d'un organisme : { url } (vide pour la retirer), ou null. */
+export function askSite(organisme, current = '') {
+  return open(`<h2>Site web de ${esc(organisme)}</h2>
+    ${field('Adresse', `<input type="text" id="site" inputmode="url" autocomplete="off" maxlength="500" value="${esc(current)}" placeholder="https://…">`)}
+    <p class="muted">Copiez l’adresse depuis votre navigateur. Elle sert à tous les placements et prêts de cet organisme ; laissez vide pour la retirer.</p>`, () => {
+    const text = dialog().querySelector('#site').value.trim();
+    const url = text && siteUrl(text);
+    return text && !url ? 'Cette adresse n’est pas acceptée : elle doit commencer par https://.' : { url };
   });
 }
 

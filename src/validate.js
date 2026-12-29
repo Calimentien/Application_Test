@@ -1,5 +1,6 @@
 // Forme attendue des données. Une sauvegarde restaurée ou un envoi au serveur ne sont pas fiables : tout est vérifié.
 import { MAX_MONTHS } from './alerts.js';
+import { siteUrl } from './links.js';
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const isText = (v) => typeof v === 'string';
@@ -45,5 +46,7 @@ export const isValidState = shape({
   loans: optional(mapOf(isLoan)),
   // Délais des notifications, par type de placement : des mois entiers, de 1 à 18.
   delays: optional(mapOf((m) => Number.isInteger(m) && m >= 1 && m <= MAX_MONTHS)),
+  // Site Internet de chaque organisme.
+  links: optional(mapOf((url) => isText(url) && siteUrl(url) === url)),
   imports: optional(listOf(shape({ file: isText, at: isText, organisme: optional(isText) }))),
 });

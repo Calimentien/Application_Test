@@ -90,6 +90,7 @@ sequenceDiagram
 | `flows` | versements, retraits et revenus, triés par date |
 | `loans` | par nom : organisme prêteur et échéances |
 | `profiles` | description des formats inconnus, donnée une fois par l'utilisateur |
+| `links` | site Internet (https) de chaque organisme, sous le nom qui l'affiche (banque ou prêteur) |
 | `delays`, `imports` | délais des notifications, historique des fichiers |
 
 ## Règles à respecter

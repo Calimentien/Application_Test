@@ -104,19 +104,29 @@ export function renameItem(state, kind, key, libelle) {
   return { ...state, [list]: { ...state[list], [key]: item } };
 }
 
+/** Le site Internet d'un organisme ; vide, on le retire. */
+export function setSite(state, organisme, url) {
+  return { ...state, links: { ...without(state.links, organisme), ...(url && { [organisme]: url }) } };
+}
+
 export const removeLoan = (state, name) => ({ ...state, loans: without(state.loans, name) });
 
 /** Sauvegarde d'un seul placement (un organisme) ou d'un seul prêt. « partial » : à restaurer sans toucher au reste. */
 export function extract(state, { organisme, loan }) {
   const part = { ...emptyState(), partial: true };
-  if (loan !== undefined) return { ...part, loans: { [loan]: state.loans[loan] } };
+  /** Les adresses des sites des organismes emportés. */
+  const sites = (names) => {
+    const own = Object.fromEntries(Object.entries(state.links ?? {}).filter(([name]) => names.includes(name)));
+    return Object.keys(own).length ? { links: own } : {};
+  };
+  if (loan !== undefined) return { ...part, loans: { [loan]: state.loans[loan] }, ...sites([state.loans[loan].organisme]) };
   const placements = pick(state.placements, (p) => holderOf(p) === organisme);
   const kept = (r) => Object.hasOwn(placements, r.id);
   // Formats et fichiers importés suivent l'organisme qui a fourni les données.
   const sources = new Set(Object.values(placements).map((p) => p.organisme));
   const own = (item) => sources.has(item.organisme);
   return {
-    ...part, placements, values: state.values.filter(kept), flows: state.flows.filter(kept),
+    ...part, ...sites(Object.values(placements).map(holderOf)), placements, values: state.values.filter(kept), flows: state.flows.filter(kept),
     profiles: pick(state.profiles, own), imports: (state.imports ?? []).filter(own),
   };
 }
@@ -137,5 +147,6 @@ export function restorePart(state, part) {
     flows: [...rest.flows, ...part.flows].sort(byDate),
     imports: [...imports, ...(part.imports ?? [])].sort(byMoment),
     ...(part.loans && { loans: { ...rest.loans, ...part.loans } }),
+    ...(part.links && { links: { ...rest.links, ...part.links } }),
   };
 }

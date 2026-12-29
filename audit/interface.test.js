@@ -56,6 +56,8 @@ function fakeState() {
   for (const [id, category] of Object.entries(demo.categories)) state.placements[id].category = category;
   // Prêt inventé, assez long pour remplir la page.
   const schedule = Array.from({ length: 240 }, (_, i) => [new Date(Date.UTC(2020, i, 5)).toISOString().slice(0, 10), 1070, 1000, 50, 20, 240000 - 1000 * (i + 1)]);
+  // Sites inventés : la flèche des listes et le lien des pages sont ainsi contrôlés.
+  state.links = { Swaper: 'https://www.example.com/', 'Banque d’exemple au nom assez long': 'https://www.example.org/' };
   return setLoan(setLoan(state, 'Prêt d’exemple', schedule, 'Banque d’exemple au nom assez long'), 'Second prêt au nom assez long', schedule.slice(0, 120));
 }
 
@@ -377,6 +379,34 @@ describe('usages', () => {
     await page.fill('#libelle', '');
     await page.press('#libelle', 'Enter');
     await expect.poll(() => page.locator('h1').innerText()).toBe('Second prêt au nom assez long');
+    expect(errors).toEqual([]);
+  }, 60000);
+
+  it('le site d’un organisme se saisit une fois et s’ouvre dans une autre fenêtre', async () => {
+    const { page, errors } = await open('light');
+    await page.context().route('https://www.example.net/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Organisme</title>' }));
+    await signIn(page);
+    await show(page, '/#/organisme/PeerBerry');
+    await page.getByRole('button', { name: 'Ajouter le site web' }).click();
+    await page.fill('#site', 'http://www.example.net');
+    await page.press('#site', 'Enter');
+    await expect.poll(() => page.locator('#error').innerText()).toContain('https://');
+    await page.fill('#site', 'www.example.net/connexion');
+    await page.press('#site', 'Enter');
+    const link = page.getByRole('link', { name: 'Ouvrir le site de PeerBerry ↗' });
+    const [popup] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+    await popup.waitForLoadState();
+    expect(popup.url()).toBe('https://www.example.net/connexion');
+    expect(await popup.evaluate(() => window.opener)).toBeNull();
+    await popup.close();
+    await page.reload();
+    await show(page, '/#/placements');
+    expect(await page.getByRole('link', { name: 'Ouvrir le site de PeerBerry (nouvelle fenêtre)' }).count()).toBe(1);
+    await page.locator('#sidebar a', { hasText: 'PeerBerry (1)' }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Modifier le site web' }).click();
+    await page.fill('#site', '');
+    await page.press('#site', 'Enter');
+    await expect.poll(() => page.locator('#view a.site-icon[aria-label*="PeerBerry"]').count()).toBe(0);
     expect(errors).toEqual([]);
   }, 60000);
 

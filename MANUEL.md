@@ -143,6 +143,17 @@ affiché dans le menu, sur l'accueil et dans les titres qui change. L'historique
 prêt, et la règle brut ou net d'impôts suit le nom d'origine, qui reste indiqué sur la page. Laissez le champ vide pour
 reprendre ce nom d'origine. Un nom déjà utilisé est refusé.
 
+### Ouvrir le site d'un organisme
+
+Sur la page d'un placement, d'un prêt, d'un organisme ou d'une banque, **Ajouter le site web** enregistre l'adresse de
+l'organisme (le clic droit sur un nom le propose aussi). Copiez-la depuis votre navigateur, par exemple la page de
+connexion. Elle sert à tous les placements et prêts de cet organisme : un livret ou un PER suit sa banque, un prêt son
+organisme prêteur (indiquez-le d'abord).
+
+Le lien **Ouvrir le site** et la flèche **↗** de Liste placements et Liste prêts ouvrent le site dans une nouvelle
+fenêtre ou un nouvel onglet, selon votre navigateur. Seules les adresses en `https://` sont acceptées ; aucun
+identifiant ni mot de passe n'est enregistré. Un champ vide retire le lien.
+
 ### Synthèse
 
 En haut de la page, deux anneaux montrent la **répartition** :
