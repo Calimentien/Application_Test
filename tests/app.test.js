@@ -12,6 +12,7 @@ import { analyseAll } from '../src/perf.js';
 import { isHive5, isPeerBerry, isSwaper, readHive5, readPeerBerry, readSwaper } from '../src/formats/releve.js';
 import { isLivret, readLivret } from '../src/formats/livret.js';
 import { isAfranga, readAfranga } from '../src/formats/afranga.js';
+import { isBondora, readBondora } from '../src/formats/bondora.js';
 import { isDebitum, readDebitum } from '../src/formats/debitum.js';
 import { isNectaro, readNectaro } from '../src/formats/nectaro.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
@@ -740,5 +741,31 @@ describe('Debitum', () => {
     expect(() => readDebitum(workbook(rows.slice(2)))).toThrow('incomplet');
     expect(() => readDebitum(workbook([line('2025-01-01', 'AUTRE', null, 1)]))).toThrow('inconnu');
     expect(() => readDebitum(workbook([line('2025-01-01', 'REPAYMENT', 'a', 5, 1)]))).toThrow('détail');
+  });
+});
+
+describe('Bondora', () => {
+  // Données inventées, sous le résumé et les colonnes de l'export.
+  const rows = [
+    ['01/03/2025', 'Paiement SEPA', 1000, null, 1000],
+    ['01/03/2025', 'Classic - Objectif', 1000, null, 1000],
+    ['02/03/2025', 'Rendements de Go & Grow', 0.16, null, 1000.16],
+    ['03/04/2025', 'Paiement SEPA', null, 100, 900.16],
+  ];
+  const workbook = (list) => [{ sheet: 'Data', data: [['Titulaire', null, null, 'Résumé'], ['Jour du paiement', 'Type de paiement', 'Rentrant', 'Sortant', 'Solde'], ...list] }];
+
+  it('suit le solde, et ignore les déplacements entre objectifs', () => {
+    expect(isBondora(workbook(rows))).toBe(true);
+    const r = readBondora(workbook(rows));
+    expect(r.flows.map((f) => [f.kind, f.amount])).toEqual([['versement', 1000], ['retrait', 100]]);
+    expect(r.values.at(-1).value).toBe(900.16);
+    expect(r.details['Bondora|Bondora']).toMatchObject({ interest: 0.16 });
+  });
+  it('complète par périodes, et refuse un export tronqué, un type inconnu ou un solde incohérent', () => {
+    const known = readBondora(workbook(rows.slice(0, 3))).details['Bondora|Bondora'].operations;
+    expect(readBondora(workbook(rows.slice(2)), known).values.at(-1).value).toBe(900.16);
+    expect(() => readBondora(workbook(rows.slice(2)))).toThrow('incomplet');
+    expect(() => readBondora(workbook([...rows, ['04/04/2025', 'Frais', null, 1, 899.16]]))).toThrow('inconnu');
+    expect(() => readBondora(workbook([...rows, ['04/04/2025', 'Paiement SEPA', 5, null, 999]]))).toThrow('incohérent');
   });
 });

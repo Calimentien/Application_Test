@@ -1,6 +1,7 @@
 // Registre des formats reconnus sans question. Ajouter un organisme : un moteur dans ce dossier, puis une ligne ici.
 import { isAfranga, readAfranga } from './afranga.js';
 import { isBienPreter, readBienPreter } from './bienpreter.js';
+import { isBondora, readBondora } from './bondora.js';
 import { isDebitum, readDebitum } from './debitum.js';
 import { isLivret, livretName, readLivret } from './livret.js';
 import { isNectaro, readNectaro } from './nectaro.js';
@@ -31,6 +32,7 @@ export const FORMATS = [
   { organisme: 'PeerBerry', category: 'Crowdlending', taxes: 'brut', matches: isPeerBerry, read: readPeerBerry },
   { organisme: 'Hive5', category: 'Crowdlending', taxes: 'brut', matches: isHive5, read: readHive5 },
   { organisme: 'Afranga', category: 'Crowdlending', taxes: 'net', matches: isAfranga, read: readAfranga },
+  { organisme: 'Bondora', category: 'Crowdlending', taxes: 'brut', workbook: true, matches: isBondora, read: readBondora },
   { organisme: 'Debitum', category: 'Crowdlending', taxes: 'net', workbook: true, matches: isDebitum, read: readDebitum },
   { organisme: 'Nectaro', category: 'Crowdlending', taxes: 'net', workbook: true, matches: isNectaro, read: readNectaro },
   { organisme: 'La Première Brique', category: 'Crowdfunding', taxes: 'brut', workbook: true, matches: isPremiereBrique, read: readPremiereBrique },
