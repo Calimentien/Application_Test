@@ -17,6 +17,7 @@ import { isDebitum, readDebitum } from '../src/formats/debitum.js';
 import { isLendermarket, readLendermarket } from '../src/formats/lendermarket.js';
 import { isLoanch, readLoanch } from '../src/formats/loanch.js';
 import { isMaclear, readMaclear } from '../src/formats/maclear.js';
+import { isModena, readModena } from '../src/formats/modena.js';
 import { isNectaro, readNectaro } from '../src/formats/nectaro.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
 import { byBank, holderOf, knownBanks, nameOf, organismeCounts } from '../src/banks.js';
@@ -858,5 +859,23 @@ describe('Loanch', () => {
     const csv = readLoanch(rows.map((r) => r.map(String)));
     expect(csv.values.at(-1).value).toBe(1007.5);
     expect(() => readLoanch([header, line(45658, 1, 'Autre')])).toThrow('inconnu');
+  });
+});
+
+describe('Modena', () => {
+  const header = ['Transaction type', 'Date', 'Amount'];
+  const rows = [header, ['Vault Daily Revenue', '2025-01-03', '0.3333'], ['Vault Daily Revenue', '2025-01-02', '0.3333'],
+    ['Signup Bonus', '2025-01-02', '0.5'], ['Deposit', '2025-01-01', '1000.0']];
+
+  it('lit un relevé du plus récent au plus ancien, sans perdre les décimales', () => {
+    expect(isModena(rows)).toBe(true);
+    const r = readModena(rows);
+    expect(r.flows.map((f) => [f.date, f.kind, f.amount])).toEqual([['2025-01-01', 'versement', 1000]]);
+    expect(r.values.map((v) => v.value)).toEqual([1000, 1000.83, 1001.17]);
+    expect(r.details['Modena|Modena']).toMatchObject({ cash: 1001.17, interest: 0.67, bonus: 0.5 });
+  });
+  it('ne prend pas un autre fichier à trois colonnes et refuse un type inconnu', () => {
+    expect(isModena([header, ['Achat', '2025-01-01', '1']])).toBe(false);
+    expect(() => readModena([header, ['Autre', '2025-01-01', '1']])).toThrow('inconnu');
   });
 });
