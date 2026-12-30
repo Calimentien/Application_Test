@@ -326,7 +326,7 @@ describe('usages', () => {
     expect(errors).toEqual([]);
   }, 60000);
 
-  it('un placement et un prêt se renomment, par le bouton ou le clic droit', async () => {
+  it('un placement et un prêt se renomment par le clic droit', async () => {
     const { page, errors } = await open('light');
     await signIn(page);
     await show(page, '/#/placements');
@@ -345,14 +345,16 @@ describe('usages', () => {
     await page.locator('#title').click({ button: 'right' });
     await page.keyboard.press('Escape');
     expect(await page.getByRole('menuitem').count()).toBe(0);
-    await page.getByRole('button', { name: 'Renommer' }).click();
+    await page.locator('#title').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Renommer' }).click();
     await page.fill('#libelle', '');
     await page.press('#libelle', 'Enter');
     await expect.poll(() => page.locator('h1').innerText()).toBe(name);
 
     // Bienprêter n'est qu'un compte : le renommer change le titre, le menu et les cartes.
     await show(page, '/#/organisme/Bienpr%C3%AAter');
-    await page.getByRole('button', { name: 'Renommer' }).click();
+    await page.locator('#title').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Renommer' }).click();
     await page.fill('#libelle', 'Participatif');
     await page.press('#libelle', 'Enter');
     await expect.poll(() => page.locator('h1').innerText()).toBe('Participatif');
@@ -375,7 +377,8 @@ describe('usages', () => {
     await page.press('#libelle', 'Enter');
     await page.locator('#view a', { hasText: 'Maison' }).click();
     await expect.poll(() => page.locator('h1').innerText()).toBe('Maison');
-    await page.getByRole('button', { name: 'Renommer' }).click();
+    await page.locator('#title').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Renommer' }).click();
     await page.fill('#libelle', '');
     await page.press('#libelle', 'Enter');
     await expect.poll(() => page.locator('h1').innerText()).toBe('Second prêt au nom assez long');
@@ -387,7 +390,8 @@ describe('usages', () => {
     await page.context().route('https://www.example.net/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Organisme</title>' }));
     await signIn(page);
     await show(page, '/#/organisme/PeerBerry');
-    await page.getByRole('button', { name: 'Ajouter le site web' }).click();
+    await page.locator('#title').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Ajouter le site web' }).click();
     await page.fill('#site', 'http://www.example.net');
     await page.press('#site', 'Enter');
     await expect.poll(() => page.locator('#error').innerText()).toContain('https://');
@@ -407,6 +411,12 @@ describe('usages', () => {
     await page.fill('#site', '');
     await page.press('#site', 'Enter');
     await expect.poll(() => page.locator('#view a.site-icon[aria-label*="PeerBerry"]').count()).toBe(0);
+    // Sur la page d'une banque, le clic droit sur le titre saisit son site ; aucun bouton ne le double.
+    await show(page, '/#/banque/Banque%20de%20test');
+    await page.locator('#title').click({ button: 'right' });
+    expect(await page.getByRole('menuitem').allInnerTexts()).toEqual(['Ajouter le site web']);
+    await page.keyboard.press('Escape');
+    expect(await page.locator('#view button', { hasText: /Renommer|site web/ }).count()).toBe(0);
     expect(errors).toEqual([]);
   }, 60000);
 

@@ -16,7 +16,7 @@ import { analyseAll } from './perf.js';
 import { placementList, placementSettings, placementTable, placementTiles } from './placementviews.js';
 import { repartition } from './repartition.js';
 import { monthlySection, synthesis } from './synthese.js';
-import { emptyCard, renameLine, stack } from './ui.js';
+import { emptyCard, fileName, stack } from './ui.js';
 
 const NONE = emptyCard('Aucun placement ici pour le moment.');
 
@@ -39,8 +39,8 @@ const table = (state, own, title, note = '') => `<section class="card"><h2>${tit
 const intro = (date, own) => `<p class="muted">${date[0].toUpperCase()}${date.slice(1)}</p>${placementTiles(own)}`;
 const curves = ({ state, route, rerender }, own) => stack(history(state, own), monthlySection(own), comparison(route.name, own, rerender));
 const details = (own) => own.map((r) => accountDetails(r.placement)).join('');
-const renaming = ({ readOnly }, [{ placement }]) => (readOnly ? '' : renameLine('placement', placement.id, placement));
-const site = ({ readOnly, state }, organisme) => siteLine(state.links, organisme, { title: orgTitle(state.placements, organisme), readOnly });
+const renaming = (context, [{ placement }]) => fileName(placement);
+const site = ({ state }, organisme) => siteLine(state.links, organisme, orgTitle(state.placements, organisme));
 const settings = ({ readOnly, actions, state }, own) => (readOnly ? '' : placementSettings(own, actions, knownBanks(state)));
 
 /** Comme pour une banque et ses prêts : avec plusieurs placements, l'organisme les résume et chacun a sa page. */
@@ -71,7 +71,7 @@ const PAGES = {
   organisme: organismePage,
   placement: placementPage,
   prets: (context) => (context.route.name ? loanPage(context) : loanList(context)),
-  banque: ({ state, route: { name }, readOnly }) => stack(siteLine(state.links, name === NO_BANK ? '' : name, { readOnly }), bankPage(state, name)),
+  banque: ({ state, route: { name }, readOnly }) => stack(siteLine(state.links, name === NO_BANK ? '' : name), bankPage(state, name)),
   notifications: ({ state, actions }) => alertSettings(state, actions.delay),
 };
 

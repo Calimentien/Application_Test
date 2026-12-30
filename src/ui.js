@@ -34,7 +34,6 @@ export const stack = (...parts) => block(
   parts.map((p) => (typeof p === 'string' ? p : p.html)).join(''),
   (root) => { for (const p of parts) if (typeof p !== 'string') p.draw(root); },
 );
-/** Bouton « Renommer » d'un placement ou d'un prêt ; son nom d'origine reste indiqué. */
-export const renameLine = (kind, key, { name, libelle }) => `<p><button data-rename="${kind}" data-key="${esc(key)}">Renommer</button>${
-  libelle ? ` <span class="muted">Nom dans les fichiers : ${esc(name)}</span>` : ''}</p>`;
+/** Pour un placement ou un prêt renommé, son nom d'origine reste indiqué. */
+export const fileName = ({ name, libelle }) => (libelle ? `<p class="muted">Nom dans les fichiers : ${esc(name)}</p>` : '');
 export const emptyCard = (text) => `<div class="card empty"><p>${text}</p></div>`;

@@ -149,8 +149,10 @@ jour le même placement. Un fichier exporté depuis une autre banque crée un pl
 
 ### Renommer un placement ou un prêt
 
-Faites un **clic droit** sur son nom (dans une liste, ou sur le titre de sa page), puis choisissez **Renommer**. Le bouton
-**Renommer**, en haut de la page du placement ou du prêt, fait la même chose : utilisez-le sur téléphone ou au clavier.
+Faites un **clic droit** sur son nom (dans une liste, ou sur le titre de sa page), puis choisissez **Renommer**. Sur une
+tablette ou un téléphone Android, un appui long ouvre le même menu ; au clavier, placez-vous sur le nom dans une liste
+puis utilisez **Maj + F10** ou la touche menu. Sur iPhone et iPad, qui n'ont pas de clic droit, faites-le depuis un
+ordinateur.
 
 ![Renommer par clic droit](manuel/renommer.png)
 
@@ -161,8 +163,8 @@ reprendre ce nom d'origine. Un nom déjà utilisé est refusé.
 
 ### Ouvrir le site d'un organisme
 
-Sur la page d'un placement, d'un prêt, d'un organisme ou d'une banque, **Ajouter le site web** enregistre l'adresse de
-l'organisme (le clic droit sur un nom le propose aussi). Copiez-la depuis votre navigateur, par exemple la page de
+Faites un **clic droit** sur le nom d'un placement, d'un prêt, d'un organisme ou d'une banque, puis choisissez
+**Ajouter le site web** (ou **Modifier le site web**). Copiez l'adresse depuis votre navigateur, par exemple la page de
 connexion. Elle sert à tous les placements et prêts de cet organisme : un livret ou un PER suit sa banque, un prêt son
 organisme prêteur (indiquez-le d'abord).
 

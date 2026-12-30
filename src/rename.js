@@ -1,5 +1,5 @@
-// Les actions sur un placement ou un prêt : renommer, saisir le site de son organisme. Boutons des pages et clic droit.
-import { holderOf, nameOf, organismeCounts, orgTitle } from './banks.js';
+// Le clic droit sur un nom : renommer un placement ou un prêt, saisir le site d'un organisme ou d'une banque.
+import { holderOf, NO_BANK, nameOf, organismeCounts, orgTitle } from './banks.js';
 import { askName, askSite } from './dialogs.js';
 import { normalize } from './import.js';
 import { linkOf } from './links.js';
@@ -30,15 +30,14 @@ function accountOf(placements, organisme) {
   return own.length === 1 && own[0][1].name === organisme ? { kind: 'placement', key: own[0][0] } : null;
 }
 
-/** {kind, key} de ce qui est désigné par cet élément, ou null. */
+/** {kind, key} de ce qui est désigné, {organisme} pour une banque ou un organisme à plusieurs comptes, ou null. */
 function targetOf(element, placements) {
-  const button = element.closest?.('[data-rename]');
-  if (button) return { kind: button.dataset.rename, key: button.dataset.key };
   const link = element.closest?.('#view a[href^="#/"], #sidebar a[href^="#/"]');
   // Sur la page d'un placement ou d'un prêt, son titre le désigne aussi.
   const hash = link ? link.getAttribute('href') : element.closest?.('#title') && location.hash;
   const { page, name } = routeOf(hash || '');
-  if (page === 'organisme') return accountOf(placements, name);
+  if (page === 'organisme') return accountOf(placements, name) ?? (name ? { organisme: name } : null);
+  if (page === 'banque') return name && name !== NO_BANK ? { organisme: name } : null;
   return Object.hasOwn(KINDS, page) && name ? { kind: page, key: name } : null;
 }
 
@@ -68,7 +67,7 @@ function showMenu(x, y, origin, entries) {
 
 /** app : { state(), canRename(), save(next, message) } */
 export function bindRename(app) {
-  const exists = (target) => target && Object.hasOwn(app.state()[KINDS[target.kind].list] ?? {}, target.key);
+  const exists = (target) => target && (!target.kind || Object.hasOwn(app.state()[KINDS[target.kind].list] ?? {}, target.key));
   const rename = async ({ kind, key }) => {
     const item = app.state()[KINDS[kind].list][key];
     const answer = await askName(KINDS[kind].what, nameOf(item), item.name, (name) => nameTaken(app.state(), kind, key, name));
@@ -83,12 +82,13 @@ export function bindRename(app) {
     if (!answer || answer.url === current) return;
     app.save(setSite(app.state(), organisme, answer.url), `Site web de « ${title} » ${answer.url ? 'enregistré' : 'retiré'}.`);
   };
+  const siteEntry = (organisme) => [`${linkOf(app.state().links, organisme) ? 'Modifier' : 'Ajouter'} le site web`, () => editSite(organisme)];
   /** Ce que propose le clic droit ; un prêt sans organisme n'a pas de site à saisir. */
   const entries = (target) => {
+    if (!target.kind) return [siteEntry(target.organisme)];
     const item = app.state()[KINDS[target.kind].list][target.key];
     const organisme = target.kind === 'placement' ? holderOf(item) : item.organisme;
-    return [['Renommer', () => rename(target)],
-      ...(organisme ? [[`${linkOf(app.state().links, organisme) ? 'Modifier' : 'Ajouter'} le site web`, () => editSite(organisme)]] : [])];
+    return [['Renommer', () => rename(target)], ...(organisme ? [siteEntry(organisme)] : [])];
   };
   document.addEventListener('contextmenu', (e) => {
     closeMenu();
@@ -97,13 +97,7 @@ export function bindRename(app) {
     e.preventDefault();
     showMenu(e.clientX, e.clientY, e.target, entries(target));
   });
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('#context-menu')) closeMenu();
-    const button = e.target.closest('button[data-rename]');
-    if (button) rename(targetOf(button, app.state().placements));
-    const site = e.target.closest('button[data-site]');
-    if (site) editSite(site.dataset.site);
-  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#context-menu')) closeMenu(); });
   window.addEventListener('hashchange', closeMenu);
   window.addEventListener('scroll', closeMenu, true);
 }

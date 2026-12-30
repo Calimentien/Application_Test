@@ -38,11 +38,8 @@ export function withSite(html, links, organisme, title) {
   return icon ? `<span class="with-site">${html}${icon}</span>` : html;
 }
 
-/** Sur une page : le lien vers le site et, pour qui peut modifier, le bouton qui le saisit. */
-export function siteLine(links, organisme, { title = organisme, readOnly } = {}) {
-  if (!organisme) return '';
+/** Sur une page : le lien vers le site, s'il est connu. Il se saisit par le clic droit sur un nom (rename.js). */
+export function siteLine(links, organisme, title = organisme) {
   const url = linkOf(links, organisme);
-  const link = url ? anchor(url, 'class="site-open"', `Ouvrir le site de ${esc(title)} ↗`) : '';
-  const button = readOnly ? '' : `<button data-site="${esc(organisme)}">${url ? 'Modifier' : 'Ajouter'} le site web</button>`;
-  return link || button ? `<p class="site">${link} ${button}</p>` : '';
+  return url ? `<p class="site">${anchor(url, 'class="site-open"', `Ouvrir le site de ${esc(title)} ↗`)}</p>` : '';
 }
