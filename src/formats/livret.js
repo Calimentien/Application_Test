@@ -10,8 +10,19 @@ const COLUMNS = {
   booked: 'Date Opération', date: 'Date Valeur', label: 'Libellé', amount: 'Solde', number: 'Numéro Compte', account: 'Libellé Compte', balance: 'Solde final',
 };
 
+// Les titres de l'export, pour un fichier Excel où cette première ligne manque.
+const TITLES = ['Date Opération', 'Date Valeur', 'Libellé', 'Libellé Suggéré', 'Catégorie', 'Catégorie Parente', 'Solde', 'Commentaire',
+  'Numéro Compte', 'Libellé Compte', 'Solde', 'Pointage'];
+
+/** Vrai si la première ligne est déjà une opération, reconnue à ses deux dates, ses deux montants et son pointage. */
+function isUntitled([first = []]) {
+  return first.length === TITLES.length && Boolean(parseDate(first[0]) && parseDate(first[1]))
+    && parseNumber(first[6]) !== null && parseNumber(first[10]) !== null && ['oui', 'non'].includes(normalize(first[11]));
+}
+
 /** Les lignes du fichier ; la seconde colonne « Solde » est renommée pour la distinguer de la première. */
-function linesOf(rows) {
+function linesOf(input) {
+  const rows = isUntitled(input) ? [TITLES, ...input] : input;
   const titles = (rows[0] ?? []).map(normalize);
   const last = titles.lastIndexOf('solde');
   if (titles.indexOf('solde') === last) return null;
@@ -27,13 +38,15 @@ function nameIn(rows) {
 }
 
 const INTEREST = /inter\.|\binterets?\b/;
+const TAX = /\bprelevements? (sociaux|fiscaux)\b/;
 
-/** Une ligne, montants en centimes : { booked, date, amount, balance, code } (V : versement, R : retrait, T : intérêts). */
+/** Une ligne, montants en centimes : { booked, date, amount, balance, code } (V : versement, R : retrait, T : intérêts, X : impôt retenu). */
 function lineOf(r) {
   const [booked, date] = [r.booked, r.date].map(parseDate);
   const [amount, balance] = [r.amount, r.balance].map(parseNumber);
   if ([booked, date, amount, balance].includes(null)) throw new Error('une ligne n’a pas de date ou de montant lisible.');
-  const code = INTEREST.test(normalize(r.label)) ? 'T' : amount < 0 ? 'R' : 'V';
+  const label = normalize(r.label);
+  const code = TAX.test(label) ? 'X' : INTEREST.test(label) ? 'T' : amount < 0 ? 'R' : 'V';
   return { booked, date, code, amount: Math.round(amount * 100), balance: Math.round(balance * 100) };
 }
 
@@ -54,6 +67,7 @@ function read(rows, known = []) {
   const compte = account(ORGANISME, 100, nameIn(rows));
   const book = {
     T: (date, cents) => compte.month(date, { interest: cents }),
+    X: (date, cents) => compte.month(date, { tax: -cents }),
     V: (date, cents) => compte.flow(date, 'versement', cents),
     R: (date, cents) => compte.flow(date, 'retrait', cents),
   };
@@ -66,13 +80,15 @@ function read(rows, known = []) {
     if (ends.includes(date) || ops.some(([, code]) => code === 'T')) compte.value(date, cash);
   }
   // rewrites : chaque import recalcule tous les relevés, merge() retire donc les précédents.
-  return compte.result({ keys: ['interest'], rewrites: 1, operations: days.flatMap(([, ops]) => ops) });
+  const operations = days.flatMap(([, ops]) => ops);
+  const taxed = operations.some(([, code]) => code === 'X');
+  return compte.result({ keys: taxed ? ['interest', 'tax'] : ['interest'], rewrites: 1, operations });
 }
 
-/** Livrets réglementés exonérés, PER imposé à la sortie ; pour les autres comptes de la banque, on ne présume rien. */
+/** Livrets réglementés exonérés, impôt retenu dans l'export du Bourso+, PER imposé à la sortie ; pour les autres comptes de la banque, on ne présume rien. */
 const taxes = (name) => {
   if (name === 'PER') return 'brut';
-  return /livret a\b|livret jeune|\bldds?\b|\blep\b/i.test(name) ? 'net' : '';
+  return /livret a\b|livret jeune|\bldds?\b|\blep\b|bourso ?\+/i.test(name) ? 'net' : '';
 };
 
 export const livret = { organisme: ORGANISME, category: 'Livrets', taxes, name: nameIn, matches: (rows) => Boolean(linesOf(rows)), read };

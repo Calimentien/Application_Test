@@ -91,7 +91,7 @@ de reprendre au moins une date déjà importée. Cette règle ne concerne ni La 
 | Afranga | Relevé de compte (Excel) | net |
 | Bienprêter | Export des opérations | net |
 | Bondora (Go & Grow) | Relevé de compte (Excel) | brut |
-| BoursoBank, compte d'épargne | Export CSV du compte | net pour les livrets réglementés, sinon à préciser |
+| BoursoBank, compte d'épargne (Livret A, Bourso+…) | Export du compte (CSV ou Excel) | net pour les livrets réglementés et le Bourso+, sinon à préciser |
 | BoursoBank, PER | **Deux fichiers Excel** : opérations et positions | brut |
 | Debitum | Relevé de compte (Excel, « Account statement ») | net |
 | Hive5 | Relevé de compte | brut |
@@ -120,6 +120,8 @@ Quelques organismes ont une règle particulière :
 - **Trade Republic** : les achats de titres ne sont pas encore pris en charge.
 - **Maclear** : le « résumé » par totaux est refusé, exportez la liste des transactions. Les petites sommes que Maclear
   ajoute à un investissement (10 % au plus), et la remise obtenue sur le marché secondaire, comptent en bonus.
+- **Livret Bourso+** : les prélèvements sociaux et fiscaux de l'export sont déduits du rendement. Les intérêts ne sont versés
+  qu'au 31 décembre : ceux de l'année en cours n'apparaissent pas avant.
 - **PER BoursoBank** : choisissez les deux fichiers ensemble, ou le second quand l'application le demande. La date de la
   valeur est lue dans le nom d'origine du fichier ; si vous l'avez renommé, l'application vous la demande.
 

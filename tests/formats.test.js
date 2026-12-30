@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { refusal } from '../src/formats/index.js';
 import { analyseAll } from '../src/perf.js';
 import { emptyState, merge } from '../src/store.js';
+import { knownTaxes } from '../src/taxes.js';
 import { isValidState } from '../src/validate.js';
 import { formatFor, lire } from './lire.js';
 
@@ -267,6 +268,14 @@ describe('BoursoBank', () => {
     const later = [header, line('2025-04-01', '2025-04-01', 'VIR', '5,00', 1000), ...file.slice(1)];
     const { state } = merge(merge(emptyState(), r, 'Livrets').state, lire(later), 'Livrets');
     expect(state.values.map((v) => v.date)).toEqual(['2024-01-02', '2024-12-31', '2025-04-01']);
+  });
+  it('livret imposable, sans ligne de titres : l’impôt retenu n’est pas un retrait', () => {
+    const op = (booked, value, label, amount, balance) => [booked, value, label, label, 'c', 'p', amount, null, '000', 'Livret Bourso+ (test)', balance, 'Non'];
+    const r = lire([op('2026-01-02', '2025-12-31', 'PRELEVEMENT SOCIAUX', -3, 1000), op('2026-01-02', '2025-12-31', '**PRELEVEMENTS FISCAUX', -2, 1000),
+      op('2026-01-02', '2025-12-31', '*INTER.BRUTS 31/12/25', 20, 1000), op('2025-01-02', '2025-01-02', 'VIR CREATION COMPTE', 1000, 1000)]);
+    expect([flowsOf(r), r.values.at(-1).value]).toEqual([[['versement', 1000]], 1015]);
+    expect(detailsOf(r)).toMatchObject({ interest: 20, tax: 5 });
+    expect(knownTaxes({ organisme: 'BoursoBank', name: 'Livret Bourso+ (test)' })).toBe('net');
   });
   it('livret : se complète par périodes, mais refuse un premier import tronqué', () => {
     expect(() => lire([header, out, interest])).toThrow('incomplet');
