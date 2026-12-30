@@ -23,7 +23,7 @@ export function account(organisme, unit = 100, name = organisme) {
       months.set(month, m);
     },
     /** Totaux et mois en euros ; lent, cash et bonus sont en unités, le reste est recopié tel quel. */
-    result({ lent, cash, bonus = 0, keys = ['capital', 'interest'], totals = {}, ...rest }) {
+    result({ lent, cash, bonus = 0, keys = ['capital', 'interest'], ...rest }) {
       const list = [...months.values()];
       const total = (key) => euros(list.reduce((s, m) => s + (m[key] ?? 0), 0));
       const details = {
@@ -32,7 +32,6 @@ export function account(organisme, unit = 100, name = organisme) {
         ...(cash !== undefined && { cash: euros(cash) }),
         ...rest,
         ...Object.fromEntries(keys.map((key) => [key, total(key)])),
-        ...totals, // donnés par le relevé lui-même quand tout ne peut pas être placé dans un mois
         bonus: euros(bonus),
         months: list.map((m) => ({ month: m.month, ...Object.fromEntries(keys.map((key) => [key, euros(m[key] ?? 0)])) })),
       };
@@ -115,7 +114,7 @@ function loanCounts(lines, unit) {
  * Pour les relevés d'une ligne par opération, très longs. lines : { date, code, investment, amount en unités (100 par euro par défaut) }.
  * On n'enregistre qu'un total par jour et par code : le détail pèserait des centaines de kilo-octets.
  */
-export function fromLines(organisme, lines, known, { unit = 100, keys } = {}) {
+export function fromLines(organisme, lines, known, { unit = 100, keys, extra } = {}) {
   if (!lines.length) return { values: [], flows: [], skipped: 0 };
   const totals = [...groupBy(lines, (l) => `${l.date}|${l.code}`).values()]
     .map((list) => [list[0].date, list[0].code, '', list.reduce((s, l) => s + l.amount, 0)]);
@@ -123,7 +122,7 @@ export function fromLines(organisme, lines, known, { unit = 100, keys } = {}) {
 
   const compte = account(organisme, unit);
   const { cash, lent, bonus } = replay(compte, days, unit);
-  return compte.result({ lent, cash, bonus, keys, ...loanCounts(lines, unit), operations: days.flatMap(([, operations]) => operations) });
+  return compte.result({ lent, cash, bonus, keys, ...loanCounts(lines, unit), ...extra, operations: days.flatMap(([, operations]) => operations) });
 }
 
 /**

@@ -90,7 +90,7 @@ revient en arrière, tant que vous ne changez pas de page. Réimporter un même 
 | Bondora (Go & Grow) | Relevé de compte (Excel) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Debitum | Relevé de compte (Excel, « Account statement ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Lendermarket | Relevé de compte (Excel ou CSV, une colonne par information) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
-| Maclear | Résumé des transactions (Excel, « Summary transaction ») | Voir « Maclear » ci-dessous |
+| Maclear | Liste des transactions (Excel : Date, Details, Amount) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Loanch | Relevé des transactions (Excel ou CSV, « Transactions ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Mintos | Relevé de compte en français (Excel ou CSV) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Modena (Vault) | Relevé des transactions (Excel, « Transactions ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
@@ -102,10 +102,8 @@ revient en arrière, tant que vous ne changez pas de page. Réimporter un même 
 | BoursoBank, compte d'épargne | Export CSV du compte | Le premier import part de l'ouverture du compte |
 | BoursoBank, PER | **Deux fichiers Excel** : opérations et positions | À choisir ensemble, ou le second quand l'application le demande |
 
-**Maclear** ne donne que des totaux sur une période. Commencez par un export depuis l'ouverture du compte : la valeur et
-le gain sont exacts à sa date, mais aucun rendement annuel ne peut encore être calculé. Importez ensuite un export
-chaque mois (depuis l'ouverture, ou depuis la date du précédent) : les versements, les intérêts et le rendement sont
-alors datés au mois. Pour retrouver le passé, importez aussi des exports arrêtés à la fin de mois passés.
+Pour **Maclear**, le « résumé » par totaux est refusé : exportez la liste des transactions. Les petites sommes que
+Maclear ajoute à un investissement, et la remise obtenue sur le marché secondaire, comptent en bonus.
 
 Pour le PER, la date de la valeur est lue dans le nom d'origine du fichier. Si vous l'avez renommé, l'application vous
 la demande.

@@ -22,8 +22,8 @@ déjà importée). Hive5 ne distingue pas capital et intérêts dans ses rembour
 couvre la mise restante la solde et le surplus compte en intérêts ; un petit montant (20 % de la mise au
 plus) est compté en intérêts.
 
-**Maclear** est reconnu par son résumé des transactions (Excel) : des totaux sur une période. Chaque import date
-ce qui a changé depuis le précédent ; le taux de rendement demande donc au moins deux dates, espacées de trois mois.
+**Maclear** est reconnu par la liste de ses transactions ; la petite ligne qui accompagne certains investissements
+(10 % au plus) est une somme offerte, comptée en bonus.
 
 **La Première Brique** est aussi reconnue (classeur « Mes prêts » et « Mes revenus ») : chaque investissement
 compte en versement à sa signature, le capital rendu en retrait, les intérêts, bonus et pénalités en revenus.

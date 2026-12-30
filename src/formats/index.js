@@ -6,7 +6,7 @@ import { isDebitum, readDebitum } from './debitum.js';
 import { isLendermarket, readLendermarket } from './lendermarket.js';
 import { isLivret, livretName, readLivret } from './livret.js';
 import { isLoanch, readLoanch } from './loanch.js';
-import { isMaclear, readMaclear } from './maclear.js';
+import { isMaclear, isMaclearSummary, readMaclear } from './maclear.js';
 import { isMintos, readMintos } from './mintos.js';
 import { isModena, readModena } from './modena.js';
 import { isMonefit, readMonefit } from './monefit.js';
@@ -58,5 +58,7 @@ export const FORMATS = [
 export const formatOf = (organisme) => FORMATS.find((f) => f.organisme === organisme);
 
 /** Message pour un fichier d’un organisme connu qui n’est pas le bon export, sinon null. */
-export const refusal = (rows) => (isSwaperLoanList(rows)
-  ? 'liste des prêts en cours Swaper : importez plutôt le relevé de compte (« Account statement »).' : null);
+export const refusal = (rows) => {
+  if (isSwaperLoanList(rows)) return 'liste des prêts en cours Swaper : importez plutôt le relevé de compte (« Account statement »).';
+  return isMaclearSummary(rows) ? 'résumé Maclear : ses totaux ne sont pas datés, exportez plutôt la liste des transactions.' : null;
+};

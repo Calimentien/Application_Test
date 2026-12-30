@@ -1,3 +1,4 @@
+import { refusal } from '../src/formats/index.js';
 import { describe, expect, it } from 'vitest';
 import { decodeText, parseCsv, parseDate, parseNumber } from '../src/parse.js';
 import { extractRecords, findHeaderRow, guessMapping, headersOf } from '../src/import.js';
@@ -811,37 +812,36 @@ describe('Lendermarket', () => {
 });
 
 describe('Maclear', () => {
-  const summary = (from, opening, to, closing, lines) => [['Summary transaction', 'Amount', 'Currency'], [`Opening balance (${from})`, String(opening), 'EUR'],
-    ...Object.entries(lines).map(([title, amount]) => [title, String(amount), 'EUR']), [`Closing balance (${to})`, String(closing), 'EUR']];
-  const first = summary('01.01.2025', 0, '30.06.2025', 110, { Deposits: 1000, Investments: -900, 'Interest payments': 10 });
-  const later = summary('30.06.2025', 110, '20.07.2025', 140, { Deposits: 500, Investments: -600, 'Principal repayments': 100, 'Interest payments': 20, Cashback: 10 });
+  const header = ['\uFEFFDate', 'Details', 'Amount', 'Currency'];
+  const line = (day, details, amount) => [`${day} 10:00:00`, details, amount, 'EUR'];
+  const rows = [header, line('01.03.2025', 'Withdraw', '-100.00'), line('01.02.2025', 'Principal repayment PJ1 X', '+530.00'),
+    line('01.02.2025', 'Interest payment PJ1 X', '+10.00'), line('03.01.2025', 'Secondary market profit PJ2 Y', '+29.00'),
+    line('03.01.2025', 'Secondary market buy PJ2 Y', '-471.00'), line('02.01.2025', 'Investment PJ1 X', '-500.00'),
+    ['02.01.2025 10:00:01', 'Investment PJ1 X', '-30.00', 'EUR'], line('02.01.2025', 'Reserved PJ1 X', '-500.00'), line('01.01.2025', 'Deposit', '+1000.00')];
   const id = 'Maclear|Maclear';
-  const add = (state, rows) => merge(state, readMaclear(rows, state.placements[id]?.details.operations), 'Crowdlending').state;
 
-  it('valeur, versements et gain depuis le résumé ; sans dates, pas de mois inventé', () => {
-    expect(isMaclear(first)).toBe(true);
-    const r = readMaclear(first);
-    expect(r.values.map((v) => [v.date, v.value])).toEqual([['2025-06-30', 1010]]);
-    expect(r.flows.map((f) => [f.date, f.kind, f.amount])).toEqual([['2025-06-30', 'versement', 1000]]);
-    expect(r.details[id]).toMatchObject({ lent: 900, cash: 110, interest: 10, capital: 0, months: [] });
+  it('compte en prime la petite ligne offerte et la remise du marché secondaire', () => {
+    expect(isMaclear(rows)).toBe(true);
+    const r = readMaclear(rows);
+    expect(r.flows.map((f) => [f.kind, f.amount])).toEqual([['versement', 1000], ['retrait', 100]]);
+    expect(r.values.at(-1).value).toBe(969);
+    expect(r.details[id]).toMatchObject({ lent: 500, cash: 469, capital: 530, interest: 10, bonus: 59, openLoans: 1, closedLoans: 1 });
   });
-  it('un résumé suivant ou un nouvel export depuis l’ouverture date ce qui a changé', () => {
-    const state = add(add(emptyState(), first), later);
-    expect(state.values.map((v) => v.value)).toEqual([1010, 1540]);
-    expect(state.flows.map((f) => [f.date, f.amount])).toEqual([['2025-06-30', 1000], ['2025-07-20', 500]]);
-    expect(state.placements[id].details).toMatchObject({ lent: 1400, cash: 140, interest: 30, capital: 100, bonus: 10, months: [{ month: '2025-07', capital: 100, interest: 20 }] });
-    const whole = summary('01.01.2025', 0, '20.07.2025', 140, { Deposits: 1500, Investments: -1500, 'Principal repayments': 100, 'Interest payments': 30, Cashback: 10 });
-    expect(add(add(emptyState(), first), whole).values).toEqual(state.values);
+  it('remplace ce qui venait de l’ancien résumé, même daté plus tard', () => {
+    const old = { values: [{ id, organisme: 'Maclear', name: 'Maclear', date: '2026-01-01', value: 5 }],
+      flows: [{ id, organisme: 'Maclear', name: 'Maclear', date: '2026-01-01', kind: 'versement', amount: 4 }],
+      details: { [id]: { date: '2026-01-01', operations: [['2026-01-01', 'S', '2025-01-01', 500]] } } };
+    const before = merge(emptyState(), old, 'Crowdlending').state;
+    const { state } = merge(before, readMaclear(rows, before.placements[id].details.operations), 'Crowdlending');
+    expect(state.values.map((v) => v.date)).not.toContain('2026-01-01');
+    expect(state.flows.map((f) => f.amount)).toEqual([1000, 100]);
+    expect(state.placements[id].details.date).toBe('2025-03-01');
     expect(isValidState(state)).toBe(true);
   });
-  it('un export plus ancien répartit autrement les versements, sans les compter deux fois', () => {
-    const older = summary('01.01.2025', 0, '31.03.2025', 0, { Deposits: 400, Investments: -400 });
-    const state = add(add(emptyState(), first), older);
-    expect(state.flows.map((f) => [f.date, f.amount])).toEqual([['2025-03-31', 400], ['2025-06-30', 600]]);
-  });
-  it('refuse une période sans son début et une rubrique inconnue', () => {
-    expect(() => readMaclear(later)).toThrow('depuis l’ouverture');
-    expect(() => readMaclear(summary('01.01.2025', 0, '30.06.2025', 0, { Autre: 1 }))).toThrow('inconnue');
+  it('refuse le résumé non daté et un type inconnu', () => {
+    expect(refusal([['Summary transaction', 'Amount', 'Currency'], ['Opening balance (01.01.2025)', '0', 'EUR']])).toContain('transactions');
+    expect(() => readMaclear([header, line('01.01.2025', 'Autre PJ1', '1')])).toThrow('inconnu');
+    expect(isMaclear([header, line('01.01.2025', 'Deposit', '1')])).toBe(false);
   });
 });
 

@@ -53,7 +53,7 @@ export function merge(state, { values, flows, details = {} }, category) {
   let movements = state.flows;
   // Détail propre à un organisme : on garde celui de l'export le plus récent.
   for (const [id, detail] of Object.entries(details)) {
-    if (!placements[id] || placements[id].details?.date > detail.date) continue;
+    if (!placements[id] || (!detail.rewrites && placements[id].details?.date > detail.date)) continue;
     placements[id] = { ...placements[id], details: detail };
     if (!detail.rewrites) continue;
     const dates = new Set(values.filter((v) => v.id === id).map((v) => v.date));
