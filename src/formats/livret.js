@@ -10,7 +10,7 @@ const COLUMNS = {
   booked: 'Date Opération', date: 'Date Valeur', label: 'Libellé', amount: 'Solde', number: 'Numéro Compte', account: 'Libellé Compte', balance: 'Solde final',
 };
 
-// Les titres de l'export, pour un fichier Excel où cette première ligne manque.
+// Les titres de l'export, pour un fichier retouché où ils manquent.
 const TITLES = ['Date Opération', 'Date Valeur', 'Libellé', 'Libellé Suggéré', 'Catégorie', 'Catégorie Parente', 'Solde', 'Commentaire',
   'Numéro Compte', 'Libellé Compte', 'Solde', 'Pointage'];
 
@@ -20,9 +20,17 @@ function isUntitled([first = []]) {
     && parseNumber(first[6]) !== null && parseNumber(first[10]) !== null && ['oui', 'non'].includes(normalize(first[11]));
 }
 
+/** Le fichier avec ses titres : la ligne entière peut manquer, ou le premier titre avoir été remplacé. */
+function withTitles(rows) {
+  if (isUntitled(rows)) return [TITLES, ...rows];
+  const [first = [], ...lines] = rows;
+  const altered = first.length === TITLES.length && TITLES.slice(1).every((title, i) => normalize(title) === normalize(first[i + 1]));
+  return altered ? [TITLES, ...lines] : rows;
+}
+
 /** Les lignes du fichier ; la seconde colonne « Solde » est renommée pour la distinguer de la première. */
 function linesOf(input) {
-  const rows = isUntitled(input) ? [TITLES, ...input] : input;
+  const rows = withTitles(input);
   const titles = (rows[0] ?? []).map(normalize);
   const last = titles.lastIndexOf('solde');
   if (titles.indexOf('solde') === last) return null;

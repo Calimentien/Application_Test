@@ -269,10 +269,13 @@ describe('BoursoBank', () => {
     const { state } = merge(merge(emptyState(), r, 'Livrets').state, lire(later), 'Livrets');
     expect(state.values.map((v) => v.date)).toEqual(['2024-01-02', '2024-12-31', '2025-04-01']);
   });
-  it('livret imposable, sans ligne de titres : l’impôt retenu n’est pas un retrait', () => {
+  it('livret imposable, titres absents ou abîmés : l’impôt retenu n’est pas un retrait', () => {
     const op = (booked, value, label, amount, balance) => [booked, value, label, label, 'c', 'p', amount, null, '000', 'Livret Bourso+ (test)', balance, 'Non'];
-    const r = lire([op('2026-01-02', '2025-12-31', 'PRELEVEMENT SOCIAUX', -3, 1000), op('2026-01-02', '2025-12-31', '**PRELEVEMENTS FISCAUX', -2, 1000),
-      op('2026-01-02', '2025-12-31', '*INTER.BRUTS 31/12/25', 20, 1000), op('2025-01-02', '2025-01-02', 'VIR CREATION COMPTE', 1000, 1000)]);
+    const lines = [op('2026-01-02', '2025-12-31', 'PRELEVEMENT SOCIAUX', -3, 1000), op('2026-01-02', '2025-12-31', '**PRELEVEMENTS FISCAUX', -2, 1000),
+      op('2026-01-02', '2025-12-31', '*INTER.BRUTS 31/12/25', 20, 1000), op('2025-01-02', '2025-01-02', 'VIR CREATION COMPTE', 1000, 1000)];
+    const r = lire(lines);
+    const titles = ['+', 'Date Valeur', 'Libellé', 'Libellé Suggéré', 'Catégorie', 'Catégorie Parente', 'Solde', 'Commentaire', 'Numéro Compte', 'Libellé Compte', 'Solde', 'Pointage'];
+    expect(lire([titles, ...lines])).toEqual(r);
     expect([flowsOf(r), r.values.at(-1).value]).toEqual([[['versement', 1000]], 1015]);
     expect(detailsOf(r)).toMatchObject({ interest: 20, tax: 5 });
     expect(knownTaxes({ organisme: 'BoursoBank', name: 'Livret Bourso+ (test)' })).toBe('net');
