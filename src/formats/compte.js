@@ -63,7 +63,7 @@ export const incomplete = () => new Error('export incomplet : commencez par les 
 
 /**
  * Rejoue des opérations [date, code, prêt, montant signé], groupées par jour, et tient liquidités et capital prêté.
- * V : dépôt, R : retrait, I : investissement, C : capital récupéré, T : intérêts, X : impôt retenu, B : prime nette.
+ * V : dépôt, R : retrait, I : investissement, C : capital récupéré, T : intérêts, X : impôt retenu, B : prime nette, F : frais.
  * La valeur du compte est la somme des deux soldes. Renvoie les soldes, les primes et le reste dû par prêt.
  */
 export function replay(compte, days, unit) {
@@ -84,6 +84,7 @@ export function replay(compte, days, unit) {
     T: (date, loan, amount) => compte.month(date, { interest: amount }),
     X: (date, loan, amount) => compte.month(date, { tax: -amount }),
     B: (date, loan, amount) => { bonus += amount; },
+    F: () => {}, // les frais ne font que diminuer les liquidités
   };
   for (const [date, operations] of days) {
     for (const [, code, loan, amount] of operations) {
@@ -98,7 +99,7 @@ export function replay(compte, days, unit) {
 }
 
 /** Prêts en cours et remboursés ; rien si le fichier ne contient pas l'achat de chaque prêt remboursé. */
-function loanCounts(lines) {
+function loanCounts(lines, unit) {
   const left = new Map();
   for (const { code, investment, amount } of lines) if (code === 'I') left.set(investment, (left.get(investment) ?? 0) - amount);
   for (const { code, investment, amount } of lines) {
@@ -106,21 +107,21 @@ function loanCounts(lines) {
     if (!left.has(investment)) return {};
     left.set(investment, left.get(investment) - amount);
   }
-  const openLoans = [...left.values()].filter((v) => v > 0).length;
+  const openLoans = [...left.values()].filter((v) => v > unit / 1000).length; // les restes d'arrondi ne comptent pas
   return { openLoans, closedLoans: left.size - openLoans };
 }
 
 /**
- * Pour les relevés d'une ligne par opération, très longs. lines : { date, code, investment, amount en centimes }.
+ * Pour les relevés d'une ligne par opération, très longs. lines : { date, code, investment, amount en unités (100 par euro par défaut) }.
  * On n'enregistre qu'un total par jour et par code : le détail pèserait des centaines de kilo-octets.
  */
-export function fromLines(organisme, lines, known) {
+export function fromLines(organisme, lines, known, { unit = 100, keys } = {}) {
   if (!lines.length) return { values: [], flows: [], skipped: 0 };
   const totals = [...groupBy(lines, (l) => `${l.date}|${l.code}`).values()]
     .map((list) => [list[0].date, list[0].code, '', list.reduce((s, l) => s + l.amount, 0)]);
   const days = combine(known, totals);
 
-  const compte = account(organisme);
-  const { cash, lent, bonus } = replay(compte, days, 100);
-  return compte.result({ lent, cash, bonus, ...loanCounts(lines), operations: days.flatMap(([, operations]) => operations) });
+  const compte = account(organisme, unit);
+  const { cash, lent, bonus } = replay(compte, days, unit);
+  return compte.result({ lent, cash, bonus, keys, ...loanCounts(lines, unit), operations: days.flatMap(([, operations]) => operations) });
 }

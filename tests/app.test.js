@@ -17,6 +17,7 @@ import { isDebitum, readDebitum } from '../src/formats/debitum.js';
 import { isLendermarket, readLendermarket } from '../src/formats/lendermarket.js';
 import { isLoanch, readLoanch } from '../src/formats/loanch.js';
 import { isMaclear, readMaclear } from '../src/formats/maclear.js';
+import { isMintos, readMintos } from '../src/formats/mintos.js';
 import { isModena, readModena } from '../src/formats/modena.js';
 import { isNectaro, readNectaro } from '../src/formats/nectaro.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
@@ -877,5 +878,29 @@ describe('Modena', () => {
   it('ne prend pas un autre fichier à trois colonnes et refuse un type inconnu', () => {
     expect(isModena([header, ['Achat', '2025-01-01', '1']])).toBe(false);
     expect(() => readModena([header, ['Autre', '2025-01-01', '1']])).toThrow('inconnu');
+  });
+});
+
+describe('Mintos', () => {
+  const header = ['Date', 'ID de transaction :', 'Détails', 'Mouvement', 'Solde', 'Devise', 'Type de paiement'];
+  const line = (date, type, amount, detail = type) => [`${date} 10:00:00`, 'x', detail, amount, '0', 'EUR', type];
+  const loan = 'ISIN: LV000 (Prêt 1-01) libellé';
+  const rows = [header,
+    line('2025-01-01', 'Dépôt par carte %REFERENCE%, après des frais de %FEE_AMOUNT% %FEE_ABBREVIATION%', '1000', 'Dépôt par carte abc, après des frais de 20.00 EUR'),
+    line('2025-01-02', 'Investissement', '-10.000000001', loan), line('2025-01-02', 'Investissement', '-50', 'ISIN: LV000 (Prêt 2-02) libellé'),
+    line('2025-02-01', 'Principal perçu', '10', loan), line('2025-02-01', 'Intérêt perçu', '1.00', loan),
+    line('2025-02-01', 'Tax withholding', '-0.05', loan), line('2025-02-01', 'Transaction sur le marché secondaire', '20', loan),
+    line('2025-02-01', 'Frais du marché secondaire', '-0.20', loan), line('2025-02-01', 'Bonus', '5')];
+
+  it('compte les frais de dépôt, la retenue et les ventes, et ignore les restes d’arrondi', () => {
+    expect(isMintos(rows)).toBe(true);
+    const r = readMintos(rows);
+    expect(r.flows.map((f) => [f.kind, f.amount])).toEqual([['versement', 1020]]);
+    expect(r.values.at(-1).value).toBe(1005.75);
+    expect(r.details['Mintos|Mintos']).toMatchObject({ lent: 30, cash: 975.75, capital: 30, interest: 1, tax: 0.05, bonus: 5, openLoans: 1, closedLoans: 1 });
+  });
+  it('refuse un type inconnu et une autre monnaie', () => {
+    expect(() => readMintos([header, line('2025-01-01', 'Autre', '1')])).toThrow('inconnu');
+    expect(() => readMintos([header, ['2025-01-01', 'x', '', '1', '1', 'USD', 'Dépôts']])).toThrow('euros');
   });
 });
