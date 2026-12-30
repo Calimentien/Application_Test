@@ -97,6 +97,7 @@ revient en arrière, tant que vous ne changez pas de page. Réimporter un même 
 | Monefit | Relevé en français (CSV ou Excel) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Nectaro | Relevé de compte (Excel, avec la feuille « Portefeuille ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Swaper, PeerBerry, Hive5 | Relevé de compte | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
+| Twino | Relevé de compte (Excel, « Account statement ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | La Première Brique | Classeur « Mes prêts » et « Mes revenus » | Les liquidités du compte n'y figurent pas |
 | BoursoBank, compte d'épargne | Export CSV du compte | Le premier import part de l'ouverture du compte |
 | BoursoBank, PER | **Deux fichiers Excel** : opérations et positions | À choisir ensemble, ou le second quand l'application le demande |

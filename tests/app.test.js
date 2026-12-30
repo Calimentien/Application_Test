@@ -20,6 +20,7 @@ import { isMaclear, readMaclear } from '../src/formats/maclear.js';
 import { isMintos, readMintos } from '../src/formats/mintos.js';
 import { isModena, readModena } from '../src/formats/modena.js';
 import { isMonefit, readMonefit } from '../src/formats/monefit.js';
+import { isTwino, readTwino } from '../src/formats/twino.js';
 import { isNectaro, readNectaro } from '../src/formats/nectaro.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
 import { byBank, holderOf, knownBanks, nameOf, organismeCounts } from '../src/banks.js';
@@ -922,5 +923,26 @@ describe('Monefit', () => {
   it('refuse un type inconnu et une autre monnaie', () => {
     expect(() => readMonefit([header, line('01.01.2025', 'Autre', '1')])).toThrow('inconnu');
     expect(() => readMonefit([header, ['01.01.2025', 'Bonus', '1', '0', '1', 'USD', 'Principal']])).toThrow('euros');
+  });
+});
+
+describe('Twino', () => {
+  const header = ['Processing Date', 'Transaction ID', 'Type', 'Description', 'Loan Number', 'ISIN', 'Amount, EUR', 'Wallet'];
+  const line = (date, type, detail, amount, loan = '') => [date, 'x', type, detail, loan, loan, amount, 'FLEXI'];
+  const sheets = (...lines) => [{ sheet: 'Summary', data: [['Account statement']] }, { sheet: 'Statement', data: [['Statement prepared on'], header, ...lines] }];
+  const file = sheets(line(45690, 'REPAYMENT', 'INTEREST', '1', 'a'), line(45690, 'REPAYMENT', 'WITHHOLDING_TAX', '-0.05', 'a'),
+    line(45690, 'EARLY_FULL_REPAYMENT', 'PRINCIPAL', '100', 'a'), line(45659, 'BUY_SHARES', 'PRINCIPAL', '-100', 'a'),
+    line(45659, 'BUY_SHARES', 'PRINCIPAL', '-300', 'b'), line(45658, 'WALLET_TRANSFER', 'TRANSFER', '-500'),
+    line(45658, 'WALLET_TRANSFER', 'TRANSFER', '500'), line(45658, 'FUNDING', null, '500'));
+
+  it('ignore les transferts entre portefeuilles et reconstitue valeur et prêts', () => {
+    expect(isTwino(file)).toBe(true);
+    const r = readTwino(file);
+    expect(r.flows.map((f) => [f.date, f.kind, f.amount])).toEqual([['2025-01-01', 'versement', 500]]);
+    expect(r.values.at(-1).value).toBe(500.95);
+    expect(r.details['Twino|Twino']).toMatchObject({ lent: 300, cash: 200.95, capital: 100, interest: 1, tax: 0.05, openLoans: 1, closedLoans: 1 });
+  });
+  it('refuse un type inconnu', () => {
+    expect(() => readTwino(sheets(line(45658, 'AUTRE', 'FEE', '-1')))).toThrow('inconnu');
   });
 });
