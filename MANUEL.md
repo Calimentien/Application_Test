@@ -94,6 +94,7 @@ revient en arrière, tant que vous ne changez pas de page. Réimporter un même 
 | Loanch | Relevé des transactions (Excel ou CSV, « Transactions ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Mintos | Relevé de compte en français (Excel ou CSV) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Modena (Vault) | Relevé des transactions (Excel, « Transactions ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
+| Monefit | Relevé en français (CSV ou Excel) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Nectaro | Relevé de compte (Excel, avec la feuille « Portefeuille ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | Swaper, PeerBerry, Hive5 | Relevé de compte | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
 | La Première Brique | Classeur « Mes prêts » et « Mes revenus » | Les liquidités du compte n'y figurent pas |

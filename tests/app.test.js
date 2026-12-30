@@ -19,6 +19,7 @@ import { isLoanch, readLoanch } from '../src/formats/loanch.js';
 import { isMaclear, readMaclear } from '../src/formats/maclear.js';
 import { isMintos, readMintos } from '../src/formats/mintos.js';
 import { isModena, readModena } from '../src/formats/modena.js';
+import { isMonefit, readMonefit } from '../src/formats/monefit.js';
 import { isNectaro, readNectaro } from '../src/formats/nectaro.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
 import { byBank, holderOf, knownBanks, nameOf, organismeCounts } from '../src/banks.js';
@@ -902,5 +903,24 @@ describe('Mintos', () => {
   it('refuse un type inconnu et une autre monnaie', () => {
     expect(() => readMintos([header, line('2025-01-01', 'Autre', '1')])).toThrow('inconnu');
     expect(() => readMintos([header, ['2025-01-01', 'x', '', '1', '1', 'USD', 'Dépôts']])).toThrow('euros');
+  });
+});
+
+describe('Monefit', () => {
+  const header = ['Date', 'Détails', 'Montant', 'Frais', 'Patrimoine total', 'Devise', 'Compte'];
+  const line = (date, type, amount, fee = '0') => [date, type, amount, fee, '0', 'EUR', 'Principal'];
+  const rows = [header, line('03.01.2025', 'Fonds retirés', '-100.00000000', '1'), line('02.01.2025', 'Gains perçus', '0.25000000'),
+    line('01.01.2025', 'Bonus', '12.50000000'), line('01.01.2025', 'Fonds ajoutés', '1000.00000000')];
+
+  it('tient compte des gains, des bonus, des retraits et des frais', () => {
+    expect(isMonefit(rows)).toBe(true);
+    const r = readMonefit(rows);
+    expect(r.flows.map((f) => [f.kind, f.amount])).toEqual([['versement', 1000], ['retrait', 100]]);
+    expect(r.values.map((v) => v.value)).toEqual([1012.5, 1012.75, 911.75]);
+    expect(r.details['Monefit|Monefit']).toMatchObject({ cash: 911.75, interest: 0.25, bonus: 12.5 });
+  });
+  it('refuse un type inconnu et une autre monnaie', () => {
+    expect(() => readMonefit([header, line('01.01.2025', 'Autre', '1')])).toThrow('inconnu');
+    expect(() => readMonefit([header, ['01.01.2025', 'Bonus', '1', '0', '1', 'USD', 'Principal']])).toThrow('euros');
   });
 });

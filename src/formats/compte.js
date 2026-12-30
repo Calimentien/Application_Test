@@ -125,3 +125,18 @@ export function fromLines(organisme, lines, known, { unit = 100, keys } = {}) {
   const { cash, lent, bonus } = replay(compte, days, unit);
   return compte.result({ lent, cash, bonus, keys, ...loanCounts(lines, unit), operations: days.flatMap(([, operations]) => operations) });
 }
+
+/**
+ * Pour un compte d'épargne sans prêts, relevé opération par opération : la valeur est le solde.
+ * lines : [date, code, '', montant en unités] ; un total par jour et par code est enregistré.
+ */
+export function fromSavings(organisme, lines, known, unit) {
+  if (!lines.length) return { values: [], flows: [], skipped: 0 };
+  const totals = [...groupBy(lines, ([date, code]) => `${date}|${code}`).values()]
+    .map((list) => [list[0][0], list[0][1], '', list.reduce((s, l) => s + l[3], 0)]);
+  const days = combine(known, totals);
+
+  const compte = account(organisme, unit);
+  const { cash, bonus } = replay(compte, days, unit);
+  return compte.result({ cash, bonus, keys: ['interest'], operations: days.flatMap(([, operations]) => operations) });
+}

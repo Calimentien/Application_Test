@@ -1,8 +1,7 @@
 // Relevé des transactions Modena (« Vault ») : un revenu par jour, avec quatre décimales.
 import { normalize } from '../import.js';
-import { groupBy } from '../lists.js';
 import { parseDate, parseNumber } from '../parse.js';
-import { account, combine, replay } from './compte.js';
+import { fromSavings } from './compte.js';
 
 const ORGANISME = 'Modena';
 const HEADERS = ['transaction type', 'date', 'amount'];
@@ -24,14 +23,4 @@ function lineOf([type, day, value]) {
 }
 
 /** `known` : les totaux par jour des imports précédents, pour pouvoir importer par périodes. */
-export function readModena(rows, known = []) {
-  const lines = rows.slice(1).filter((r) => normalize(r[0])).map(lineOf);
-  if (!lines.length) return { values: [], flows: [], skipped: 0 };
-  const totals = [...groupBy(lines, ([date, code]) => `${date}|${code}`).values()]
-    .map((list) => [list[0][0], list[0][1], '', list.reduce((s, l) => s + l[3], 0)]);
-  const days = combine(known, totals);
-
-  const compte = account(ORGANISME, UNIT);
-  const { cash, bonus } = replay(compte, days, UNIT);
-  return compte.result({ cash, bonus, keys: ['interest'], operations: days.flatMap(([, operations]) => operations) });
-}
+export const readModena = (rows, known = []) => fromSavings(ORGANISME, rows.slice(1).filter((r) => normalize(r[0])).map(lineOf), known, UNIT);

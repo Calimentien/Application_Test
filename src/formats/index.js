@@ -9,6 +9,7 @@ import { isLoanch, readLoanch } from './loanch.js';
 import { isMaclear, readMaclear } from './maclear.js';
 import { isMintos, readMintos } from './mintos.js';
 import { isModena, readModena } from './modena.js';
+import { isMonefit, readMonefit } from './monefit.js';
 import { isNectaro, readNectaro } from './nectaro.js';
 import { dateInName, isPerOperations, isPerPositions, readPerOperations, readPerPositions } from './per.js';
 import { isPremiereBrique, readPremiereBrique } from './premierebrique.js';
@@ -45,6 +46,7 @@ export const FORMATS = [
   { organisme: 'Maclear', category: 'Crowdlending', taxes: 'brut', matches: isMaclear, read: readMaclear },
   { organisme: 'Mintos', category: 'Crowdlending', taxes: 'net', matches: isMintos, read: readMintos },
   { organisme: 'Modena', category: 'Crowdlending', taxes: 'brut', matches: isModena, read: readModena },
+  { organisme: 'Monefit', category: 'Crowdlending', taxes: 'brut', matches: isMonefit, read: readMonefit },
   { organisme: 'La Première Brique', category: 'Crowdfunding', taxes: 'brut', workbook: true, matches: isPremiereBrique, read: readPremiereBrique },
   { organisme: 'BoursoBank', category: 'Livrets', taxes: boursoTaxes, name: livretName, matches: isLivret, read: readLivret },
   { ...PER, part: 'le fichier des opérations (Excel)', matches: isPerOperations, read: readPerOperations },
