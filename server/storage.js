@@ -28,6 +28,13 @@ export function split(state) {
   return parts;
 }
 
+// Ce qui ne relève d'aucun organisme de placement : {partie de l'état: fichier}. Absent de l'état quand il est vide.
+const SHARED = {
+  loans: 'prets.json',
+  delays: 'delais.json', // réglage des notifications, par type de placement
+  links: 'sites.json', // site Internet de chaque organisme
+};
+
 export function createStorage(root) {
   const base = join(root, 'organismes');
   const folders = async () => {
@@ -35,16 +42,8 @@ export function createStorage(root) {
     return (await readdir(base, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name).sort();
   };
   const revisionPath = join(root, 'revision.json');
-  const loansPath = join(root, 'prets.json'); // les prêts ne relèvent d'aucun organisme de placement
-  const delaysPath = join(root, 'delais.json'); // réglage des notifications, par type de placement
-  const linksPath = join(root, 'sites.json'); // site Internet de chaque organisme
   const dataPath = (folder) => join(base, folder, 'donnees.json');
   const revision = () => readJson(revisionPath, 0);
-  /** Un fichier facultatif : absent de l'état quand il est vide. */
-  const optional = async (key, path) => {
-    const content = await readJson(path, {});
-    return Object.keys(content).length ? { [key]: content } : {};
-  };
 
   return {
     /** Change à chaque enregistrement : dit si l'état lu est encore le bon, sans tout relire. */
@@ -54,11 +53,11 @@ export function createStorage(root) {
       const parts = (await Promise.all((await folders()).map((folder) => readJson(dataPath(folder), null)))).filter(Boolean);
       const all = (key) => parts.flatMap((part) => part[key]);
       const together = (key) => Object.assign({}, ...parts.map((part) => part[key]));
+      const shared = await Promise.all(Object.entries(SHARED).map(async ([key, file]) => [key, await readJson(join(root, file), {})]));
       const state = {
         version: 1, placements: together('placements'), values: all('values').sort(byDate), flows: all('flows').sort(byDate),
         profiles: together('profiles'), imports: all('imports').sort(byMoment),
-        ...(await optional('loans', loansPath)), ...(await optional('delays', delaysPath)),
-        ...(await optional('links', linksPath)),
+        ...Object.fromEntries(shared.filter(([, content]) => Object.keys(content).length)),
       };
       return { state, revision: await revision() };
     },
@@ -78,9 +77,7 @@ export function createStorage(root) {
         const path = dataPath(folder);
         await rename(path, `${path}.precedent`).catch((e) => { if (e.code !== 'ENOENT') throw e; });
       }
-      await writeJson(loansPath, state.loans ?? {}, { backup: true });
-      await writeJson(delaysPath, state.delays ?? {}, { backup: true });
-      await writeJson(linksPath, state.links ?? {}, { backup: true });
+      for (const [key, file] of Object.entries(SHARED)) await writeJson(join(root, file), state[key] ?? {}, { backup: true });
       const next = (await revision()) + 1;
       await writeJson(revisionPath, next, { backup: true });
       return next;

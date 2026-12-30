@@ -8,15 +8,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../server/app.js';
 import { setPassword } from '../server/auth.js';
 import { createStorage } from '../server/storage.js';
-import { readBienPreter } from '../src/formats/bienpreter.js';
-import { readPerOperations, readPerPositions } from '../src/formats/per.js';
-import { readLivret } from '../src/formats/livret.js';
 import { workbook } from './xlsx.js';
 import { demoData } from '../src/demo.js';
 import { emptyState, merge, setLoan } from '../src/store.js';
-import { readPeerBerry, readSwaper } from '../src/formats/releve.js';
+import { lire } from '../tests/lire.js';
 
-const WIDTHS = [1280, 1100, 960, 900, 390, 320];
+// La mise en page ne dépend pas du thème : toutes les largeurs en clair ; en sombre, les couleurs sur ordinateur et sur téléphone.
+const WIDTHS = { light: [1280, 1100, 960, 900, 390, 320], dark: [1280, 390] };
 const PAGES = ['/#/accueil', '/#/synthese', '/#/comparaison', '/#/placements', '/#/prets', '/#/prets/Pr%C3%AAt%20d%E2%80%99exemple', '/#/banque/Banque%20d%E2%80%99exemple%20au%20nom%20assez%20long', '/#/banque/Banque%20non%20pr%C3%A9cis%C3%A9e',
   '/#/organisme/Exemple%20Vie',
   '/#/organisme/Bienpr%C3%AAter', '/#/organisme/Swaper', '/#/organisme/PeerBerry', '/#/organisme/BoursoBank',
@@ -29,30 +27,28 @@ function fakeState() {
   const header = ['Opération', 'N°Contrat', 'Projet', 'Entreprise', 'Date', 'Montant', 'Remarques',
     'Capital remboursé', 'Intérêts remboursés', 'Prélèvements fiscaux et sociaux', 'Montant net'];
   const op = (type, date, amount, contract, capital, interest, tax) => [type, contract, null, null, date, amount, null, capital, interest, tax];
-  const loans = readBienPreter([header,
+  const loans = lire([header,
     op('Dépôt de fonds', '01/01/2025', 5000),
     op('Intention de prêt acceptée', '02/01/2025', -3000, 'C1'),
     op('Remboursement mensuel', '01/06/2025', 1100, 'C1', 1000, 143, 43),
   ]);
-  const swaper = readSwaper([['Booking date', 'Transaction type', 'Amount', 'Loan number', 'Loan originator'],
+  const swaper = lire([['Booking date', 'Transaction type', 'Amount', 'Loan number', 'Loan originator'],
     ['2025-01-01', 'FUNDING', 2000], ['2025-01-02', 'INVESTMENT', -1500, 'L1'],
     ['2025-07-01', 'REPAYMENT_PRINCIPAL', 500, 'L1'], ['2025-07-01', 'REPAYMENT_INTEREST', 60, 'L1'],
   ]);
-  const peerberry = readPeerBerry([['ID', 'Date', 'Type', 'Amount', 'Currency', 'Loan ID', 'Country', 'Loan Status'],
+  const peerberry = lire([['ID', 'Date', 'Type', 'Amount', 'Currency', 'Loan ID', 'Country', 'Loan Status'],
     [1, '2025-01-01', 'DEPOSIT', '3000', 'EUR', 0, null, null], [2, '2025-01-05', 'INVESTMENT', '-2500', 'EUR', 7, 'X', 'CURRENT'],
     [3, '2025-08-01', 'REPAYMENT_INTEREST', '90', 'EUR', 7, 'X', 'CURRENT'],
   ]);
-  const livret = readLivret([['Date Opération', 'Date Valeur', 'Libellé', 'Solde', 'Numéro Compte', 'Libellé Compte', 'Solde'],
+  const livret = lire([['Date Opération', 'Date Valeur', 'Libellé', 'Solde', 'Numéro Compte', 'Libellé Compte', 'Solde'],
     ['2024-01-02', '2024-01-02', 'VIR Virement interne', 1000, '000', 'Livret A au nom assez long', 1000],
     ['2025-01-02', '2024-12-31', '*INTER.BRUTS 31/12/24', 30, '000', 'Livret A au nom assez long', 1000],
   ]);
-  const perFlows = readPerOperations([['Date', 'Nature', 'Compartiment', 'Statut', 'Montant'], ['2024-02-01', 'Versement', 'C1', 'Validé', '2000']]);
-  const perValue = readPerPositions([['valeur', 'quantité', 'Prix revient', 'Cours', '+/- latentes', 'Montant'], ['Fonds', 1, 1, 1, 0, 2100]], undefined, 'per-01-02-2025.csv');
+  const perFlows = lire([['Date', 'Nature', 'Compartiment', 'Statut', 'Montant'], ['2024-02-01', 'Versement', 'C1', 'Validé', '2000']]);
+  const perValue = lire([['valeur', 'quantité', 'Prix revient', 'Cours', '+/- latentes', 'Montant'], ['Fonds', 1, 1, 1, 0, 2100]], undefined, 'per-01-02-2025.csv');
   const demo = demoData();
-  let state = merge(merge(emptyState(), demo, 'Autre').state, loans, 'Crowdlending').state;
-  state = merge(merge(state, swaper, 'Crowdlending').state, peerberry, 'Crowdlending').state;
-  state = merge(state, livret, 'Livrets').state;
-  state = merge(merge(state, perFlows, 'Assurance-vie / PER').state, perValue, 'Assurance-vie / PER').state;
+  const state = [[demo, 'Autre'], [loans, 'Crowdlending'], [swaper, 'Crowdlending'], [peerberry, 'Crowdlending'], [livret, 'Livrets'],
+    [perFlows, 'Assurance-vie / PER'], [perValue, 'Assurance-vie / PER']].reduce((all, [data, category]) => merge(all, data, category).state, emptyState());
   for (const [id, category] of Object.entries(demo.categories)) state.placements[id].category = category;
   // Prêt inventé, assez long pour remplir la page.
   const schedule = Array.from({ length: 240 }, (_, i) => [new Date(Date.UTC(2020, i, 5)).toISOString().slice(0, 10), 1070, 1000, 50, 20, 240000 - 1000 * (i + 1)]);
@@ -155,19 +151,19 @@ describe.each(['light', 'dark'])('thème %s', (scheme) => {
     const { page, errors } = await open(scheme);
     const found = [];
     const check = async (where) => found.push(...(await page.evaluate(inspect)).map((d) => `${where} : ${d}`));
-    for (const width of WIDTHS) {
+    for (const width of WIDTHS[scheme]) {
       await page.setViewportSize({ width, height: 800 });
       await check(`/login à ${width} px`);
     }
     expect(await page.locator('main .version').innerText()).toMatch(/^\d{4}\.\d{2}\.\d{2}_\d{2}h\d{2}$/);
     await signIn(page);
-    for (const width of WIDTHS) {
+    for (const width of WIDTHS[scheme]) {
       await page.setViewportSize({ width, height: 800 });
       for (const path of PAGES) {
         await show(page, path);
         await check(`${path} à ${width} px`);
         // Les polices diffèrent d'un appareil à l'autre : sur le plus petit écran, on élargit le texte.
-        if (width === Math.min(...WIDTHS)) {
+        if (width === Math.min(...WIDTHS[scheme])) {
           await page.addStyleTag({ content: 'body, body * { letter-spacing: .06em !important }' });
           await check(`${path} à ${width} px, police large`);
         }
@@ -177,11 +173,29 @@ describe.each(['light', 'dark'])('thème %s', (scheme) => {
   }, 120000);
 });
 
+/** Un parcours dans l'application, une fois connecté, sans aucune erreur dans la console. */
+const usage = (title, run, prepare = async () => {}) => it(title, async () => {
+  const { page, errors } = await open('light');
+  await prepare(page);
+  await signIn(page);
+  await run(page);
+  expect(errors).toEqual([]);
+  await page.close();
+}, 60000);
+const phone = (width) => (page) => page.setViewportSize({ width, height: 800 });
+
+const titleIs = (page, text) => expect.poll(() => page.locator('h1').innerText()).toBe(text);
+/** Clic droit sur un élément, choix dans le menu, saisie puis Entrée. */
+async function edit(page, target, item, field, text) {
+  await target.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: item }).click();
+  await page.fill(field, text);
+  await page.press(field, 'Enter');
+}
+const rename = (page, target, text) => edit(page, target, 'Renommer', '#libelle', text);
+
 describe('usages', () => {
-  it('sur téléphone, le menu permet de chercher et de se déconnecter', async () => {
-    const { page, errors } = await open('light');
-    await page.setViewportSize({ width: 390, height: 800 });
-    await signIn(page);
+  usage('sur téléphone, le menu permet de chercher et de se déconnecter', async (page) => {
     await page.click('#menu');
     await page.fill('#sidebar input[type=search]', 'Vie');
     await page.press('#sidebar input[type=search]', 'Enter');
@@ -189,12 +203,9 @@ describe('usages', () => {
     await page.click('#menu');
     await page.click('[data-logout]');
     await page.waitForURL('**/login');
-    expect(errors).toEqual([]);
-  }, 60000);
+  }, phone(390));
 
-  it('au clavier, le focus reste visible et les chiffres des courbes sont accessibles', async () => {
-    const { page, errors } = await open('light');
-    await signIn(page);
+  usage('au clavier, le focus reste visible et les chiffres des courbes sont accessibles', async (page) => {
     for (let i = 0; i < 12; i++) {
       await page.keyboard.press('Tab');
       expect(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle)).not.toBe('none');
@@ -202,13 +213,9 @@ describe('usages', () => {
     await show(page, '/#/comparaison');
     await page.locator('.figures summary').first().press('Enter');
     await expect.poll(() => page.locator('.figures tbody tr').count()).toBeGreaterThan(1);
-    expect(errors).toEqual([]);
-  }, 60000);
+  });
 
-  it('la cloche liste les données de plus de trois mois, sur téléphone aussi', async () => {
-    const { page, errors } = await open('light');
-    await page.setViewportSize({ width: 320, height: 800 });
-    await signIn(page);
+  usage('la cloche liste les données de plus de trois mois, sur téléphone aussi', async (page) => {
     for (const path of ['/#/accueil', '/compte']) {
       await show(page, path);
       await page.click('.alerts summary');
@@ -223,14 +230,11 @@ describe('usages', () => {
     await expect.poll(() => page.locator('.alerts .panel').isVisible()).toBe(false);
     await page.click('.alerts summary');
     await page.locator('.alerts li a', { hasText: 'Bienprêter' }).click();
-    await expect.poll(() => page.locator('h1').innerText()).toBe('Bienprêter');
+    await titleIs(page, 'Bienprêter');
     expect(await page.locator('.alerts .panel').isVisible()).toBe(false);
-    expect(errors).toEqual([]);
-  }, 60000);
+  }, phone(320));
 
-  it('le délai d’un type de placement se règle et agit sur la cloche', async () => {
-    const { page, errors } = await open('light');
-    await signIn(page);
+  usage('le délai d’un type de placement se règle et agit sur la cloche', async (page) => {
     await show(page, '/#/notifications');
     const count = () => page.locator('.alerts li').count();
     const before = await count();
@@ -244,23 +248,9 @@ describe('usages', () => {
     await expect.poll(() => livrets.inputValue()).toBe('18');
     await livrets.selectOption('3');
     await expect.poll(count).toBe(before);
-    expect(errors).toEqual([]);
-  }, 60000);
+  });
 
-  it('une ampoule indique sur la liste si chaque placement est à jour', async () => {
-    const { page, errors } = await open('light');
-    await signIn(page);
-    await show(page, '/#/placements');
-    const row = page.locator('#rows tr.in-group', { hasText: 'Swaper' });
-    expect(await row.locator('.bulb').getAttribute('aria-label')).toBe('Données à mettre à jour');
-    await page.fill('#f-text', 'Swaper');
-    expect(await row.locator('.bulb.neg').count()).toBe(1);
-    expect(errors).toEqual([]);
-  }, 60000);
-
-  it('les prêts sont rangés par banque, dans le menu et dans la liste', async () => {
-    const { page, errors } = await open('light');
-    await signIn(page);
+  usage('les prêts sont rangés par banque, dans le menu et dans la liste', async (page) => {
     await show(page, '/#/prets');
     const loan = page.locator('#loan-rows tr.in-bank', { hasText: 'Second prêt' });
     const bank = page.locator('#loan-rows button.toggle', { hasText: 'Banque non précisée' });
@@ -273,16 +263,13 @@ describe('usages', () => {
     await bank.click();
     await expect.poll(() => loan.isVisible()).toBe(true);
     await page.locator('#sidebar a', { hasText: 'Banque non précisée (1)' }).click();
-    await expect.poll(() => page.locator('h1').innerText()).toBe('Banque non précisée');
+    await titleIs(page, 'Banque non précisée');
     await page.locator('#view a', { hasText: 'Second prêt' }).click();
     await expect.poll(() => page.locator('#crumbs').innerText()).toContain('Banque non précisée / Second prêt');
     expect(await page.locator('#sidebar a[aria-current=page]').innerText()).toBe('Banque non précisée (1)');
-    expect(errors).toEqual([]);
-  }, 60000);
+  });
 
-  it('la synthèse range les organismes, trie le rendement par mois et choisit les courbes', async () => {
-    const { page, errors } = await open('light');
-    await signIn(page);
+  usage('la synthèse range les organismes, trie le rendement par mois et choisit les courbes', async (page) => {
     await show(page, '/#/synthese');
     const names = () => page.locator('#month-table tbody td:first-child').allInnerTexts();
     const alphabetical = [...await names()].sort((a, b) => a.localeCompare(b, 'fr'));
@@ -304,12 +291,9 @@ describe('usages', () => {
     await page.locator('#month-choice input:checked').first().click();
     await expect.poll(curves).toBe(drawn - 1);
     expect(await page.evaluate(inspect)).toEqual([]);
-    expect(errors).toEqual([]);
-  }, 60000);
+  });
 
-  it('la synthèse répartit placements et prêts, avec le détail au clic', async () => {
-    const { page, errors } = await open('light');
-    await signIn(page);
+  usage('la synthèse répartit placements et prêts, avec le détail au clic', async (page) => {
     await show(page, '/#/synthese');
     const card = page.locator('#donut-placements');
     const parts = await card.locator('.donut path').count();
@@ -330,12 +314,9 @@ describe('usages', () => {
     await loans.getByRole('button', { name: 'Mensualités' }).click();
     await loans.locator('li button', { hasText: 'Banque non précisée' }).click();
     await expect.poll(() => loans.locator('li', { hasText: 'Second prêt' }).count()).toBe(1);
-    expect(errors).toEqual([]);
-  }, 60000);
+  });
 
-  it('un livret se rattache à une banque : le menu et la liste suivent', async () => {
-    const { page, errors } = await open('light');
-    await signIn(page);
+  usage('un livret se rattache à une banque : le menu et la liste suivent', async (page) => {
     const id = 'BoursoBank%7CLivret%20A%20au%20nom%20assez%20long';
     await show(page, `/#/placement/${id}`);
     const field = page.getByLabel('Organisme bancaire');
@@ -350,77 +331,52 @@ describe('usages', () => {
     await field.press('Tab');
     await expect.poll(() => field.inputValue()).toBe('BoursoBank');
     await expect.poll(() => page.locator('#sidebar a', { hasText: 'Banque de test' }).count()).toBe(0);
-    expect(errors).toEqual([]);
-  }, 60000);
+  });
 
-  it('un placement et un prêt se renomment par le clic droit', async () => {
-    const { page, errors } = await open('light');
-    await signIn(page);
+  usage('un placement et un prêt se renomment par le clic droit', async (page) => {
     await show(page, '/#/placements');
     const name = 'Livret A au nom assez long';
-    await page.locator('#view a', { hasText: name }).click({ button: 'right' });
+    const link = (text) => page.locator('#view a', { hasText: text });
+    const title = page.locator('#title');
+    await link(name).click({ button: 'right' });
     expect(await page.evaluate(inspect)).toEqual([]);
     await page.getByRole('menuitem', { name: 'Renommer' }).click();
-    await page.fill('#libelle', 'Épargne de précaution');
     expect(await page.evaluate(inspect)).toEqual([]);
+    await page.fill('#libelle', 'Épargne de précaution');
     await page.press('#libelle', 'Enter');
-    const link = page.locator('#view a', { hasText: 'Épargne de précaution' });
-    await expect.poll(() => link.count()).toBe(1);
-    await link.click();
-    await expect.poll(() => page.locator('h1').innerText()).toBe('Épargne de précaution');
+    await link('Épargne de précaution').click();
+    await titleIs(page, 'Épargne de précaution');
     expect(await page.locator('#view').innerText()).toContain(`Nom dans les fichiers : ${name}`);
-    await page.locator('#title').click({ button: 'right' });
+    await title.click({ button: 'right' });
     await page.keyboard.press('Escape');
     expect(await page.getByRole('menuitem').count()).toBe(0);
-    await page.locator('#title').click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Renommer' }).click();
-    await page.fill('#libelle', '');
-    await page.press('#libelle', 'Enter');
-    await expect.poll(() => page.locator('h1').innerText()).toBe(name);
+    await rename(page, title, '');
+    await titleIs(page, name);
 
     // Bienprêter n'est qu'un compte : le renommer change le titre, le menu et les cartes.
     await show(page, '/#/organisme/Bienpr%C3%AAter');
-    await page.locator('#title').click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Renommer' }).click();
-    await page.fill('#libelle', 'Participatif');
-    await page.press('#libelle', 'Enter');
-    await expect.poll(() => page.locator('h1').innerText()).toBe('Participatif');
-    expect(await page.locator('#sidebar a', { hasText: 'Participatif (1)' }).count()).toBe(1);
+    await rename(page, title, 'Participatif');
+    await titleIs(page, 'Participatif');
     await show(page, '/#/accueil');
     expect(await page.locator('#view a.project', { hasText: 'Participatif' }).count()).toBe(1);
-    await page.locator('#sidebar a', { hasText: 'Participatif (1)' }).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Renommer' }).click();
-    await page.fill('#libelle', '');
-    await page.press('#libelle', 'Enter');
+    await rename(page, page.locator('#sidebar a', { hasText: 'Participatif (1)' }), '');
     await expect.poll(() => page.locator('#sidebar a', { hasText: 'Bienprêter (1)' }).count()).toBe(1);
 
     await show(page, '/#/prets');
-    await page.locator('#view a', { hasText: 'Second prêt' }).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Renommer' }).click();
-    await page.fill('#libelle', 'Prêt d’exemple');
-    await page.press('#libelle', 'Enter');
+    await rename(page, link('Second prêt'), 'Prêt d’exemple');
     await expect.poll(() => page.locator('#error').innerText()).toBe('Ce nom est déjà utilisé.');
     await page.fill('#libelle', 'Maison');
     await page.press('#libelle', 'Enter');
-    await page.locator('#view a', { hasText: 'Maison' }).click();
-    await expect.poll(() => page.locator('h1').innerText()).toBe('Maison');
-    await page.locator('#title').click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Renommer' }).click();
-    await page.fill('#libelle', '');
-    await page.press('#libelle', 'Enter');
-    await expect.poll(() => page.locator('h1').innerText()).toBe('Second prêt au nom assez long');
-    expect(errors).toEqual([]);
-  }, 60000);
+    await link('Maison').click();
+    await titleIs(page, 'Maison');
+    await rename(page, title, '');
+    await titleIs(page, 'Second prêt au nom assez long');
+  });
 
-  it('le site d’un organisme se saisit une fois et s’ouvre dans une autre fenêtre', async () => {
-    const { page, errors } = await open('light');
+  usage('le site d’un organisme se saisit une fois et s’ouvre dans une autre fenêtre', async (page) => {
     await page.context().route('https://www.example.net/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Organisme</title>' }));
-    await signIn(page);
     await show(page, '/#/organisme/PeerBerry');
-    await page.locator('#title').click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Ajouter le site web' }).click();
-    await page.fill('#site', 'http://www.example.net');
-    await page.press('#site', 'Enter');
+    await edit(page, page.locator('#title'), 'Ajouter le site web', '#site', 'http://www.example.net');
     await expect.poll(() => page.locator('#error').innerText()).toContain('https://');
     await page.fill('#site', 'www.example.net/connexion');
     await page.press('#site', 'Enter');
@@ -433,10 +389,7 @@ describe('usages', () => {
     await page.reload();
     await show(page, '/#/placements');
     expect(await page.getByRole('link', { name: 'Ouvrir le site de PeerBerry (nouvelle fenêtre)' }).count()).toBe(1);
-    await page.locator('#sidebar a', { hasText: 'PeerBerry (1)' }).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Modifier le site web' }).click();
-    await page.fill('#site', '');
-    await page.press('#site', 'Enter');
+    await edit(page, page.locator('#sidebar a', { hasText: 'PeerBerry (1)' }), 'Modifier le site web', '#site', '');
     await expect.poll(() => page.locator('#view a.site-icon[aria-label*="PeerBerry"]').count()).toBe(0);
     // Sur la page d'une banque, le clic droit sur le titre saisit son site ; aucun bouton ne le double.
     await show(page, '/#/banque/Banque%20de%20test');
@@ -444,29 +397,24 @@ describe('usages', () => {
     expect(await page.getByRole('menuitem').allInnerTexts()).toEqual(['Ajouter le site web']);
     await page.keyboard.press('Escape');
     expect(await page.locator('#view button', { hasText: /Renommer|site web/ }).count()).toBe(0);
-    expect(errors).toEqual([]);
-  }, 60000);
+  });
 
-  it('l’accueil présente les placements puis les prêts', async () => {
-    const { page, errors } = await open('light');
-    await signIn(page);
+  usage('l’accueil présente les placements puis les prêts', async (page) => {
     await show(page, '/#/accueil');
     expect(await page.locator('#view').innerText()).not.toContain('Bonjour');
     expect(await page.locator('#view .part > summary h2').allInnerTexts()).toEqual(['Mes placements', 'Mes prêts', 'Activités']);
     expect(await page.locator('#view .part h3').allInnerTexts()).toEqual(['Synthèse des placements', 'Liste des placements',
       'Synthèse des prêts', 'Liste des prêts', 'À faire', 'Activités récentes']);
     await page.locator('#view a.project', { hasText: 'Banque non précisée' }).click();
-    await expect.poll(() => page.locator('h1').innerText()).toBe('Banque non précisée');
-    expect(errors).toEqual([]);
-  }, 60000);
+    await titleIs(page, 'Banque non précisée');
+  });
 
-  it('les placements sont rangés par organisme, comme les prêts par banque', async () => {
-    const { page, errors } = await open('light');
-    await signIn(page);
+  usage('les placements sont rangés par organisme, comme les prêts par banque', async (page) => {
     await show(page, '/#/placements');
     expect(await page.locator('#sidebar a', { hasText: 'BoursoBank (2)' }).count()).toBe(1);
     const line = page.locator('#rows tr.in-group', { hasText: 'Livret A au nom' });
     const group = page.locator('#rows button.toggle', { hasText: 'BoursoBank (2)' });
+    expect(await line.locator('.bulb.neg').getAttribute('aria-label')).toBe('Données à mettre à jour');
     await group.click();
     await expect.poll(() => line.isVisible()).toBe(false);
     await page.fill('#f-text', 'Livret');
@@ -480,14 +428,9 @@ describe('usages', () => {
     await expect.poll(() => page.locator('#crumbs').innerText()).toContain('Placements / BoursoBank / Livret A');
     expect(await page.locator('#view .setting').count()).toBe(1);
     expect(await page.locator('#sidebar a[aria-current=page]').innerText()).toBe('BoursoBank (2)');
-    expect(errors).toEqual([]);
-  }, 60000);
+  });
 
-  it('la date et l’heure sont au milieu du bandeau, et avancent chaque minute', async () => {
-    const { page, errors } = await open('light');
-    await page.clock.install({ time: new Date('2026-05-04T10:15:30') });
-    await page.setViewportSize({ width: 1440, height: 800 });
-    await signIn(page);
+  usage('la date et l’heure sont au milieu du bandeau, et avancent chaque minute', async (page) => {
     for (const path of ['/#/accueil', '/compte']) {
       await show(page, path);
       const clock = page.locator('#clock');
@@ -514,12 +457,12 @@ describe('usages', () => {
           .map((e) => `${window.innerWidth} px : ${e.tagName} ${e.textContent.trim().slice(0, 20)} (date « ${document.getElementById('clock').textContent} » ${Math.round(clock.left)}-${Math.round(clock.right)})`);
       })).toEqual([]);
     }
-    expect(errors).toEqual([]);
-  }, 60000);
+  }, async (page) => {
+    await page.clock.install({ time: new Date('2026-05-04T10:15:30') });
+    await page.setViewportSize({ width: 1440, height: 800 });
+  });
 
-  it('le PER n’est importé qu’avec ses deux fichiers', async () => {
-    const { page, errors } = await open('light');
-    await signIn(page);
+  usage('le PER n’est importé qu’avec ses deux fichiers', async (page) => {
     await show(page, '/#/import');
     const file = (name, rows) => ({ name, mimeType: 'application/octet-stream', buffer: workbook(rows) });
     const operationRows = [['Date', 'Nature', 'Compartiment', 'Statut', 'Montant'], ['2025-01-10', 'Versement', 'C1', 'Validé', '100']];
@@ -554,6 +497,5 @@ describe('usages', () => {
     await page.fill('#dialog[open] #day', '2025-04-01');
     await page.click('#ok');
     await expect.poll(() => page.locator('#notice').innerText()).toContain('1 donnée(s)');
-    expect(errors).toEqual([]);
-  }, 60000);
+  });
 });

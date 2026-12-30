@@ -3,59 +3,55 @@
 import { normalize } from '../import.js';
 import { parseDate, parseNumber } from '../parse.js';
 import { account, combine, incomplete } from './compte.js';
+import { table } from './releve.js';
 
 const ORGANISME = 'BoursoBank';
-const COLUMNS = ['date operation', 'date valeur', 'libelle', 'solde', 'numero compte', 'libelle compte'];
+const COLUMNS = {
+  booked: 'Date Opération', date: 'Date Valeur', label: 'Libellé', amount: 'Solde', number: 'Numéro Compte', account: 'Libellé Compte', balance: 'Solde final',
+};
 
-const headersOf = (rows) => (rows[0] ?? []).map(normalize);
-export const isLivret = (rows) => COLUMNS.every((c) => headersOf(rows).includes(c))
-  && headersOf(rows).filter((h) => h === 'solde').length === 2;
-
-const linesOf = (rows) => rows.slice(1).filter((r) => r.some((c) => String(c ?? '').trim()));
+/** Les lignes du fichier ; la seconde colonne « Solde » est renommée pour la distinguer de la première. */
+function linesOf(rows) {
+  const titles = (rows[0] ?? []).map(normalize);
+  const last = titles.lastIndexOf('solde');
+  if (titles.indexOf('solde') === last) return null;
+  return table([titles.with(last, 'solde final'), ...rows.slice(1)], COLUMNS)
+    ?.filter((r) => Object.values(r).some((cell) => String(cell ?? '').trim())) ?? null;
+}
 
 /** Le nom du compte écrit dans le fichier. Le numéro de compte n'est pas conservé. */
-export function livretName(rows) {
-  const col = headersOf(rows).indexOf('libelle compte');
-  const names = [...new Set(linesOf(rows).map((r) => String(r[col] ?? '').trim()))];
+function nameIn(rows) {
+  const names = [...new Set(linesOf(rows).map((r) => String(r.account ?? '').trim()))];
   if (names.length > 1) throw new Error('plusieurs comptes dans ce fichier : exportez un compte à la fois.');
   return names[0] || ORGANISME;
 }
 
 const INTEREST = /inter\.|\binterets?\b/;
-const codeOf = (label, amount) => (INTEREST.test(normalize(label)) ? 'T' : amount < 0 ? 'R' : 'V');
 
-/** Une ligne du fichier, montants en centimes : { booked, date, amount, balance, code }. */
-function lineReader(rows) {
-  const headers = headersOf(rows);
-  const [booked, valued, label] = COLUMNS.map((c) => headers.indexOf(c));
-  const [amount, balance] = [headers.indexOf('solde'), headers.lastIndexOf('solde')];
-  return (r) => {
-    const dates = [r[booked], r[valued]].map(parseDate);
-    const amounts = [r[amount], r[balance]].map(parseNumber);
-    if ([...dates, ...amounts].includes(null)) throw new Error('une ligne n’a pas de date ou de montant lisible.');
-    const [moved, left] = amounts.map((n) => Math.round(n * 100));
-    return { booked: dates[0], date: dates[1], amount: moved, balance: left, code: codeOf(r[label], moved) };
-  };
+/** Une ligne, montants en centimes : { booked, date, amount, balance, code } (V : versement, R : retrait, T : intérêts). */
+function lineOf(r) {
+  const [booked, date] = [r.booked, r.date].map(parseDate);
+  const [amount, balance] = [r.amount, r.balance].map(parseNumber);
+  if ([booked, date, amount, balance].includes(null)) throw new Error('une ligne n’a pas de date ou de montant lisible.');
+  const code = INTEREST.test(normalize(r.label)) ? 'T' : amount < 0 ? 'R' : 'V';
+  return { booked, date, code, amount: Math.round(amount * 100), balance: Math.round(balance * 100) };
 }
 
-/** Les opérations (V : versement, R : retrait, T : intérêts) et le solde qui les précédait, en centimes. */
-function parse(rows) {
-  const lines = linesOf(rows).map(lineReader(rows)).sort((a, b) => a.booked.localeCompare(b.booked));
-  if (!lines.length) return { opening: 0, operations: [] };
+/** Le solde qui précédait les opérations du fichier. */
+function openingOf(lines) {
   // Le solde d'une ligne compte les opérations enregistrées jusqu'à sa date de valeur.
   const anchor = lines.find((l) => l.booked === l.date) ?? lines[0];
-  const counted = lines.filter((l) => l.booked <= anchor.date).reduce((s, l) => s + l.amount, 0);
-  return { opening: anchor.balance - counted, operations: lines.map((l) => [l.date, l.code, '', l.amount]) };
+  return anchor.balance - lines.filter((l) => l.booked <= anchor.date).reduce((s, l) => s + l.amount, 0);
 }
 
-/** `known` : les opérations des imports précédents (details.operations). */
-export function readLivret(rows, known = []) {
-  const { opening, operations } = parse(rows);
-  if (!operations.length) return { values: [], flows: [], skipped: 0 };
-  if (opening !== 0 && !known.length) throw incomplete();
-  const days = combine(known, operations);
+/** known : les opérations des imports précédents (details.operations). */
+function read(rows, known = []) {
+  const lines = linesOf(rows).map(lineOf).sort((a, b) => a.booked.localeCompare(b.booked));
+  if (!lines.length) return { values: [], flows: [], skipped: 0 };
+  if (openingOf(lines) !== 0 && !known.length) throw incomplete();
+  const days = combine(known, lines.map((l) => [l.date, l.code, '', l.amount]));
 
-  const compte = account(ORGANISME, 100, livretName(rows));
+  const compte = account(ORGANISME, 100, nameIn(rows));
   const book = {
     T: (date, cents) => compte.month(date, { interest: cents }),
     V: (date, cents) => compte.flow(date, 'versement', cents),
@@ -72,3 +68,11 @@ export function readLivret(rows, known = []) {
   // rewrites : chaque import recalcule tous les relevés, merge() retire donc les précédents.
   return compte.result({ keys: ['interest'], rewrites: 1, operations: days.flatMap(([, ops]) => ops) });
 }
+
+/** Livrets réglementés exonérés, PER imposé à la sortie ; pour les autres comptes de la banque, on ne présume rien. */
+const taxes = (name) => {
+  if (name === 'PER') return 'brut';
+  return /livret a\b|livret jeune|\bldds?\b|\blep\b/i.test(name) ? 'net' : '';
+};
+
+export const livret = { organisme: ORGANISME, category: 'Livrets', taxes, name: nameIn, matches: (rows) => Boolean(linesOf(rows)), read };

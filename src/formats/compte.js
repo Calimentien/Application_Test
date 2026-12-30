@@ -60,9 +60,19 @@ export function combine(known, added) {
 
 export const incomplete = () => new Error('export incomplet : commencez par les opérations depuis l’ouverture du compte.');
 
+// Au-delà de cette part de la mise restante, un remboursement ne peut pas n'être que des intérêts.
+const MAX_INTEREST = 0.2;
+
+/** Part de capital d'un remboursement global, connaissant la mise qui reste due sur ce prêt. */
+function capitalOf(amount, due) {
+  if (amount >= due) return due; // le prêt est soldé, le surplus sont les intérêts
+  return amount > due * MAX_INTEREST ? amount : 0;
+}
+
 /**
  * Rejoue des opérations [date, code, prêt, montant signé], groupées par jour, et tient liquidités et capital prêté.
- * V : dépôt, R : retrait, I : investissement, C : capital récupéré, T : intérêts, X : impôt retenu, B : prime nette, F : frais.
+ * V : dépôt, R : retrait, I : investissement, C : capital récupéré, T : intérêts, X : impôt retenu, B : prime nette, F : frais,
+ * P : remboursement dont le relevé ne dit pas la part de capital.
  * La valeur du compte est la somme des deux soldes. Renvoie les soldes, les primes et le reste dû par prêt.
  */
 export function replay(compte, days, unit) {
@@ -80,13 +90,21 @@ export function replay(compte, days, unit) {
     R: (date, loan, amount) => compte.flow(date, 'retrait', amount),
     I(date, loan, amount) { lend(loan, -amount); compte.month(date, { capital: 0 }); },
     C(date, loan, amount) { lend(loan, -amount); compte.month(date, { capital: amount }); },
+    P(date, loan, amount) {
+      // « --- » : un gain qui ne vient d'aucun prêt. Un prêt inconnu signale un historique tronqué.
+      if (!loans.has(loan) && /\d/.test(loan)) throw incomplete();
+      const capital = capitalOf(amount, Math.max(loans.get(loan) ?? 0, 0));
+      if (capital) lend(loan, -capital);
+      compte.month(date, { capital, interest: amount - capital });
+    },
     T: (date, loan, amount) => compte.month(date, { interest: amount }),
     X: (date, loan, amount) => compte.month(date, { tax: -amount }),
     B: (date, loan, amount) => { bonus += amount; },
     F: () => {}, // les frais ne font que diminuer les liquidités
   };
   for (const [date, operations] of days) {
-    for (const [, code, loan, amount] of operations) {
+    // Les placements d'abord : un relevé ne donne pas toujours l'ordre des opérations d'une même journée.
+    for (const [, code, loan, amount] of [...operations].sort((a, b) => (b[1] === 'I') - (a[1] === 'I'))) {
       cash += amount;
       actions[code](date, loan, amount);
     }
@@ -95,47 +113,4 @@ export function replay(compte, days, unit) {
     compte.value(date, cash + lent);
   }
   return { cash, lent, bonus, loans };
-}
-
-/** Prêts en cours et remboursés ; rien si le fichier ne contient pas l'achat de chaque prêt remboursé. */
-function loanCounts(lines, unit) {
-  const left = new Map();
-  for (const { code, investment, amount } of lines) if (code === 'I') left.set(investment, (left.get(investment) ?? 0) - amount);
-  for (const { code, investment, amount } of lines) {
-    if (code !== 'C') continue;
-    if (!left.has(investment)) return {};
-    left.set(investment, left.get(investment) - amount);
-  }
-  const openLoans = [...left.values()].filter((v) => v > unit / 1000).length; // les restes d'arrondi ne comptent pas
-  return { openLoans, closedLoans: left.size - openLoans };
-}
-
-/**
- * Pour les relevés d'une ligne par opération, très longs. lines : { date, code, investment, amount en unités (100 par euro par défaut) }.
- * On n'enregistre qu'un total par jour et par code : le détail pèserait des centaines de kilo-octets.
- */
-export function fromLines(organisme, lines, known, { unit = 100, keys, extra } = {}) {
-  if (!lines.length) return { values: [], flows: [], skipped: 0 };
-  const totals = [...groupBy(lines, (l) => `${l.date}|${l.code}`).values()]
-    .map((list) => [list[0].date, list[0].code, '', list.reduce((s, l) => s + l.amount, 0)]);
-  const days = combine(known, totals);
-
-  const compte = account(organisme, unit);
-  const { cash, lent, bonus } = replay(compte, days, unit);
-  return compte.result({ lent, cash, bonus, keys, ...loanCounts(lines, unit), ...extra, operations: days.flatMap(([, operations]) => operations) });
-}
-
-/**
- * Pour un compte d'épargne sans prêts, relevé opération par opération : la valeur est le solde.
- * lines : [date, code, '', montant en unités] ; un total par jour et par code est enregistré.
- */
-export function fromSavings(organisme, lines, known, unit, keys = ['interest']) {
-  if (!lines.length) return { values: [], flows: [], skipped: 0 };
-  const totals = [...groupBy(lines, ([date, code]) => `${date}|${code}`).values()]
-    .map((list) => [list[0][0], list[0][1], '', list.reduce((s, l) => s + l[3], 0)]);
-  const days = combine(known, totals);
-
-  const compte = account(organisme, unit);
-  const { cash, bonus } = replay(compte, days, unit);
-  return compte.result({ cash, bonus, keys, operations: days.flatMap(([, operations]) => operations) });
 }

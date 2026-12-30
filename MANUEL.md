@@ -83,31 +83,45 @@ revient en arrière, tant que vous ne changez pas de page. Réimporter un même 
 
 ### Organismes reconnus automatiquement
 
-| Organisme | Fichier à télécharger | À savoir |
+**Le premier import part toujours de l'ouverture du compte.** Les suivants peuvent ne couvrir qu'une période, à condition
+de reprendre au moins une date déjà importée. Cette règle ne concerne ni La Première Brique ni le PER.
+
+| Organisme | Fichier à télécharger | Rendement affiché |
 |---|---|---|
-| Bienprêter | Export des opérations | Complet, depuis l'ouverture |
-| Afranga | Relevé de compte (Excel) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
-| Bondora (Go & Grow) | Relevé de compte (Excel) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
-| Debitum | Relevé de compte (Excel, « Account statement ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
-| Lendermarket | Relevé de compte (Excel ou CSV, une colonne par information) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
-| Maclear | Liste des transactions (Excel : Date, Details, Amount) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
-| Loanch | Relevé des transactions (Excel ou CSV, « Transactions ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
-| Mintos | Relevé de compte en français (Excel ou CSV) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
-| Modena (Vault) | Relevé des transactions (Excel, « Transactions ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
-| Monefit | Relevé en français (CSV ou Excel) | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
-| Nectaro | Relevé de compte (Excel, avec la feuille « Portefeuille ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
-| Swaper, PeerBerry, Hive5 | Relevé de compte | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
-| Trade Republic (compte espèces) | Export des opérations (CSV ou Excel, avec tous les titres de colonnes) | Les achats de titres ne sont pas encore pris en charge |
-| Twino | Relevé de compte (Excel, « Account statement ») | Le premier import part de l'ouverture ; les suivants doivent reprendre au moins une date déjà importée |
-| La Première Brique | Classeur « Mes prêts » et « Mes revenus » | Les liquidités du compte n'y figurent pas |
-| BoursoBank, compte d'épargne | Export CSV du compte | Le premier import part de l'ouverture du compte |
-| BoursoBank, PER | **Deux fichiers Excel** : opérations et positions | À choisir ensemble, ou le second quand l'application le demande |
+| Afranga | Relevé de compte (Excel) | net |
+| Bienprêter | Export des opérations | net |
+| Bondora (Go & Grow) | Relevé de compte (Excel) | brut |
+| BoursoBank, compte d'épargne | Export CSV du compte | net pour les livrets réglementés, sinon à préciser |
+| BoursoBank, PER | **Deux fichiers Excel** : opérations et positions | brut |
+| Debitum | Relevé de compte (Excel, « Account statement ») | net |
+| Hive5 | Relevé de compte | brut |
+| La Première Brique | Classeur « Mes prêts » et « Mes revenus » | brut |
+| Lendermarket | Relevé de compte (Excel ou CSV, une colonne par information) | brut |
+| Loanch | Relevé des transactions (Excel ou CSV, « Transactions ») | brut |
+| Maclear | Liste des transactions (Excel : Date, Details, Amount) | brut |
+| Mintos | Relevé de compte en français (Excel ou CSV) | net |
+| Modena (Vault) | Relevé des transactions (Excel, « Transactions ») | brut |
+| Monefit | Relevé en français (CSV ou Excel) | brut |
+| Nectaro | Relevé de compte (Excel, avec la feuille « Portefeuille ») | net |
+| PeerBerry | Relevé de compte | brut |
+| Swaper | Relevé de compte (« Account statement ») | brut |
+| Trade Republic (compte espèces) | Export des opérations (CSV ou Excel, avec tous les titres de colonnes) | net |
+| Twino | Relevé de compte (Excel, « Account statement ») | net |
 
-Pour **Maclear**, le « résumé » par totaux est refusé : exportez la liste des transactions. Les petites sommes que
-Maclear ajoute à un investissement, et la remise obtenue sur le marché secondaire, comptent en bonus.
+« Net » : l'export donne les impôts retenus, ils sont déduits. « Brut » : le rendement est calculé avant impôts.
 
-Pour le PER, la date de la valeur est lue dans le nom d'origine du fichier. Si vous l'avez renommé, l'application vous
-la demande.
+Quelques organismes ont une règle particulière :
+
+- **Hive5** ne sépare pas le capital des intérêts. Un remboursement qui couvre la mise restante la solde, et le surplus
+  compte en intérêts ; un petit montant (20 % de la mise au plus) est compté en intérêts.
+- **La Première Brique** : chaque investissement compte en versement à sa signature, le capital rendu en retrait, les
+  intérêts, bonus et pénalités en revenus. Les liquidités du compte ne figurent pas dans l'export.
+- **Swaper** : la liste des prêts en cours est refusée, seul le relevé de compte convient.
+- **Trade Republic** : les achats de titres ne sont pas encore pris en charge.
+- **Maclear** : le « résumé » par totaux est refusé, exportez la liste des transactions. Les petites sommes que Maclear
+  ajoute à un investissement (10 % au plus), et la remise obtenue sur le marché secondaire, comptent en bonus.
+- **PER BoursoBank** : choisissez les deux fichiers ensemble, ou le second quand l'application le demande. La date de la
+  valeur est lue dans le nom d'origine du fichier ; si vous l'avez renommé, l'application vous la demande.
 
 ### Un autre organisme
 
@@ -305,6 +319,9 @@ possibles.
 | Ce que vous voyez | Que faire |
 |---|---|
 | « aucune donnée lisible » à l'import | Vérifiez que c'est le bon export ; pour un format décrit par vous, les colonnes date, valeur et montant |
+| « export incomplet » | Téléchargez les opérations depuis l'ouverture du compte |
+| « il manque une période » | Le fichier doit reprendre une date déjà importée : allongez la période exportée |
+| « type d'opération … inconnu » | Rien n'a été importé : signalez le libellé indiqué, il faut l'ajouter à l'application |
 | Import refusé pour le PER | Les deux fichiers doivent être en `.xlsx` |
 | « l'application a été mise à jour : rechargez la page » | Rechargez la page, puis réimportez |
 | Un import est faux | Cliquez sur **Annuler**, ou restaurez une sauvegarde |

@@ -1,129 +1,108 @@
-// Relevés de compte Swaper, PeerBerry et Hive5 (une ligne par opération) : la valeur du compte est reconstituée.
+// Le moteur commun aux relevés d'une ligne par opération : chaque organisme n'a plus qu'à décrire son export.
 import { normalize } from '../import.js';
+import { groupBy } from '../lists.js';
 import { parseDate, parseNumber } from '../parse.js';
-import { account, combine, incomplete } from './compte.js';
+import { account, combine, replay } from './compte.js';
 
-// V : dépôt, R : retrait, I : investissement, C : capital récupéré, T : intérêts,
-// P : remboursement dont le relevé ne dit pas la part de capital.
-// Swaper et PeerBerry nomment leurs opérations de la même façon, à quelques exceptions près.
-const COMMON = {
-  withdrawal: 'R', investment: 'I',
-  repayment_principal: 'C', buyback_principal: 'C', repayment_interest: 'T', buyback_interest: 'T',
-};
-const SWAPER = {
-  organisme: 'Swaper',
-  columns: ['booking date', 'transaction type', 'amount', 'loan number'],
-  codes: { ...COMMON, funding: 'V', investment_sell: 'C', extension_interest: 'T' },
-};
-const PEERBERRY = {
-  organisme: 'PeerBerry',
-  columns: ['date', 'type', 'amount', 'loan id'],
-  codes: { ...COMMON, deposit: 'V' },
-};
+const HEADER_ROWS = 20; // les titres peuvent suivre un résumé ou une note
+const titleOf = (cell) => normalize(cell).replace(/ \(.*\)$/, ''); // « Montant (€) » se lit « montant »
 
-const HIVE5 = {
-  organisme: 'Hive5',
-  columns: ['date', 'payment type', 'amount', 'investment id'],
-  codes: { deposit: 'V', withdrawal: 'R', investment: 'I', repayment: 'P' },
-  unsigned: true, // tous les montants sont positifs : le sens vient du type
-};
-// Au-delà de cette part de la mise restante, un remboursement ne peut pas n'être que des intérêts.
-const MAX_INTEREST = 0.2;
-
-// Les montants ont jusqu'à huit décimales : on les additionne en entiers.
-const UNIT = 1e8;
-
-const headersOf = (rows) => (rows[0] ?? []).map(normalize);
-const has = (rows, columns) => columns.every((c) => headersOf(rows).includes(c));
-export const isSwaper = (rows) => has(rows, [...SWAPER.columns, 'loan originator']);
-export const isPeerBerry = (rows) => has(rows, [...PEERBERRY.columns, 'currency', 'loan status']);
-export const isHive5 = (rows) => has(rows, [...HIVE5.columns, 'id', 'currency']);
-/** L'autre export Swaper, la liste des prêts en cours : sans dépôts ni prêts remboursés. */
-export const isSwaperLoanList = (rows) => has(rows, ['loan number', 'loan progress status', 'own amount']);
-
-/** Certains exports Swaper répètent toutes leurs lignes une seconde fois. */
-function withoutRepeat(lines) {
-  const half = lines.length / 2;
-  const same = Number.isInteger(half) && half > 1 && lines.slice(0, half).every((r, i) => String(r) === String(lines[half + i]));
-  return same ? lines.slice(0, half) : lines;
+/** Les lignes d'un tableau, lues par titre de colonne : [{clé: cellule}]. columns : {clé: titre} ; null si un titre manque. */
+export function table(rows, columns) {
+  const wanted = Object.entries(columns).map(([key, title]) => [key, titleOf(title)]);
+  for (let head = 0; head < Math.min(rows.length, HEADER_ROWS); head++) {
+    const titles = rows[head].map(titleOf);
+    const found = wanted.map(([key, title]) => [key, titles.indexOf(title)]);
+    if (found.every(([, i]) => i >= 0)) return rows.slice(head + 1).map((r) => Object.fromEntries(found.map(([key, i]) => [key, r[i]])));
+  }
+  return null;
 }
 
-function operationsOf({ organisme, columns, codes, unsigned }, rows) {
-  const col = columns.map((c) => headersOf(rows).indexOf(c));
-  const currency = headersOf(rows).indexOf('currency');
-  const lines = withoutRepeat(rows.slice(1).filter((r) => normalize(r[col[1]])));
-  return lines.map((r) => {
-    const code = codes[normalize(r[col[1]])];
-    if (!code) throw new Error(`type d’opération ${organisme} inconnu : « ${r[col[1]]} ».`);
-    if (currency >= 0 && normalize(r[currency]) !== 'eur') throw new Error(`devise non prise en charge : « ${r[currency]} » (euros seulement).`);
-    const date = parseDate(r[col[0]]);
-    const amount = parseNumber(r[col[2]]);
-    if (!date || amount === null) throw new Error('une ligne n’a pas de date ou de montant lisible.');
-    const sign = unsigned && (code === 'R' || code === 'I') ? -1 : 1;
-    return [date, code, String(r[col[3]] ?? '').trim(), Math.round((unsigned ? Math.abs(amount) : amount) * UNIT) * sign];
-  });
+export const unknown = (organisme, text) => new Error(`type d’opération ${organisme} inconnu : « ${text} ».`);
+
+/** Le montant d'une cellule en unités entières, 0 si elle est vide. */
+export const unitsOf = (cell, unit = 100) => Math.round((parseNumber(cell) ?? 0) * unit);
+
+/** Une ligne du relevé → ses opérations [date, code, prêt, montant] (codes de « replay », compte.js). */
+function operationsOf({ organisme, unit, codes, moves }, cells, previous) {
+  const type = normalize(cells.type);
+  const found = moves ? moves({ ...cells, type }, unitsOf(cells.amount, unit), previous) : codes[type] !== undefined && [[codes[type], unitsOf(cells.amount, unit)]];
+  if (!found) throw unknown(organisme, cells.type);
+  const date = parseDate(cells.date);
+  if (!date || parseNumber(cells.amount) === null) throw new Error('une ligne n’a pas de date ou de montant lisible.');
+  if (cells.currency !== undefined && normalize(cells.currency) !== 'eur') throw new Error(`devise non prise en charge : « ${cells.currency} » (euros seulement).`);
+  return found.filter(([code, amount]) => code && amount)
+    .map(([code, amount, loan = cells.loan]) => [date, code, 'ICP'.includes(code) ? String(loan ?? '').trim() : '', amount]);
 }
 
-/** Part de capital d'un remboursement global, connaissant la mise qui reste due sur ce prêt. */
-function capitalOf(amount, due) {
-  if (amount >= due) return due; // le prêt est soldé, le surplus sont les intérêts
-  return amount > due * MAX_INTEREST ? amount : 0;
+/**
+ * Un total par jour et par code : le détail pèserait des centaines de kilo-octets. « detailed » garde en plus chaque prêt,
+ * et chaque versement ou retrait tel quel. Changer ce réglage pour un organisme déjà importé compterait ses versements deux fois.
+ */
+function totals(operations, detailed) {
+  let single = 0; // une clé propre à chaque versement
+  const keyOf = ([date, code, loan]) => (detailed && 'VR'.includes(code) ? single++ : `${date}|${code}|${detailed ? loan : ''}`);
+  return [...groupBy(operations, keyOf).values()]
+    .map((list) => [list[0][0], list[0][1], detailed ? list[0][2] : '', list.reduce((sum, o) => sum + o[3], 0)]);
 }
 
-/** Rejoue les opérations dans l'ordre et tient les soldes : liquidités, capital prêté, reste dû par prêt. */
-function ledger(compte) {
-  const open = new Map(); // capital restant par prêt
-  let cash = 0;
-  let lent = 0;
-  const lend = (loan, amount) => {
-    open.set(loan, (open.get(loan) ?? 0) + amount);
-    lent += amount;
-  };
-  const actions = {
-    V: (date, loan, amount) => compte.flow(date, 'versement', amount),
-    R: (date, loan, amount) => compte.flow(date, 'retrait', amount),
-    T: (date, loan, amount) => compte.month(date, { interest: amount }),
-    I(date, loan, amount) { lend(loan, -amount); compte.month(date, { capital: 0 }); },
-    C(date, loan, amount) { lend(loan, -amount); compte.month(date, { capital: amount }); },
-    P(date, loan, amount) {
-      // « --- » : un gain qui ne vient d'aucun prêt. Un prêt inconnu signale un historique tronqué.
-      if (!open.has(loan) && /\d/.test(loan)) throw incomplete();
-      const capital = capitalOf(amount, Math.max(open.get(loan) ?? 0, 0));
-      if (capital) lend(loan, -capital);
-      compte.month(date, { capital, interest: amount - capital });
-    },
+/** Reste dû par prêt, ou null si le fichier ne contient pas l'achat de chaque prêt remboursé. */
+function dueByLoan(operations) {
+  const due = new Map();
+  const add = ([, , loan, amount]) => due.set(loan, (due.get(loan) ?? 0) - amount);
+  operations.filter(([, code]) => code === 'I').forEach(add);
+  const repaid = operations.filter(([, code]) => code === 'C');
+  if (repaid.some(([, , loan]) => !due.has(loan))) return null;
+  repaid.forEach(add);
+  return due;
+}
+
+function loanCounts(due, unit) {
+  if (!due) return {};
+  const openLoans = [...due.values()].filter((left) => left >= unit / 200).length; // moins d'un demi-centime : un reste d'arrondi
+  return { openLoans, closedLoans: due.size - openLoans };
+}
+
+/**
+ * Le format d'un organisme, prêt pour le registre (index.js). Obligatoires : organisme, category, taxes et
+ * columns : {date, type, amount, et au besoin loan, currency…: titre de la colonne}.
+ * codes : {type d'opération: code} ; '' pour une ligne sans effet.
+ * moves(cellules, montant, cellules de la ligne précédente) → [[code, montant, prêt?]] quand un code par type ne suffit pas.
+ * unit : unités par euro (100 pour des centimes, 1e8 pour des montants à nombreuses décimales).
+ * keys : ce qui est totalisé par mois ; sans « capital », c'est un compte d'épargne, sans prêts.
+ * detailed : garder chaque prêt et chaque versement (voir totals) ; les prêts sont alors comptés même après des imports par périodes.
+ * accepts(lignes, fichier) : une condition de plus que les titres ; lines(lignes), adjust(opérations) : retouches ;
+ * extra(fichier) : à ajouter au détail.
+ */
+export function releve(format) {
+  const { columns, workbook, unit = 100, keys = ['capital', 'interest'], detailed = false,
+    accepts = () => true, lines = (list) => list, adjust = (list) => list, extra = () => ({}) } = format;
+  const rowsOf = (input) => {
+    for (const rows of workbook ? input.map((s) => s.data) : [input]) {
+      const found = table(rows, columns);
+      if (found) return found.filter((cells) => normalize(cells.type));
+    }
+    return null;
   };
   return {
-    add([date, code, loan, amount]) { cash += amount; actions[code](date, loan, amount); },
-    closeDay(date) {
-      // Des soldes négatifs trahissent un historique troué. Marge d'un euro pour les arrondis.
-      if (cash < -UNIT || lent < -UNIT) throw incomplete();
-      compte.value(date, cash + lent);
+    ...format,
+    matches(input) {
+      const found = rowsOf(input);
+      return Boolean(found && accepts(found, input));
     },
-    summary() {
-      const loans = [...open.values()].map((v) => Math.round(v / (UNIT / 100)));
-      return { lent, cash, openLoans: loans.filter((v) => v > 0).length, closedLoans: loans.filter((v) => v <= 0).length };
+    /** known : les opérations des imports précédents (details.operations), pour pouvoir importer par périodes. */
+    read(input, known = []) {
+      const cells = lines(rowsOf(input));
+      const operations = adjust(cells.flatMap((c, i) => operationsOf({ ...format, unit }, c, cells[i - 1])));
+      if (!operations.length) return { values: [], flows: [], skipped: 0 };
+      const days = combine(totals(known, detailed), totals(operations, detailed));
+
+      const compte = account(format.organisme, unit);
+      const { cash, lent, bonus, loans } = replay(compte, days, unit);
+      return compte.result({
+        cash, bonus, keys, ...(keys.includes('capital') && { lent, ...loanCounts(detailed ? loans : dueByLoan(operations), unit) }),
+        ...extra(input), operations: days.flatMap(([, list]) => list),
+      });
     },
   };
 }
-
-/** `known` : les opérations des imports précédents (details.operations). */
-function read(format, rows, known = []) {
-  const added = operationsOf(format, rows);
-  if (!added.length) return { values: [], flows: [], skipped: 0 };
-  const days = combine(known, added);
-  if (!days[0][1].some(([, code]) => code === 'V')) throw incomplete();
-
-  const compte = account(format.organisme, UNIT);
-  const book = ledger(compte);
-  for (const [date, operations] of days) {
-    // Les placements d'abord : le relevé ne donne pas l'ordre des opérations d'une même journée.
-    for (const operation of [...operations].sort((a, b) => (b[1] === 'I') - (a[1] === 'I'))) book.add(operation);
-    book.closeDay(date);
-  }
-  return compte.result({ ...book.summary(), operations: days.flatMap(([, operations]) => operations) });
-}
-
-export const readSwaper = (rows, known) => read(SWAPER, rows, known);
-export const readPeerBerry = (rows, known) => read(PEERBERRY, rows, known);
-export const readHive5 = (rows, known) => read(HIVE5, rows, known);

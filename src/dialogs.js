@@ -3,9 +3,9 @@ import { CATEGORIES, KINDS, extractRecords, findHeaderRow, guessKind, guessMappi
 import { parseDate, parseNumber } from './parse.js';
 import { day, esc, eur, todayIso as today } from './format.js';
 import { siteUrl } from './links.js';
+import { options, plainTable, sameText } from './ui.js';
 
 const dialog = () => document.getElementById('dialog');
-const options = (list, selected) => list.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(selected) ? 'selected' : ''}>${esc(t)}</option>`).join('');
 const field = (text, control) => `<label class="field"><span>${text}</span>${control}</label>`;
 
 function open(html, onSubmit) {
@@ -38,13 +38,13 @@ export function askProfile(fileName, rows, previous) {
     field(`« ${esc(label)} »`, `<select data-type="${esc(key)}">${options(Object.entries(KINDS), previous?.typeMap?.[key] ?? defaultKind(label))}</select>`)).join('');
   // Si le fichier donne le solde, les intérêts y sont déjà : les compter en plus doublerait le gain.
   const defaultKind = (label) => (mapping.value >= 0 && guessKind(label) === 'revenu' ? 'ignorer' : guessKind(label));
-  const preview = () => `<div class="table-wrap"><table><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>
-    ${rows.slice(headerRow + 1, headerRow + 4).map((r) => `<tr>${headers.map((_, i) => `<td>${esc(r[i] instanceof Date ? day(parseDate(r[i])) : r[i] ?? '')}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  const preview = () => plainTable(headers.map(esc), rows.slice(headerRow + 1, headerRow + 4)
+    .map((r) => headers.map((_, i) => esc(r[i] instanceof Date ? day(parseDate(r[i])) : r[i] ?? ''))));
 
   const body = () => `<h2>Nouveau format : ${esc(fileName)}</h2>
     <p class="muted">À renseigner une seule fois : les prochains fichiers de ce format seront importés automatiquement.</p>
     ${field('Organisme', `<input type="text" id="organisme" required value="${esc(previous?.organisme ?? '')}">`)}
-    ${field('Type de placement', `<select id="category">${options(CATEGORIES.map((c) => [c, c]), previous?.category ?? CATEGORIES[0])}</select>`)}
+    ${field('Type de placement', `<select id="category">${options(sameText(CATEGORIES), previous?.category ?? CATEGORIES[0])}</select>`)}
     ${field('Ligne des en-têtes', `<input type="number" id="headerRow" min="1" max="${rows.length}" value="${headerRow + 1}">`)}
     ${preview()}
     ${field('Colonne date', `<select data-map="date">${columns(mapping.date)}</select>`)}
@@ -181,7 +181,7 @@ export function askValue(placements) {
     <p class="muted">Pour un nouveau placement, renseignez les trois champs suivants.</p>
     ${field('Organisme', '<input type="text" id="organisme">')}
     ${field('Nom', '<input type="text" id="name">')}
-    ${field('Type', `<select id="category">${options(CATEGORIES.map((c) => [c, c]), CATEGORIES[0])}</select>`)}
+    ${field('Type', `<select id="category">${options(sameText(CATEGORIES), CATEGORIES[0])}</select>`)}
     ${field('Date', `<input type="date" id="date" value="${today()}">`)}
     ${field('Valeur (€)', '<input type="text" id="value" inputmode="decimal">')}
     ${field('Versé à cette date (€, facultatif)', '<input type="text" id="paid" inputmode="decimal">')}`, () => {

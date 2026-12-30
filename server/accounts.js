@@ -41,15 +41,15 @@ export function createAccounts({ auth, loadState, appVersion }) {
 
   /** submit : ce que fait le formulaire de la page, qui renvoie le message de confirmation. */
   const pages = {
-    '/admin': { adminOnly: true, submit: manageUser, render: async (common, me) => adminPage({ users: await auth.list(), me: me.user, ...common }) },
-    '/activites': { adminOnly: true, render: async (common) => activityPage({ entries: await auth.activity(), ...common }) },
-    '/compte': { submit: changePassword, render: async (common, me) => accountPage({ isAdmin: me.role === 'admin', ...common }) },
+    '/admin': { adminOnly: true, submit: manageUser, render: async (common, me) => adminPage({ ...common, users: await auth.list(), me: me.user }) },
+    '/activites': { adminOnly: true, render: async (common) => activityPage({ ...common, entries: await auth.activity() }) },
+    '/compte': { submit: changePassword, render: accountPage },
   };
 
   async function show(send, page, me, status, message) {
     const state = await loadState();
     const common = {
-      csrf: me.csrf, organismes: organismeCounts(state.placements), prets: state.loans ?? {},
+      csrf: me.csrf, isAdmin: me.role === 'admin', organismes: organismeCounts(state.placements), prets: state.loans ?? {},
       alerts: staleData(state), version: await appVersion(), ...message,
     };
     return send(status, await page.render(common, me), HTML);

@@ -5,7 +5,7 @@ import { accountDetails } from './accountview.js';
 import { NO_BANK, holderOf, knownBanks, orgTitle } from './banks.js';
 import { bindTips, measure } from './charts.js';
 import { allocation, comparison, history, typeChoice } from './comparison.js';
-import { PART_END, bindFolds, partStart } from './fold.js';
+import { bindFolds, part } from './fold.js';
 import { day } from './format.js';
 import { home } from './home.js';
 import { loanComparison, loanSynthesis } from './loanoverview.js';
@@ -21,10 +21,7 @@ import { emptyCard, fileName, stack } from './ui.js';
 const NONE = emptyCard('Aucun placement ici pour le moment.');
 
 /** Synthèse et comparaison ont une partie « Placements » et une partie « Prêts », repliables. */
-function twoParts(page, placements, loans) {
-  const part = (key, title, content) => stack(partStart(`partie:${page}:${key}`, title), content, PART_END);
-  return stack(part('placements', 'Placements', placements), part('prets', 'Prêts', loans));
-}
+const twoParts = (page, placements, loans) => stack(part(`${page}:placements`, 'Placements', placements), part(`${page}:prets`, 'Prêts', loans));
 
 function comparePage({ state, results, rerender }) {
   const { type, choice, own } = typeChoice(results, rerender);
@@ -37,9 +34,8 @@ const table = (state, own, title, note = '') => `<section class="card"><h2>${tit
 
 /** « date » : jusqu'où vont les données de cette page, puis les totaux. */
 const intro = (date, own) => `<p class="muted">${date[0].toUpperCase()}${date.slice(1)}</p>${placementTiles(own)}`;
-const curves = ({ state, route, rerender }, own) => stack(history(state, own), monthlySection(own, { key: `${route.name}`, rerender }), comparison(route.name, own, rerender));
+const curves = ({ state, route, rerender }, own) => stack(history(state, own), monthlySection(own, { key: route.name, rerender }), comparison(route.name, own, rerender));
 const details = (own) => own.map((r) => accountDetails(r.placement)).join('');
-const renaming = (context, [{ placement }]) => fileName(placement);
 const site = ({ state }, organisme) => siteLine(state.links, organisme, orgTitle(state.placements, organisme));
 const settings = ({ readOnly, actions, state }, own) => (readOnly ? '' : placementSettings(own, actions, knownBanks(state)));
 
@@ -53,13 +49,13 @@ function organismePage(context) {
     return stack(site(context, name), top, table(state, own, 'Mes placements dans cet établissement',
       '<p class="muted">Ouvrez un placement pour voir son détail, changer son type ou le supprimer.</p>'), curves(context, own));
   }
-  return stack(renaming(context, own), site(context, name), top, details(own), curves(context, own), table(state, own, 'Placements'), settings(context, own));
+  return stack(fileName(own[0].placement), site(context, name), top, details(own), curves(context, own), table(state, own, 'Placements'), settings(context, own));
 }
 
 function placementPage(context) {
   const own = context.results.filter((r) => r.placement.id === context.route.name);
   if (!own.length) return NONE;
-  return stack(renaming(context, own), site(context, holderOf(own[0].placement)), intro(`dernière donnée : ${day(own[0].date)}`, own), details(own), curves(context, own), settings(context, own));
+  return stack(fileName(own[0].placement), site(context, holderOf(own[0].placement)), intro(`dernière donnée : ${day(own[0].date)}`, own), details(own), curves(context, own), settings(context, own));
 }
 
 const PAGES = {
@@ -71,7 +67,7 @@ const PAGES = {
   organisme: organismePage,
   placement: placementPage,
   prets: (context) => (context.route.name ? loanPage(context) : loanList(context)),
-  banque: ({ state, route: { name }, readOnly }) => stack(siteLine(state.links, name === NO_BANK ? '' : name), bankPage(state, name)),
+  banque: ({ state, route: { name } }) => stack(siteLine(state.links, name === NO_BANK ? '' : name), bankPage(state, name)),
   notifications: ({ state, actions }) => alertSettings(state, actions.delay),
 };
 

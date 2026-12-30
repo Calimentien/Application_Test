@@ -2,6 +2,7 @@
 import { hideTip, showTip, width } from './charts.js';
 import { day, esc } from './format.js';
 import { lastIndexAt } from './lists.js';
+import { plainTable } from './ui.js';
 
 const HEIGHT = 320;
 const NARROW = 600;
@@ -67,14 +68,8 @@ function line({ x, y }, { color, points }, splitAt, endLabel) {
 /** Le point d'une courbe valable à une date ; rien après sa fin. */
 const pointAt = ({ points }, date) => (date > points.at(-1).date ? undefined : points[lastIndexAt(points, date)]);
 
-function figuresTable(series, dates, format) {
-  const row = (date) => `<tr><td>${day(date)}</td>${series.map((s) => {
-    const p = pointAt(s, date);
-    return `<td>${p ? esc(format(p.y)) : '—'}</td>`;
-  }).join('')}</tr>`;
-  return `<table><thead><tr><th>Date</th>${series.map((s) => `<th>${esc(s.name)}</th>`).join('')}</tr></thead>
-    <tbody>${[...dates].reverse().map(row).join('')}</tbody></table>`;
-}
+const figuresTable = (series, dates, format) => plainTable(['Date', ...series.map((s) => esc(s.name))], [...dates].reverse().map((date) => [
+  day(date), ...series.map((s) => pointAt(s, date)).map((p) => (p ? esc(format(p.y)) : '—'))]));
 
 /** Repère vertical et bulle, à la date la plus proche du pointeur. */
 function bindHover(svg, { W, x }, series, dates, format) {
@@ -105,7 +100,7 @@ export function lineChart(container, series, format, { today, axis = format, ahe
   const scale = scaleOf(all, endLabels ? 84 : 16);
   const lines = drawn.map((s) => line(scale, s, ahead ? today : undefined, endLabels ? axis : null)).join('');
   const summary = drawn.map((s) => `${s.name} : ${format(s.points.at(-1).y)}`).join(', ');
-  container.innerHTML = `<svg viewBox="0 0 ${scale.W} ${HEIGHT}" role="img" aria-label="${esc(`Courbes. Dernières valeurs : ${summary}`)}">${grid(scale, axis)}${lines}${todayMark(scale, today)}<line class="cross" y1="${scale.area.top}" y2="${scale.area.bottom}" stroke="var(--axis)" visibility="hidden"/></svg><details class="figures"><summary>Voir les chiffres</summary><div class="table-wrap"></div></details>`;
+  container.innerHTML = `<svg viewBox="0 0 ${scale.W} ${HEIGHT}" role="img" aria-label="${esc(`Courbes. Dernières valeurs : ${summary}`)}">${grid(scale, axis)}${lines}${todayMark(scale, today)}<line class="cross" y1="${scale.area.top}" y2="${scale.area.bottom}" stroke="var(--axis)" visibility="hidden"/></svg><details class="figures"><summary>Voir les chiffres</summary><div></div></details>`;
 
   const dates = [...new Set(all.map((p) => p.date))].sort();
   bindHover(container.querySelector('svg'), scale, series, dates, format);

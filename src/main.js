@@ -8,7 +8,7 @@ import { bindFolds, isOpen } from './fold.js';
 import { esc } from './format.js';
 import { menu } from './menu.js';
 import { bindBackup, partChoices } from './backup.js';
-import { holderOf, organismeCounts, organismesOf } from './banks.js';
+import { organismeCounts, organismesOf } from './banks.js';
 import { placeOf } from './place.js';
 import { bindRename } from './rename.js';
 import { placementPath, routeOf } from './router.js';

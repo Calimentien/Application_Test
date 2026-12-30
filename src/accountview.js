@@ -1,7 +1,7 @@
 // Détail d'un compte (prêts ou livret) : ce que son moteur a calculé.
-import { isOpen } from './fold.js';
-import { day, esc, euros } from './format.js';
-import { tileRow } from './ui.js';
+import { foldedCard } from './fold.js';
+import { day, euros } from './format.js';
+import { plainTable, tileRow } from './ui.js';
 
 /** Un compte sans prêts n'a que des intérêts ; certains relevés donnent aussi l'impôt retenu. */
 function savingsDetails(d) {
@@ -11,10 +11,9 @@ function savingsDetails(d) {
     const [interest, tax] = years.get(m.month.slice(0, 4)) ?? [0, 0];
     years.set(m.month.slice(0, 4), [interest + Math.round(m.interest * 100), tax + Math.round((m.tax ?? 0) * 100)]);
   }
-  const cells = ([interest, tax]) => (taxed ? [interest, tax, interest - tax] : [interest]).map((c) => `<td>${euros(c / 100)}</td>`).join('');
-  return `<div class="card"><h2>Intérêts reçus : ${euros(d.interest)}${taxed ? ` bruts, ${euros(d.interest - d.tax)} nets` : ''}</h2><div class="table-wrap"><table>
-    <thead><tr><th>Année</th>${taxed ? '<th>Intérêts bruts</th><th>Prélèvements</th><th>Intérêts nets</th>' : '<th>Intérêts</th>'}</tr></thead>
-    <tbody>${[...years].reverse().map(([year, sums]) => `<tr><td>${year}</td>${cells(sums)}</tr>`).join('')}</tbody></table></div></div>`;
+  const cells = ([interest, tax]) => (taxed ? [interest, tax, interest - tax] : [interest]).map((c) => euros(c / 100));
+  return `<div class="card"><h2>Intérêts reçus : ${euros(d.interest)}${taxed ? ` bruts, ${euros(d.interest - d.tax)} nets` : ''}</h2>${
+    plainTable(['Année', ...(taxed ? ['Intérêts bruts', 'Prélèvements', 'Intérêts nets'] : ['Intérêts'])], [...years].reverse().map(([year, sums]) => [year, ...cells(sums)]))}</div>`;
 }
 
 export function accountDetails({ id, details: d }) {
@@ -22,8 +21,8 @@ export function accountDetails({ id, details: d }) {
   if (d.lent === undefined) return savingsDetails(d);
   // Certains relevés ne contiennent aucun prélèvement : ni tuile ni colonnes dans ce cas.
   const taxed = d.tax !== undefined;
-  const cells = (m) => [m.capital, m.interest, ...(taxed ? [m.tax, m.interest - m.tax] : [])].map((v) => `<td>${euros(v)}</td>`).join('');
-  const rows = [...d.months].reverse().map((m) => `<tr><td>${m.month.split('-').reverse().join('/')}</td>${cells(m)}</tr>`).join('');
+  const months = [...d.months].reverse().map((m) => [m.month.split('-').reverse().join('/'),
+    ...[m.capital, m.interest, ...(taxed ? [m.tax, m.interest - m.tax] : [])].map(euros)]);
   return `<h2 class="section">Détail des prêts au ${day(d.date)}</h2>
     ${tileRow([
       // Un import partiel ne permet pas toujours de compter les prêts.
@@ -36,8 +35,6 @@ export function accountDetails({ id, details: d }) {
       ] : []),
       ['Capital remboursé', euros(d.capital)],
     ])}
-    <details class="card fold" data-fold="mois:${esc(id)}" ${isOpen(`mois:${id}`, false) ? 'open' : ''}><summary><h2>Remboursements par mois</h2></summary><div class="table-wrap"><table>
-      <thead><tr><th>Mois</th><th>Capital</th><th>Intérêts bruts</th>${taxed ? '<th>Prélèvements</th><th>Intérêts nets</th>' : ''}</tr></thead>
-      <tbody>${rows}</tbody></table></div>
-      <p class="muted">La valeur compte le capital en cours à son montant prêté : les retards ou pertes possibles ne sont pas déduits.</p></details>`;
+    ${foldedCard(`mois:${id}`, 'Remboursements par mois', `${plainTable(['Mois', 'Capital', 'Intérêts bruts', ...(taxed ? ['Prélèvements', 'Intérêts nets'] : [])], months)}
+      <p class="muted">La valeur compte le capital en cours à son montant prêté : les retards ou pertes possibles ne sont pas déduits.</p>`)}`;
 }

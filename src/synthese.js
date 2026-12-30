@@ -1,9 +1,9 @@
 // Rendement mensuel par organisme, et synthèse par type de placement.
-import { holderOf, titleOf } from './banks.js';
-import { barChart } from './charts.js';
+import { byOrganisme } from './banks.js';
+import { rateChart } from './charts.js';
 import { MAX_LINES, bindCurveBoxes, curveBox, curveView } from './curvechoice.js';
 import { monthEnd } from './dates.js';
-import { isOpen } from './fold.js';
+import { foldGroup } from './fold.js';
 import { esc, eur, pct, sign } from './format.js';
 import { CATEGORIES } from './import.js';
 import { lineChart } from './linechart.js';
@@ -22,8 +22,8 @@ const sort = { column: 0, direction: 1 }; // tri du tableau « Rendement par moi
 const figuresOf = (own) => ({ own, total: totals(own), months: monthlyReturns(own), basis: basisOf(own) });
 
 /** Les organismes présents, par ordre alphabétique, avec leurs chiffres. */
-const perOrganisme = (results) => [...groupBy(results, (r) => holderOf(r.placement))]
-  .map(([name, own]) => ({ name, title: titleOf(name, own.map((r) => r.placement)), ...figuresOf(own) })).sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+const perOrganisme = (results) => byOrganisme(results, (r) => r.placement)
+  .map(([name, own, title]) => ({ name, title, ...figuresOf(own) })).sort((a, b) => a.title.localeCompare(b.title, 'fr'));
 
 const rateCell = (rate, basis) => [rateHtml(rate, basis), sign(rate)];
 const gainCell = (gain) => [eur(gain), sign(gain)];
@@ -69,25 +69,9 @@ function typeTable(types, whole) {
     [eur(total.value)], [`${Math.round((total.value / (whole || 1)) * 100)} %`], gainCell(total.gain),
     gainCell(periodGain(own, YEAR, months)), rateCell(total.rate, basis), rateCell(periodReturn(months, YEAR), basis),
   ];
-  const rows = types.flatMap((t) => {
-    const key = `type:${t.type}`;
-    const open = isOpen(key, true);
-    return [
-      { name: `<button class="toggle" data-fold="${esc(key)}" aria-expanded="${open}">${esc(t.type)}</button>`, cells: cells(t), attrs: 'class="type"' },
-      ...perOrganisme(t.own).map((part) => ({
-        name: `<a href="${orgPath(part.name)}">${esc(part.title)}</a>`, cells: cells(part),
-        attrs: `class="sub" data-group="${esc(key)}" ${open ? '' : 'hidden'}`,
-      })),
-    ];
-  });
+  const rows = types.flatMap((t) => foldGroup(`type:${t.type}`, t.type, (name) => ({ name, cells: cells(t) }),
+    perOrganisme(t.own).map((o) => ({ name: `<a href="${orgPath(o.name)}">${esc(o.title)}</a>`, cells: cells(o) })), { className: 'sub' }));
   return cardTable(['Type / organisme', 'Valeur', 'Part', 'Gain total', 'Gain sur 12 mois', 'Rendement / an (TRI)', 'Rendement sur 12 mois'], rows);
-}
-
-function typeBars(types) {
-  const rated = types.filter((t) => t.total.rate !== null).sort((a, b) => b.total.rate - a.total.rate);
-  return rated.length ? barChart(rated.map(({ type, basis, total: { rate } }) => ({
-    label: type, value: rate, text: `${pct(rate)} ${basis}`, color: rate >= 0 ? 'var(--s1)' : 'var(--s8)', tip: `${type}\n${pct(rate)} par an (${basis})`,
-  }))) : '<p class="muted">Pas encore assez d’historique.</p>';
 }
 
 /** Performance par type de placement, puis par organisme à l'intérieur de chaque type. */
@@ -98,6 +82,6 @@ export function synthesis(results, rerender) {
   return stack(`<section class="card"><h2>Performance par type</h2>
       ${typeTable(types, totals(results).value)}
       <p class="muted">Net : impôts et prélèvements déduits ; brut : avant. « Gain total » : depuis le début de l’historique. Les colonnes « sur 12 mois » portent sur les douze derniers mois complets ; le rendement ignore l’effet des versements et retraits.</p></section>
-    <section class="card"><h2>Rendement annualisé (TRI) par type</h2>${typeBars(types)}</section>`,
+    <section class="card"><h2>Rendement annualisé (TRI) par type</h2>${rateChart(types.map(({ type, basis, total }) => ({ label: type, rate: total.rate, basis })))}</section>`,
   monthlySection(results, { key: 'synthese', rerender, average: false }));
 }

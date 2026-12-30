@@ -32,18 +32,18 @@ export const knownBanks = (state) => [...new Set([
   ...Object.values(state.placements).filter(bankable).map(holderOf),
 ].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
 
-/** [[organisme, éléments]] par ordre alphabétique. « placement » retrouve le placement d'un élément. */
-export const byOrganisme = (items, placement = (item) => item) => [...groupBy(items, (item) => holderOf(placement(item)))]
-  .sort(([a], [b]) => a.localeCompare(b, 'fr'));
-
 /**
  * Le nom affiché d'un organisme. Un compte unique à son nom (Bienprêter, Swaper…) ne fait qu'un avec lui :
  * renommer ce compte renomme ce qui s'affiche. « own » : les placements de cet organisme.
  */
-export const titleOf = (organisme, own) => (own.length === 1 && own[0].name === organisme ? nameOf(own[0]) : organisme);
+const titleOf = (organisme, own) => (own.length === 1 && own[0].name === organisme ? nameOf(own[0]) : organisme);
 export const orgTitle = (placements, organisme) => titleOf(organisme, Object.values(placements).filter((p) => holderOf(p) === organisme));
+
+/** [[organisme, éléments, nom affiché]] dans l'ordre alphabétique des organismes. « placement » retrouve le placement d'un élément. */
+export const byOrganisme = (items, placement = (item) => item) => [...groupBy(items, (item) => holderOf(placement(item)))]
+  .map(([name, own]) => [name, own, titleOf(name, own.map(placement))]).sort(([a], [b]) => a.localeCompare(b, 'fr'));
 
 /** [[organisme, nombre de placements, nom affiché]] dans l'ordre des noms affichés. */
 export const organismeCounts = (placements) => byOrganisme(Object.values(placements))
-  .map(([name, own]) => [name, own.length, titleOf(name, own)]).sort((a, b) => a[2].localeCompare(b[2], 'fr'));
+  .map(([name, own, title]) => [name, own.length, title]).sort((a, b) => a[2].localeCompare(b[2], 'fr'));
 export const organismesOf = (state) => organismeCounts(state.placements).map(([name]) => name);

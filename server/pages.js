@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { bell } from '../src/alerts.js';
 import { esc } from '../src/format.js';
 import { menu } from '../src/menu.js';
-import { cardTable } from '../src/ui.js';
+import { cardTable, options } from '../src/ui.js';
 import { ROLES } from './auth.js';
 import { EVENTS_MAX, FAILURES_MAX, isFailure } from './journal.js';
 
@@ -27,9 +27,8 @@ const document = (title, style, body) => `<!doctype html><html lang="fr"><head><
 <style>${style}</style></head>
 <body>${body}</body></html>`;
 
-/** Pages d'un utilisateur connecté : mêmes style et menu que l'application. */
-const shell = (title, content, current, { isAdmin, organismes, prets, csrf, version, alerts }) => {
-  return document(`${title} — Mes placements`, `${APP}
+/** Pages d'un utilisateur connecté : mêmes style et menu que l'application. common : ce que toutes ces pages reçoivent (accounts.js). */
+const shell = (title, content, current, { isAdmin, organismes, prets, csrf, version, alerts }) => document(`${title} — Mes placements`, `${APP}
 main{max-width:560px}main:has(.activite){max-width:900px}.activite td{white-space:normal;overflow-wrap:anywhere}h2{margin-top:20px}label{display:block;margin:8px 0}label>input:not([type=checkbox]),label>select{display:block;width:100%;margin-top:4px}fieldset{border:1px solid var(--border);border-radius:10px;margin:14px 0;padding:12px;background:var(--surface)}.ok{border-left:4px solid var(--good);padding-left:8px}.erreur{border-left:4px solid var(--bad);padding-left:8px}
 .sidebar form{margin:8px 10px}
 @media(max-width:800px){.layout{flex-direction:column;align-items:stretch}.sidebar{display:block;position:static;order:2;width:auto;height:auto;box-shadow:none;border-top:1px solid var(--border)}}`,
@@ -39,7 +38,6 @@ main{max-width:560px}main:has(.activite){max-width:900px}.activite td{white-spac
     logout: form('/deconnexion', csrf, {}, '<button>Se déconnecter</button>'),
   })}</nav>
 <main><h1>${title}</h1>${content}</main></div><script src="/plis.js" defer></script><script src="/veille.js" defer></script><script src="/horloge.js" defer></script>`);
-};
 
 const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="barre" d="M4 3l16 18"/></svg>';
 
@@ -53,15 +51,15 @@ const hidden = (name, value) => `<input type="hidden" name="${name}" value="${es
 const password = (name, text, attrs = '') => `<label>${text}<input type="password" name="${name}" autocomplete="${name === 'current' ? 'current-password' : 'new-password'}" minlength="${name === 'current' ? 1 : 12}" ${attrs}></label>`;
 const form = (path, csrf, fields, content) => `<form method="post" action="${path}">${Object.entries({ csrf, ...fields }).map(([k, v]) => hidden(k, v)).join('')}
 ${content}</form>`;
-const roleSelect = (selected) => `<label>Rôle<select name="role">${Object.entries(ROLES)
-  .map(([v, t]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+const roleSelect = (selected) => `<label>Rôle<select name="role">${options(Object.entries(ROLES), selected)}</select></label>`;
 
 export const loginPage = (message, version) => layout('Mes placements', `${version ? `<p class="version" title="Version de l’application">${esc(version)}</p>` : ''}${notice({ error: message })}
 <form method="post" action="/login"><label>Identifiant<input name="user" autocomplete="username" required></label>
 <label for="mdp">Mot de passe</label><div class="mdp"><input id="mdp" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
 <button type="button" class="oeil" title="Afficher le mot de passe" aria-label="Afficher le mot de passe" aria-pressed="false" hidden>${EYE}</button></div><button>Se connecter</button></form><script src="/oeil.js" defer></script>`);
 
-export function adminPage({ users, me, csrf, organismes, prets, version, alerts, ...messages }) {
+export function adminPage({ users, me, ...common }) {
+  const { csrf } = common;
   const cards = users.map(({ user, role }) => {
     const self = user === me;
     return `<fieldset><legend><strong>${esc(user)}</strong>${self ? ' (vous)' : ''} — ${ROLES[role]}</legend>
@@ -70,25 +68,25 @@ export function adminPage({ users, me, csrf, organismes, prets, version, alerts,
       ${form('/admin', csrf, { action: 'remove', user }, '<label><input type="checkbox" name="confirm" required> Je confirme la suppression</label><button>Supprimer</button>')}`}
     </fieldset>`;
   }).join('');
-  return shell('Gestion utilisateurs', `${notice(messages)}
+  return shell('Gestion utilisateurs', `${notice(common)}
     <h2>Ajouter un utilisateur</h2>
     ${form('/admin', csrf, { action: 'create' }, `<label>Identifiant<input name="user" required maxlength="40" autocomplete="off"></label>
       ${password('password', 'Mot de passe (12 caractères minimum)', 'required')}
       ${roleSelect('lecteur')}
       <p>« Lecture seule » : voit tous les placements, sans pouvoir les modifier.</p>
       <button>Créer</button>`)}
-    <h2>Utilisateurs</h2>${cards}`, '/admin', { isAdmin: true, organismes, prets, csrf, version, alerts });
+    <h2>Utilisateurs</h2>${cards}`, '/admin', common);
 }
 
-export const accountPage = ({ csrf, isAdmin, organismes, prets, version, alerts, ...messages }) => shell('Mon mot de passe', `${notice(messages)}
-${form('/compte', csrf, {}, `${password('current', 'Mot de passe actuel', 'required')}${password('password', 'Nouveau (12 caractères minimum)', 'required')}${password('again', 'Confirmation', 'required')}
-<button>Changer</button>`)}`, '/compte', { isAdmin, organismes, prets, csrf, version, alerts });
+export const accountPage = (common) => shell('Mon mot de passe', `${notice(common)}
+${form('/compte', common.csrf, {}, `${password('current', 'Mot de passe actuel', 'required')}${password('password', 'Nouveau (12 caractères minimum)', 'required')}${password('again', 'Confirmation', 'required')}
+<button>Changer</button>`)}`, '/compte', common);
 
 const moment = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Paris' });
 const COLUMNS = ['Événement', 'Identifiant', 'Adresse IP'];
 
 /** Connexions et essais, les plus récents d'abord. */
-export function activityPage({ entries, csrf, organismes, prets, version, alerts }) {
+export function activityPage({ entries, ...common }) {
   const rows = entries.map((e) => ({ name: moment.format(new Date(e.at)), cells: [
     `<span${isFailure(e) ? ' class="neg"' : ''}>${esc(e.event[0].toUpperCase() + e.event.slice(1))}</span>`,
     e.user ? esc(e.user) : '<span class="muted">inconnu</span>', e.ip ? esc(e.ip) : '—',
@@ -97,5 +95,5 @@ export function activityPage({ entries, csrf, organismes, prets, version, alerts
   return shell('Activités', `<p class="muted">Connexions, essais refusés ou bloqués et changements de comptes : ${entries.length} événement(s), dont ${failures} échec(s).
     Sont conservés les ${EVENTS_MAX.toLocaleString('fr')} derniers événements et, à part, les ${FAILURES_MAX} derniers échecs. Un identifiant inconnu n’est pas recopié : on y tape parfois son mot de passe par erreur.</p>
     ${entries.length ? cardTable(['Date', ...COLUMNS], rows, { className: 'activite' }) : '<p>Aucun événement enregistré.</p>'}`,
-  '/activites', { isAdmin: true, organismes, prets, csrf, version, alerts });
+  '/activites', common);
 }

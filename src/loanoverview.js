@@ -1,14 +1,13 @@
 // Vue d'ensemble des prêts : leur partie de l'accueil, de la synthèse et de la comparaison.
 import { byBank, nameOf } from './banks.js';
 import { barChart } from './charts.js';
+import { MAX_LINES } from './curvechoice.js';
 import { day, esc, eur, todayIso } from './format.js';
 import { lineChart } from './linechart.js';
 import { loanRate } from './loans.js';
 import { NO_LOAN, loanTable, monthly, percent, summaries, totalOf } from './loantable.js';
 import { bankPath } from './router.js';
 import { block, legend, projectCard, tileRow } from './ui.js';
-
-const MAX_LINES = 6;
 
 /** Pour l'accueil : les vignettes des prêts et une carte par banque, ou null sans prêt. */
 export function loanHome(state) {

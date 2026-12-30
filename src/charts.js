@@ -1,5 +1,5 @@
 // Bulle d'aide et barres horizontales. Les courbes sont dans linechart.js.
-import { esc } from './format.js';
+import { esc, pct } from './format.js';
 
 // Les graphiques sont dessinés à la largeur réelle de la page, pour que le texte reste lisible.
 let available = 280;
@@ -45,6 +45,14 @@ export function barChart(rows) {
   }).join('');
   const h = rows.length * rowH + 4;
   return `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(rows.map((r) => `${r.label} : ${r.text}`).join(', '))}">${body}<line x1="${zero}" x2="${zero}" y1="0" y2="${h}" stroke="var(--axis)"/></svg>`;
+}
+
+/** Des rendements annualisés, du meilleur au moins bon. rows : [{label, rate, basis, period?}], basis : « net » ou « brut ». */
+export function rateChart(rows) {
+  const known = rows.filter((r) => r.rate !== null).sort((a, b) => b.rate - a.rate);
+  return known.length ? barChart(known.map(({ label, rate, basis, period = '' }) => ({
+    label, value: rate, text: `${pct(rate)} ${basis}`, color: rate >= 0 ? 'var(--s1)' : 'var(--s8)', tip: `${label}\n${pct(rate)} par an (${basis})${period}`,
+  }))) : '<p class="muted">Pas encore assez d’historique.</p>';
 }
 
 /** Les éléments marqués « data-tip » montrent leur bulle au survol. */

@@ -1,14 +1,14 @@
 // Comparer des placements : classement, courbes en base 100, répartition, valeur totale.
-import { barChart } from './charts.js';
+import { barChart, rateChart } from './charts.js';
 import { MAX_LINES, bindCurveBoxes, curveBox, curveView } from './curvechoice.js';
 import { CATEGORIES } from './import.js';
 import { lineChart } from './linechart.js';
 import { groupBy } from './lists.js';
-import { day, esc, eur, pct } from './format.js';
+import { day, eur } from './format.js';
 import { totalSeries } from './perf.js';
 import { label, latestOf } from './placementviews.js';
 import { basisOf } from './taxes.js';
-import { block, legend, stack } from './ui.js';
+import { block, legend, options, sameText, stack } from './ui.js';
 
 const PERIODS = [[0, 'Tout l’historique'], [1, '1 an'], [3, '3 ans'], [5, '5 ans']];
 let period = 0;
@@ -17,15 +17,9 @@ let comparedType = '';
 const known = (results) => results.filter((r) => r.value !== null).sort((a, b) => b.value - a.value);
 const hasCurve = (r) => r.index?.length > 1;
 
-function ranking(results) {
-  const rows = known(results).filter((r) => r.rate !== null).sort((a, b) => b.rate - a.rate).map((r) => ({
-    label: label(r.placement), value: r.rate, text: `${pct(r.rate)} ${basisOf([r])}`, color: r.rate >= 0 ? 'var(--s1)' : 'var(--s8)',
-    tip: `${label(r.placement)}\n${pct(r.rate)} par an (${basisOf([r])})\nDu ${day(r.start)} au ${day(r.date)}`,
-  }));
-  return `<section class="card"><h2>Quels placements rapportent le plus ?</h2>
-    <p class="muted">Rendement annualisé (TRI), tenant compte des dates de versement. Calculé à partir de 90 jours d’historique. Net : impôts et prélèvements déduits ; brut : avant.</p>
-    ${rows.length ? barChart(rows) : '<p class="muted">Pas encore assez d’historique.</p>'}</section>`;
-}
+const ranking = (results) => `<section class="card"><h2>Quels placements rapportent le plus ?</h2>
+  <p class="muted">Rendement annualisé (TRI), tenant compte des dates de versement. Calculé à partir de 90 jours d’historique. Net : impôts et prélèvements déduits ; brut : avant.</p>
+  ${rateChart(known(results).map((r) => ({ label: label(r.placement), rate: r.rate, basis: basisOf([r]), period: `\nDu ${day(r.start)} au ${day(r.date)}` })))}</section>`;
 
 /** L'indice d'un placement ramené à 100 au début de la période choisie. */
 function curve({ placement, index }, slots, cutoff) {
@@ -42,7 +36,7 @@ function indexCurves(key, results, rerender) {
   const { slots } = view;
   const html = `<section class="card"><h2>Évolution comparée (base 100)</h2>
     <p class="muted">Performance hors effet des versements et retraits. 100 = départ. Jusqu’à ${MAX_LINES} courbes.</p>
-    <select id="period" aria-label="Période">${PERIODS.map(([v, t]) => `<option value="${v}" ${v === period ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <select id="period" aria-label="Période">${options(PERIODS, period)}</select>
     <div class="legend" id="index-choice">${known(results).filter(hasCurve).map((r) => curveBox(r.placement.id, label(r.placement), slots)).join('')}</div>
     <div id="index-chart"></div></section>`;
   return block(html, (root) => {
@@ -81,8 +75,7 @@ export function typeChoice(results, rerender) {
   const groups = groupBy(results, (r) => r.placement.category);
   const types = CATEGORIES.filter((c) => groups.has(c)).sort((a, b) => sum(groups.get(b)) - sum(groups.get(a)));
   const type = types.includes(comparedType) ? comparedType : types[0];
-  const choice = block(`<section class="card"><label>Type de placement comparé <select id="compared-type">
-    ${types.map((t) => `<option ${t === type ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></section>`, (root) => {
+  const choice = block(`<section class="card"><label>Type de placement comparé <select id="compared-type">${options(sameText(types), type)}</select></label></section>`, (root) => {
     root.querySelector('#compared-type').onchange = (e) => { comparedType = e.target.value; rerender(); };
   });
   return { type, choice, own: groups.get(type) ?? [] };

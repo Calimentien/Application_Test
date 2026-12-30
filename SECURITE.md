@@ -1,7 +1,7 @@
 # Sécurité
 
 Référence : [OWASP Top 10:2025](https://owasp.org/Top10/). Les contrôles automatiques sont dans
-`tests/securite.test.js` et `tests/server.test.js` (`npm test`) ; GitHub lance aussi `npm audit`.
+`tests/securite.test.js` (`npm test`) ; GitHub lance aussi `npm audit`.
 S'ils échouent sur `main`, la version n'est ni publiée ni installée sur le VPS.
 
 | Risque | Protection en place |

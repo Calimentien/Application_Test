@@ -36,4 +36,16 @@ export const stack = (...parts) => block(
 );
 /** Pour un placement ou un prêt renommé, son nom d'origine reste indiqué. */
 export const fileName = ({ name, libelle }) => (libelle ? `<p class="muted">Nom dans les fichiers : ${esc(name)}</p>` : '');
+/** Un tableau simple : des titres, puis des lignes de cellules en HTML. */
+export const plainTable = (heads, rows) => `<div class="table-wrap"><table><thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map((cells) => `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+
+/** Les choix d'une liste déroulante. list : [[valeur, texte]]. */
+export const options = (list, selected) => list
+  .map(([value, text]) => `<option value="${esc(value)}" ${String(value) === String(selected) ? 'selected' : ''}>${esc(text)}</option>`).join('');
+/** Un type de placement ou un nom : la valeur est le texte. */
+export const sameText = (names) => names.map((name) => [name, name]);
+/** Les banques proposées à la saisie dans un champ « list="banks" ». */
+export const bankList = (banks) => `<datalist id="banks">${banks.map((b) => `<option value="${esc(b)}"></option>`).join('')}</datalist>`;
+
 export const emptyCard = (text) => `<div class="card empty"><p>${text}</p></div>`;
