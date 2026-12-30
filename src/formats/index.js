@@ -13,7 +13,7 @@ import { modena } from './modena.js';
 import { monefit } from './monefit.js';
 import { nectaro } from './nectaro.js';
 import { peerBerry } from './peerberry.js';
-import { perOperations, perPositions } from './per.js';
+import { lifeOperations, lifePositions, perOperations, perPositions } from './per.js';
 import { premiereBrique } from './premierebrique.js';
 import { swaper } from './swaper.js';
 import { tradeRepublic } from './traderepublic.js';
@@ -33,7 +33,7 @@ import { twino } from './twino.js';
  */
 export const FORMATS = [
   bienPreter, swaper, peerBerry, hive5, afranga, bondora, debitum, nectaro, lendermarket, loanch, maclear, mintos, modena,
-  monefit, twino, tradeRepublic, premiereBrique, livret, perOperations, perPositions,
+  monefit, twino, tradeRepublic, premiereBrique, livret, perOperations, perPositions, lifeOperations, lifePositions,
 ];
 
 export const formatOf = (organisme) => FORMATS.find((f) => f.organisme === organisme);

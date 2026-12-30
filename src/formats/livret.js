@@ -93,9 +93,9 @@ function read(rows, known = []) {
   return compte.result({ keys: taxed ? ['interest', 'tax'] : ['interest'], rewrites: 1, operations });
 }
 
-/** Livrets réglementés exonérés, impôt retenu dans l'export du Bourso+, PER imposé à la sortie ; pour les autres comptes de la banque, on ne présume rien. */
+/** Livrets réglementés exonérés, impôt retenu dans l'export du Bourso+, PER et assurance vie imposés à la sortie ; pour les autres comptes de la banque, on ne présume rien. */
 const taxes = (name) => {
-  if (name === 'PER') return 'brut';
+  if (['PER', 'Assurance vie'].includes(name)) return 'brut';
   return /livret a\b|livret jeune|\bldds?\b|\blep\b|bourso ?\+/i.test(name) ? 'net' : '';
 };
 

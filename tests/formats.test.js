@@ -299,4 +299,16 @@ describe('BoursoBank', () => {
     expect(lire(positions, undefined, 'positions.csv', '2025-06-20').values[0].date).toBe('2025-06-20');
     expect(() => lire([...operations, op('2025-01-01', 'Rachat', '-1 €')])).toThrow('inconnu');
   });
+  it('assurance vie : distincte du PER, datée par ses positions, et ne compte que les versements', () => {
+    const op = (date, nature, amount) => [date, nature, amount, 'Validée', null];
+    const operations = [['Date', 'Nature', 'Montant', 'Statut', 'Document'], op('2025-04-01', 'Distribution de dividendes', '0,06 €'),
+      op('2025-03-21', 'Frais de gestion', '-2,00 €'), op('2025-03-10', 'Versement programmé', '50,00 €'), op('2025-02-05', 'Nouvelle allocation de profil', null),
+      op('2025-01-10', 'Versement', '300,00 €')];
+    const positions = [['valeur', 'Date de valeur', 'quantité', 'Prix revient', 'Cours', 'Montant', '+/- latentes', '+/- %'],
+      ['Fonds A', '2025-06-13', '1', '1', '1', '200.10', '+1', '0%'], ['Fonds B', '2025-06-12', '1', '1', '1', '160.00', '+1', '0%']];
+    const { state } = merge(merge(emptyState(), lire(operations), 'Autre').state, lire(positions), 'Autre');
+    expect(state.values.map((v) => [v.id, v.date, v.value])).toEqual([['BoursoBank|Assurance vie', '2025-06-13', 360.1]]);
+    expect(analyseAll(state)[0]).toMatchObject({ invested: 350, complete: true });
+    expect(knownTaxes({ organisme: 'BoursoBank', name: 'Assurance vie' })).toBe('brut');
+  });
 });

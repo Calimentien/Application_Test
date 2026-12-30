@@ -84,7 +84,7 @@ revient en arrière, tant que vous ne changez pas de page. Réimporter un même 
 ### Organismes reconnus automatiquement
 
 **Le premier import part toujours de l'ouverture du compte.** Les suivants peuvent ne couvrir qu'une période, à condition
-de reprendre au moins une date déjà importée. Cette règle ne concerne ni La Première Brique ni le PER.
+de reprendre au moins une date déjà importée. Cette règle ne concerne ni La Première Brique, ni le PER, ni l'assurance vie.
 
 | Organisme | Fichier à télécharger | Rendement affiché |
 |---|---|---|
@@ -92,6 +92,7 @@ de reprendre au moins une date déjà importée. Cette règle ne concerne ni La 
 | Bienprêter | Export des opérations | net |
 | Bondora (Go & Grow) | Relevé de compte (Excel) | brut |
 | BoursoBank, compte d'épargne (Livret A, Bourso+…) | Export du compte (CSV ou Excel) | net pour les livrets réglementés et le Bourso+, sinon à préciser |
+| BoursoBank, assurance vie | **Deux fichiers** (Excel ou CSV) : mouvements et positions | brut |
 | BoursoBank, PER | **Deux fichiers Excel** : opérations et positions | brut |
 | Debitum | Relevé de compte (Excel, « Account statement ») | net |
 | Hive5 | Relevé de compte | brut |
@@ -122,6 +123,8 @@ Quelques organismes ont une règle particulière :
   ajoute à un investissement (10 % au plus), et la remise obtenue sur le marché secondaire, comptent en bonus.
 - **Livret Bourso+** : les prélèvements sociaux et fiscaux de l'export sont déduits du rendement. Les intérêts ne sont versés
   qu'au 31 décembre : ceux de l'année en cours n'apparaissent pas avant.
+- **Assurance vie BoursoBank** : choisissez les deux fichiers ensemble, comme pour le PER. La date de la valeur est la plus
+  récente du fichier des positions. Un seul contrat est suivi : les fichiers d'un second contrat s'ajouteraient au premier.
 - **PER BoursoBank** : choisissez les deux fichiers ensemble, ou le second quand l'application le demande. La date de la
   valeur est lue dans le nom d'origine du fichier ; si vous l'avez renommé, l'application vous la demande.
 

@@ -79,8 +79,8 @@ export const loanch = releve({
 `replay` (`compte.js`) rejoue ces codes jour par jour ; la valeur du compte est la somme des liquidités et du capital prêté.
 Quand un code par type d'opération ne suffit pas, `moves` décide ligne par ligne (frais à part, montant brut et retenue…).
 
-Quatre exports ne sont pas de cette forme et gardent leur propre lecture, avec le même lecteur de tableau (`table`) :
-La Première Brique, le livret et les deux fichiers du PER BoursoBank.
+Quelques exports ne sont pas de cette forme et gardent leur propre lecture, avec le même lecteur de tableau (`table`) :
+La Première Brique, le livret et les deux fichiers du PER et de l'assurance vie BoursoBank.
 
 Les opérations déjà importées sont enregistrées en totaux par jour. Ne pas changer `detailed` d'un organisme déjà en
 service : l'import suivant compterait ses versements deux fois.
