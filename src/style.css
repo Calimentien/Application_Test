@@ -49,6 +49,7 @@ svg text.strong { fill: var(--ink); }
 th button.sort { border: 0; background: none; padding: 4px 0; min-height: 32px; font: inherit; color: inherit; text-align: inherit; cursor: pointer; }
 table.sorted th { white-space: normal; vertical-align: bottom; }
 table.sorted td:first-child { white-space: normal; }
+.cards.sorted th { vertical-align: middle; } /* « État » n’est pas un bouton : même hauteur que les autres titres */
 .swatch { width: 14px; height: 4px; border-radius: 2px; background: var(--axis); }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
@@ -69,6 +70,12 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
   .cards thead { display: none; }
   .cards, .cards tbody, .cards tr, .cards td { display: block; }
   .cards tr { padding: 8px 0; border-bottom: 1px solid var(--grid); }
+  /* En cartes, les titres restent s'ils servent à trier. */
+  .cards.sorted thead { display: block; }
+  .cards.sorted thead tr { display: flex; flex-wrap: wrap; gap: 0 14px; }
+  .cards.sorted thead tr::before { content: 'Trier par :'; color: var(--ink-2); align-self: center; }
+  .cards.sorted th { border: 0; padding: 0; }
+  .cards.sorted th.lead { display: none; }
   .cards td { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; border: 0; white-space: normal; }
   .cards td:first-child { display: block; }
   .cards td[data-label]::before { content: attr(data-label); color: var(--ink-2); }

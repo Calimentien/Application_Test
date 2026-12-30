@@ -54,7 +54,9 @@ function fakeState() {
   const schedule = Array.from({ length: 240 }, (_, i) => [new Date(Date.UTC(2020, i, 5)).toISOString().slice(0, 10), 1070, 1000, 50, 20, 240000 - 1000 * (i + 1)]);
   // Sites inventés : la flèche des listes et le lien des pages sont ainsi contrôlés.
   state.links = { Swaper: 'https://www.example.com/', 'Banque d’exemple au nom assez long': 'https://www.example.org/' };
-  return setLoan(setLoan(state, 'Prêt d’exemple', schedule, 'Banque d’exemple au nom assez long'), 'Second prêt au nom assez long', schedule.slice(0, 120));
+  const bank = 'Banque d’exemple au nom assez long';
+  return [['Prêt d’exemple', schedule, bank], ['Second prêt au nom assez long', schedule.slice(0, 120)], ['Autre prêt d’exemple', schedule.slice(0, 200).map((r) => [r[0], 600, 500, ...r.slice(3)]), bank]]
+    .reduce((all, loan) => setLoan(all, ...loan), state);
 }
 
 /** Exécuté dans la page. Renvoie la liste des défauts visibles. */
@@ -291,6 +293,23 @@ describe('usages', () => {
     await page.locator('#month-choice input:checked').first().click();
     await expect.poll(curves).toBe(drawn - 1);
     expect(await page.evaluate(inspect)).toEqual([]);
+  });
+
+  usage('la page d’un établissement se trie par colonne, et son total reste en bas', async (page) => {
+    const first = () => page.locator('.sort-zone tbody td.lead + td').allInnerTexts();
+    for (const [path, column] of [['/#/organisme/BoursoBank', 'Valeur'], ['/#/banque/Banque%20d%E2%80%99exemple%20au%20nom%20assez%20long', 'Mensualité']]) {
+      await show(page, path);
+      const click = async (title) => { await page.locator('.sort-zone th button', { hasText: title }).click(); return first(); };
+      const descending = await click(column);
+      expect(descending.length).toBe(3);
+      expect(descending.at(-1)).toBe('Total');
+      expect(await page.locator('.sort-zone th[aria-sort=descending]').innerText()).toContain(column);
+      expect(await click(column)).toEqual([descending[1], descending[0], 'Total']);
+      await page.setViewportSize({ width: 390, height: 800 });
+      expect(await click(column)).toEqual(descending);
+      expect(await page.evaluate(inspect)).toEqual([]);
+      await page.setViewportSize({ width: 1280, height: 800 });
+    }
   });
 
   usage('la synthèse répartit placements et prêts, avec le détail au clic', async (page) => {

@@ -222,6 +222,12 @@ quand les données sont à jour, **rouge avec un point d'exclamation** sinon.
 
 ![Liste des placements](manuel/liste-placements.png)
 
+### La page d'un établissement
+
+Quand une banque ou un organisme a plusieurs placements, ou plusieurs prêts, sa page les présente dans un tableau. Cliquez
+sur le titre d'une colonne pour le trier ; un second clic inverse l'ordre. La ligne **Total** reste en bas. Sur un petit
+écran, les titres sont regroupés au-dessus du tableau, après « Trier par : ».
+
 ### La page d'un placement
 
 Elle présente ses totaux, ses courbes et son rendement mensuel. En bas, les **réglages** (administrateur) :

@@ -30,7 +30,7 @@ function comparePage({ state, results, rerender }) {
   return twoParts('comparaison', placements, loanComparison(state));
 }
 
-const table = (state, own, title, note = '') => `<section class="card"><h2>${title}</h2>${placementTable(own, staleData(state), { short: true })}${note}</section>`;
+const table = (state, own, title, note = '') => stack(`<section class="card"><h2>${title}</h2>`, placementTable(own, staleData(state)), `${note}</section>`);
 
 /** « date » : jusqu'où vont les données de cette page, puis les totaux. */
 const intro = (date, own) => `<p class="muted">${date[0].toUpperCase()}${date.slice(1)}</p>${placementTiles(own)}`;
@@ -47,7 +47,7 @@ function organismePage(context) {
   const top = intro(lastData(state, name), own);
   if (own.length > 1) {
     return stack(site(context, name), top, table(state, own, 'Mes placements dans cet établissement',
-      '<p class="muted">Ouvrez un placement pour voir son détail, changer son type ou le supprimer.</p>'), curves(context, own));
+      '<p class="muted">Cliquez sur le titre d’une colonne pour trier. Ouvrez un placement pour voir son détail, changer son type ou le supprimer.</p>'), curves(context, own));
   }
   return stack(fileName(own[0].placement), site(context, name), top, details(own), curves(context, own), table(state, own, 'Placements'), settings(context, own));
 }

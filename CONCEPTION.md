@@ -100,7 +100,7 @@ flowchart LR
 | Besoin | Où |
 |---|---|
 | Tableau simple ; tableau qui devient une liste de cartes sur téléphone | `plainTable`, `cardTable` (`ui.js`) |
-| Tableau triable | `sorttable.js` |
+| Tableau triable, simple ou en cartes | `sorttable.js` |
 | Lignes regroupées sous un titre repliable | `foldGroup` (`fold.js`) |
 | Liste avec ses filtres | `filteredCard` (`fold.js`) |
 | Grande partie de page, carte repliée | `part`, `foldedCard` (`fold.js`) |

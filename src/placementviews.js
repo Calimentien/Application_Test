@@ -7,6 +7,7 @@ import { CATEGORIES, normalize } from './import.js';
 import { withSite } from './links.js';
 import { totals } from './perf.js';
 import { placementPath } from './router.js';
+import { sortableCards } from './sorttable.js';
 import { basisOf, knownTaxes, rateHtml, taxesOf } from './taxes.js';
 import { bankList, block, cardTable, options, sameText, tileRow } from './ui.js';
 
@@ -33,38 +34,51 @@ export function placementTiles(results) {
   ])}${total.unmeasured ? `<p class="muted">${total.unmeasured} placement(s) sans historique suffisant : compté(s) dans la valeur totale, pas dans le gain.</p>` : ''}`;
 }
 
-const COLUMNS = ['Type', 'Valeur', 'Gain', 'Rendement / an', 'Investi net', 'Dernière donnée'];
+const COLUMNS = ['Placement', 'Type', 'Valeur', 'Gain', 'Rendement / an', 'Investi net', 'Dernière donnée'];
 
-/**
- * Une ligne par placement, puis leur total. Avec les notifications, une ampoule dit si chacun est à jour.
- * « grouped » : une ligne par organisme avec ses totaux, ses placements repliables en dessous ;
- * « short » : la page d'un organisme, où son nom est inutile devant chaque placement.
- */
-export function placementTable(results, alerts, { grouped = false, short = false, links } = {}) {
-  const row = (name, r, type, basis) => ({
-    name,
-    cells: [[esc(type)], [eur(r.value)], [eur(r.gain), sign(r.gain)], [rateHtml(r.rate, basis), sign(r.rate)],
-      [eur(r.gain == null ? null : r.invested)], [r.date ? day(r.date) : '—']],
-  });
-  const sumRow = (name, list) => {
-    const types = new Set(list.map((r) => r.placement.category));
-    return row(name, { ...totals(list), date: latestOf(list.filter((r) => r.date)) },
-      types.size === 1 ? [...types][0] : '—', basisOf(list.filter((r) => r.rate != null)));
-  };
-  const one = (r) => ({
-    ...(alerts && { lead: bulb(isStale(alerts, r.placement)) }),
-    ...row(`<a href="${placementPath(r.placement.id)}">${esc(grouped || short ? nameOf(r.placement) : label(r.placement))}</a>${
-      r.pending ? ' <span class="badge" title="Opérations postérieures à la dernière valeur">à actualiser</span>' : ''}`, r, r.placement.category, basisOf([r])),
-  });
-  const rows = grouped ? byOrganisme(results, (r) => r.placement).flatMap(([organisme, own, title]) => {
+const line = (name, r, type, basis) => ({
+  name,
+  cells: [[esc(type)], [eur(r.value)], [eur(r.gain), sign(r.gain)], [rateHtml(r.rate, basis), sign(r.rate)],
+    [eur(r.gain == null ? null : r.invested)], [r.date ? day(r.date) : '—']],
+});
+
+/** Les totaux d'un groupe de placements. */
+function sumLine(name, list) {
+  const types = new Set(list.map((r) => r.placement.category));
+  return line(name, { ...totals(list), date: latestOf(list.filter((r) => r.date)) },
+    types.size === 1 ? [...types][0] : '—', basisOf(list.filter((r) => r.rate != null)));
+}
+const totalLine = (results) => ({ attrs: 'class="total"', ...sumLine('Total', results) });
+
+/** Un placement, avec l'ampoule qui dit s'il est à jour et ses valeurs de tri. */
+const placementLine = (alerts) => (r) => ({
+  lead: bulb(isStale(alerts, r.placement)),
+  keys: [nameOf(r.placement), r.placement.category, r.value ?? null, r.gain ?? null, r.rate ?? null,
+    r.gain == null ? null : r.invested, r.date ? Date.parse(r.date) : null],
+  ...line(`<a href="${placementPath(r.placement.id)}">${esc(nameOf(r.placement))}</a>${
+    r.pending ? ' <span class="badge" title="Opérations postérieures à la dernière valeur">à actualiser</span>' : ''}`, r, r.placement.category, basisOf([r])),
+});
+
+const sort = { column: 0, direction: 1 }; // gardé d'un établissement à l'autre
+
+/** Page d'un établissement : un placement par ligne ; à partir de deux, un total et le tri par colonne. */
+export function placementTable(results, alerts) {
+  const rows = results.map(placementLine(alerts));
+  return results.length > 1 ? sortableCards(COLUMNS, rows, sort, { total: totalLine(results), lead: 'État' })
+    : cardTable(COLUMNS, rows, { lead: 'État' });
+}
+
+/** « Liste placements » : une ligne par organisme avec ses totaux, ses placements repliables en dessous. */
+function groupedTable(results, alerts, links) {
+  const rows = byOrganisme(results, (r) => r.placement).flatMap(([organisme, own, title]) => {
     // Repliée ou non, la ligne de l'organisme signale un retard parmi ses placements.
-    const late = alerts && own.some((r) => isStale(alerts, r.placement));
+    const late = own.some((r) => isStale(alerts, r.placement));
     return foldGroup(`etab:${organisme}`, `${title} (${own.length})`,
-      (button) => ({ ...(late && { lead: bulb(true) }), ...sumRow(withSite(button, links, organisme, title), own) }),
-      own.map(one), { className: 'in-group', forced: filters.text !== '' }); // une recherche montre ce qu'elle trouve
-  }) : results.map(one);
-  if (results.length > 1) rows.push({ attrs: 'class="total"', ...sumRow('Total', results) });
-  return cardTable(['Placement', ...COLUMNS], rows, { empty: 'Aucun placement ne correspond.', lead: alerts && 'État' });
+      (button) => ({ ...(late && { lead: bulb(true) }), ...sumLine(withSite(button, links, organisme, title), own) }),
+      own.map(placementLine(alerts)), { className: 'in-group', forced: filters.text !== '' }); // une recherche montre ce qu'elle trouve
+  });
+  if (results.length > 1) rows.push(totalLine(results));
+  return cardTable(COLUMNS, rows, { empty: 'Aucun placement ne correspond.', lead: 'État' });
 }
 
 const TAXES = [['', 'non précisé'], ['brut', 'bruts (avant impôts)'], ['net', 'nets (après impôts)']];
@@ -101,7 +115,7 @@ const matching = (results) => results.filter((r) => (!filters.category || r.plac
 
 /** « Liste placements » : seul le tableau est redessiné pendant la saisie. */
 export function placementList(results, alerts, links) {
-  const table = () => placementTable(matching(results), alerts, { grouped: true, links });
+  const table = () => groupedTable(matching(results), alerts, links);
   const organismes = byOrganisme(results, (r) => r.placement).map(([name, , title]) => [name, title]);
   return filteredCard({
     prefix: 'f', filters, zone: 'rows', table,

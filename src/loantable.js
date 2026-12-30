@@ -7,7 +7,8 @@ import { normalize } from './import.js';
 import { withSite } from './links.js';
 import { insuranceIncluded, loanSummary } from './loans.js';
 import { loanPath } from './router.js';
-import { cardTable, emptyCard, tileRow } from './ui.js';
+import { sortableCards } from './sorttable.js';
+import { cardTable, emptyCard, stack, tileRow } from './ui.js';
 
 export const summaries = (state) => Object.values(state.loans ?? {}).map((loan) => ({ loan, ...loanSummary(loan, todayIso()) })).sort((a, b) => b.remaining - a.remaining);
 export const percent = (s) => Math.round((s.repaid / (s.borrowed || 1)) * 100);
@@ -61,7 +62,9 @@ export function loanTable(list, { grouped = false, links } = {}) {
   return cardTable(['Prêt', 'Emprunté', 'Restant dû', 'Avancement', 'Mensualité', insurance.title, 'Intérêts à payer', 'Fin'], lines, { lead: grouped && 'État', className: 'loans' });
 }
 
-/** Page d'une banque : ses totaux, puis un prêt par ligne. */
+const sort = { column: 3, direction: -1 }; // d'abord le plus gros restant dû ; gardé d'une banque à l'autre
+
+/** Page d'une banque : ses totaux, puis un prêt par ligne ; à partir de deux, un total et le tri par colonne. */
 export function bankPage(state, bank) {
   const rows = monthly(byBank(summaries(state), (s) => s.loan).find(([name]) => name === bank)?.[1] ?? []);
   if (!rows.length) return NO_LOAN;
@@ -69,17 +72,21 @@ export function bankPage(state, bank) {
   const insurance = insuranceColumn(rows);
   const insured = insurance.mixed ? 'assurance' : insurance.included ? 'dont assurance' : 'assurance en plus';
   const line = (name, s) => ({ name, cells: [paymentText(s), insurance.text(s), euros(s.remaining), progress(s), day(s.end)].map((v) => [v]) });
-  const lines = rows.map((s) => ({ lead: bulb(false), ...line(loanLink(s), s) }));
-  if (rows.length > 1) lines.push(totalLine(line, total));
-  return `${tileRow([
+  const columns = ['Prêt', 'Mensualité', insurance.title, 'Restant dû', 'Avancement', 'Fin'];
+  const lines = rows.map((s) => ({
+    lead: bulb(false), ...line(loanLink(s), s),
+    keys: [nameOf(s.loan), s.payment || null, s.premium || null, s.remaining, percent(s), Date.parse(s.end)],
+  }));
+  const several = rows.length > 1;
+  return stack(`${tileRow([
     ['Capital restant dû', euros(total.remaining), '', `sur ${euros(total.borrowed)} empruntés`],
     ['Mensualités par mois', euros(total.payment), '', total.premium ? `${insured} : ${euros(total.premium)}` : ''],
     ['Intérêts restant à payer', euros(total.interestDue)],
-    [rows.length > 1 ? 'Fin du dernier prêt' : 'Fin du prêt', day(total.end)],
+    [several ? 'Fin du dernier prêt' : 'Fin du prêt', day(total.end)],
   ])}
-    <section class="card"><h2>Mes prêts dans cette banque</h2>
-      ${cardTable(['Prêt', 'Mensualité', insurance.title, 'Restant dû', 'Avancement', 'Fin'], lines, { lead: 'État' })}
-      <p class="muted">Ouvrez un prêt pour voir son échéancier, ses courbes et le coût du crédit.</p></section>`;
+    <section class="card"><h2>Mes prêts dans cette banque</h2>`,
+  several ? sortableCards(columns, lines, sort, { total: totalLine(line, total), lead: 'État' }) : cardTable(columns, lines, { lead: 'État' }),
+  `<p class="muted">${several ? 'Cliquez sur le titre d’une colonne pour trier. ' : ''}Ouvrez un prêt pour voir son échéancier, ses courbes et le coût du crédit.</p></section>`);
 }
 
 const filters = { text: '', loan: '' };

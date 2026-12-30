@@ -7,12 +7,13 @@ export const tileRow = (list) => `<div class="tiles">${list.map(tile).join('')}<
 /**
  * Tableau qui devient une suite de cartes sur écran étroit : « data-label » sert alors d'en-tête.
  * rows : [{name, cells: [[html, classe]], attrs, lead}] ; columns : tous les titres, celui des noms compris.
+ * heads : les titres en HTML, s'ils sont plus que du texte (tri).
  * lead : le titre d'une petite colonne placée avant les noms, remplie par le « lead » de chaque ligne.
  */
-export function cardTable(columns, rows, { empty = '', className = '', lead } = {}) {
+export function cardTable(columns, rows, { empty = '', className = '', lead, heads = columns.map((c) => `<th>${c}</th>`).join('') } = {}) {
   const body = rows.map(({ name, cells, attrs = '', lead: mark = '' }) => `<tr ${attrs}>${lead ? `<td class="lead">${mark}</td>` : ''}<td>${name}</td>${cells
     .map(([html, tone = ''], i) => `<td data-label="${columns[i + 1]}" class="${tone}">${html}</td>`).join('')}</tr>`).join('');
-  return `<div class="table-wrap"><table class="cards ${lead ? 'with-lead ' : ''}${className}"><thead><tr>${lead ? `<th class="lead">${lead}</th>` : ''}${columns.map((c) => `<th>${c}</th>`).join('')}</tr></thead>
+  return `<div class="table-wrap"><table class="cards ${lead ? 'with-lead ' : ''}${className}"><thead><tr>${lead ? `<th class="lead">${lead}</th>` : ''}${heads}</tr></thead>
     <tbody>${body || `<tr><td colspan="${columns.length + (lead ? 1 : 0)}">${empty}</td></tr>`}</tbody></table></div>`;
 }
 
