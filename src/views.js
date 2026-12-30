@@ -37,7 +37,7 @@ const table = (state, own, title, note = '') => `<section class="card"><h2>${tit
 
 /** « date » : jusqu'où vont les données de cette page, puis les totaux. */
 const intro = (date, own) => `<p class="muted">${date[0].toUpperCase()}${date.slice(1)}</p>${placementTiles(own)}`;
-const curves = ({ state, route, rerender }, own) => stack(history(state, own), monthlySection(own), comparison(route.name, own, rerender));
+const curves = ({ state, route, rerender }, own) => stack(history(state, own), monthlySection(own, { key: `${route.name}`, rerender }), comparison(route.name, own, rerender));
 const details = (own) => own.map((r) => accountDetails(r.placement)).join('');
 const renaming = (context, [{ placement }]) => fileName(placement);
 const site = ({ state }, organisme) => siteLine(state.links, organisme, orgTitle(state.placements, organisme));
@@ -64,8 +64,8 @@ function placementPage(context) {
 
 const PAGES = {
   accueil: home,
-  synthese: ({ state, results }) => stack(repartition(state, results),
-    twoParts('synthese', results.length ? synthesis(results) : NONE, loanSynthesis(state))),
+  synthese: ({ state, results, rerender }) => stack(repartition(state, results),
+    twoParts('synthese', results.length ? synthesis(results, rerender) : NONE, loanSynthesis(state))),
   comparaison: comparePage,
   placements: ({ state, results }) => (results.length ? placementList(results, staleData(state), state.links) : NONE),
   organisme: organismePage,

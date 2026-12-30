@@ -182,7 +182,9 @@ voir son détail ; **← Tout** revient à l'ensemble. Au-delà de huit parts, l
 « Autres ». Sous 5 %, le pourcentage n'est écrit que dans la liste.
 
 En dessous, la page compare les types de placement et, dans chacun, les organismes : valeur, part du total, gain,
-rendement. Elle montre aussi le rendement mois par mois. Les parties « Placements » et « Prêts » se replient.
+rendement. Les organismes y sont rangés par ordre alphabétique. Elle montre aussi le **rendement par mois** : cochez
+jusqu'à six organismes pour choisir les courbes, et cliquez sur le titre d'une colonne pour trier le tableau (un second
+clic inverse l'ordre). Les parties « Placements » et « Prêts » se replient.
 
 ![Synthèse](manuel/synthese.png)
 

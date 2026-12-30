@@ -15,7 +15,7 @@
 - Nouvel organisme reconnu : un moteur dans `src/formats/` (il construit son résultat avec `compte.js`), puis une ligne dans `src/formats/index.js`.
 - Menu latéral : `src/menu.js`, commun à l'application et aux pages du serveur.
 - Nouvelle page : une ligne dans `PAGES` de `views.js` et de `router.js`.
-- Écrans : `home.js`, `comparison.js`, `synthese.js`, `placementviews.js`, `loantable.js` et `loanviews.js`, `loanoverview.js`, `accountview.js` ; morceaux partagés dans `ui.js`, courbes dans `linechart.js`.
+- Écrans : `home.js`, `comparison.js`, `synthese.js`, `placementviews.js`, `loantable.js` et `loanviews.js`, `loanoverview.js`, `accountview.js` ; morceaux partagés dans `ui.js`, courbes dans `linechart.js` (choix des courbes : `curvechoice.js`), tableau triable dans `sorttable.js`.
 - Calculs : `perf.js` (gain, taux), `months.js` (mois par mois), `loans.js`, `alerts.js` ; dates et listes dans `dates.js` et `lists.js`.
 - Données : `store.js` (modifier, sans jamais toucher l'état reçu), `validate.js` (tout nouveau champ enregistré).
 - Serveur : routes dans `server/app.js`, pages du compte dans `server/accounts.js` et `server/pages.js`, fichiers JSON par `server/files.js`.

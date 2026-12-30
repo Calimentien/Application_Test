@@ -280,6 +280,33 @@ describe('usages', () => {
     expect(errors).toEqual([]);
   }, 60000);
 
+  it('la synthèse range les organismes, trie le rendement par mois et choisit les courbes', async () => {
+    const { page, errors } = await open('light');
+    await signIn(page);
+    await show(page, '/#/synthese');
+    const names = () => page.locator('#month-table tbody td:first-child').allInnerTexts();
+    const alphabetical = [...await names()].sort((a, b) => a.localeCompare(b, 'fr'));
+    expect(await names()).toEqual(alphabetical);
+    const groups = await page.locator('tr[data-group]').evaluateAll((rows) => Object.values(rows.reduce((all, row) => {
+      (all[row.dataset.group] ??= []).push(row.cells[0].innerText.trim());
+      return all;
+    }, {})));
+    for (const group of groups) expect(group).toEqual([...group].sort((a, b) => a.localeCompare(b, 'fr')));
+    await page.locator('#month-table button', { hasText: 'Organisme' }).press('Enter');
+    expect(await names()).toEqual([...alphabetical].reverse());
+    expect(await page.evaluate(() => document.activeElement.textContent)).toContain('Organisme');
+    await page.locator('#month-table button', { hasText: 'Dernier mois' }).click();
+    expect(await page.locator('#month-table th[aria-sort=descending]').innerText()).toContain('Dernier mois');
+    const boxes = page.locator('#month-choice input');
+    const curves = () => page.locator('#month-chart polyline').count();
+    const drawn = await curves();
+    expect(await boxes.count()).toBeGreaterThan(1);
+    await page.locator('#month-choice input:checked').first().click();
+    await expect.poll(curves).toBe(drawn - 1);
+    expect(await page.evaluate(inspect)).toEqual([]);
+    expect(errors).toEqual([]);
+  }, 60000);
+
   it('la synthèse répartit placements et prêts, avec le détail au clic', async () => {
     const { page, errors } = await open('light');
     await signIn(page);
