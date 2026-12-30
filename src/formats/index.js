@@ -13,6 +13,7 @@ import { isMonefit, readMonefit } from './monefit.js';
 import { isNectaro, readNectaro } from './nectaro.js';
 import { dateInName, isPerOperations, isPerPositions, readPerOperations, readPerPositions } from './per.js';
 import { isPremiereBrique, readPremiereBrique } from './premierebrique.js';
+import { isTradeRepublic, readTradeRepublic } from './traderepublic.js';
 import { isTwino, readTwino } from './twino.js';
 import { isHive5, isPeerBerry, isSwaper, isSwaperLoanList, readHive5, readPeerBerry, readSwaper } from './releve.js';
 
@@ -49,6 +50,7 @@ export const FORMATS = [
   { organisme: 'Modena', category: 'Crowdlending', taxes: 'brut', matches: isModena, read: readModena },
   { organisme: 'Monefit', category: 'Crowdlending', taxes: 'brut', matches: isMonefit, read: readMonefit },
   { organisme: 'Twino', category: 'Crowdlending', taxes: 'net', workbook: true, matches: isTwino, read: readTwino },
+  { organisme: 'Trade Republic', category: 'Livrets', taxes: 'net', matches: isTradeRepublic, read: readTradeRepublic },
   { organisme: 'La Première Brique', category: 'Crowdfunding', taxes: 'brut', workbook: true, matches: isPremiereBrique, read: readPremiereBrique },
   { organisme: 'BoursoBank', category: 'Livrets', taxes: boursoTaxes, name: livretName, matches: isLivret, read: readLivret },
   { ...PER, part: 'le fichier des opérations (Excel)', matches: isPerOperations, read: readPerOperations },

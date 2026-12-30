@@ -21,6 +21,7 @@ import { isMaclear, readMaclear } from '../src/formats/maclear.js';
 import { isMintos, readMintos } from '../src/formats/mintos.js';
 import { isModena, readModena } from '../src/formats/modena.js';
 import { isMonefit, readMonefit } from '../src/formats/monefit.js';
+import { isTradeRepublic, readTradeRepublic } from '../src/formats/traderepublic.js';
 import { isTwino, readTwino } from '../src/formats/twino.js';
 import { isNectaro, readNectaro } from '../src/formats/nectaro.js';
 import { readPerOperations, readPerPositions } from '../src/formats/per.js';
@@ -944,5 +945,23 @@ describe('Twino', () => {
   });
   it('refuse un type inconnu', () => {
     expect(() => readTwino(sheets(line(45658, 'AUTRE', 'FEE', '-1')))).toThrow('inconnu');
+  });
+});
+
+describe('Trade Republic', () => {
+  const line = (day, type, amount, tax = '', category = 'CASH') => [`${day}T08:00:00.000Z`, '', 'DEFAULT', category, type, '', '', '', '', '', amount, '', tax, 'EUR'];
+  const header = ['datetime', '', '', ''];
+  const rows = [header, line('2025-01-01', 'CUSTOMER_INBOUND', '1000.000000'), line('2025-02-01', 'INTEREST_PAYMENT', '2.000000', '-0.60'),
+    line('2025-03-31', 'INTEREST_PAYMENT', '0.000000', '-0.10'), line('2025-04-01', 'TRANSFER_OUTBOUND', '-100')];
+
+  it('lit les colonnes à leur place et retient les intérêts bruts et l’impôt', () => {
+    expect(isTradeRepublic(rows)).toBe(true);
+    const r = readTradeRepublic(rows);
+    expect(r.flows.map((f) => [f.kind, f.amount])).toEqual([['versement', 1000], ['retrait', 100]]);
+    expect(r.values.at(-1).value).toBe(901.3);
+    expect(r.details['Trade Republic|Trade Republic']).toMatchObject({ cash: 901.3, interest: 2, tax: 0.7 });
+  });
+  it('refuse les achats de titres', () => {
+    expect(() => readTradeRepublic([header, line('2025-01-01', 'BUY', '-10', '', 'TRADING')])).toThrow('non prise en charge');
   });
 });

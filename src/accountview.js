@@ -3,13 +3,18 @@ import { isOpen } from './fold.js';
 import { day, esc, euros } from './format.js';
 import { tileRow } from './ui.js';
 
-/** Un livret n'a que des intérêts, versés une fois par an. */
+/** Un compte sans prêts n'a que des intérêts ; certains relevés donnent aussi l'impôt retenu. */
 function savingsDetails(d) {
-  const years = new Map();
-  for (const m of d.months) years.set(m.month.slice(0, 4), (years.get(m.month.slice(0, 4)) ?? 0) + Math.round(m.interest * 100));
-  return `<div class="card"><h2>Intérêts reçus : ${euros(d.interest)}</h2><div class="table-wrap"><table>
-    <thead><tr><th>Année</th><th>Intérêts</th></tr></thead>
-    <tbody>${[...years].reverse().map(([year, cents]) => `<tr><td>${year}</td><td>${euros(cents / 100)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  const taxed = d.tax !== undefined;
+  const years = new Map(); // année → [intérêts, impôt], en centimes pour additionner sans erreur
+  for (const m of d.months) {
+    const [interest, tax] = years.get(m.month.slice(0, 4)) ?? [0, 0];
+    years.set(m.month.slice(0, 4), [interest + Math.round(m.interest * 100), tax + Math.round((m.tax ?? 0) * 100)]);
+  }
+  const cells = ([interest, tax]) => (taxed ? [interest, tax, interest - tax] : [interest]).map((c) => `<td>${euros(c / 100)}</td>`).join('');
+  return `<div class="card"><h2>Intérêts reçus : ${euros(d.interest)}${taxed ? ` bruts, ${euros(d.interest - d.tax)} nets` : ''}</h2><div class="table-wrap"><table>
+    <thead><tr><th>Année</th>${taxed ? '<th>Intérêts bruts</th><th>Prélèvements</th><th>Intérêts nets</th>' : '<th>Intérêts</th>'}</tr></thead>
+    <tbody>${[...years].reverse().map(([year, sums]) => `<tr><td>${year}</td>${cells(sums)}</tr>`).join('')}</tbody></table></div></div>`;
 }
 
 export function accountDetails({ id, details: d }) {
